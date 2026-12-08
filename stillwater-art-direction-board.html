@@ -141,6 +141,1499 @@ button:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
   </section>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>/* Stillwater House: Spectral AI & Banishment Controller (GhostAI).
+   Manages the 5 mansion ghost staff: patrol, sound investigation, stalk-behind,
+   steady-light recoil & corner retreat, 0.85s spirit-pull tether grace window,
+   camera-flash ash dissolve (150s banish), and room-power clearance. */
+(function () {
+'use strict';
+var S = window.Stillwater = window.Stillwater || {};
+
+function createDrifter(ctx, room, home, route, bounds, opts) {
+  opts = opts || {};
+  var T = ctx.T || window.THREE;
+  var W = ctx.W;
+  var Tr = ctx.Tr || {};
+  var scene = W.scene;
+  var hero = ctx.hero;
+  var itemStates = ctx.itemStates;
+
+  var kind = opts.kind || 'housekeeper';
+  var staffName = opts.name || 'The Housekeeper';
+  var spdMul = opts.speed || 1.0;
+
+  function isPlayLive() {
+    var m = typeof ctx.mode === 'function' ? ctx.mode() : ctx.mode;
+    var st = typeof ctx.started === 'function' ? ctx.started() : ctx.started;
+    return m === 'play' && !!st && !hero.frozen && !hero.hidden;
+  }
+
+  function inPool(x, z, pad) {
+    if (ctx.inPool) return !!ctx.inPool(x, z, pad);
+    if (W.inPool) return !!W.inPool(x, z, pad);
+    return false;
+  }
+
+  function isPowered() {
+    return ctx.isRoomPowered ? !!ctx.isRoomPowered(room) : false;
+  }
+
+  function heroHasLight() {
+    if (ctx.heroHoldingLight) return !!ctx.heroHoldingLight();
+    return (hero.held === 'lantern' && hero.lantern) || (hero.held === 'flashlight' && hero.flashlightOn);
+  }
+
+  // Visual hierarchy: dg group + low-poly fallback cone + GLB ghost + glow + spirit-tether beam
+  var dg = new T.Group();
+  scene.add(dg);
+
+  var fallbackG = new T.Group();
+  dg.add(fallbackG);
+  var gm = new T.MeshBasicMaterial({
+    color: Tr.ghost || 0xcfeee8,
+    transparent: true,
+    opacity: 0.2,
+    depthWrite: false,
+    blending: T.AdditiveBlending
+  });
+  var body = new T.Mesh(new T.ConeGeometry(0.34, 1.6, 7, 3, true), gm);
+  body.rotation.x = Math.PI;
+  body.position.y = 0.95;
+  fallbackG.add(body);
+  var head = new T.Mesh(new T.SphereGeometry(0.19, 8, 6), gm);
+  head.position.y = 1.9;
+  head.scale.y = 1.25;
+  fallbackG.add(head);
+  var veil = new T.Mesh(new T.ConeGeometry(0.48, 1.25, 7, 1, true), gm);
+  veil.position.y = 1.35;
+  fallbackG.add(veil);
+  fallbackG.traverse(function (o) { o.userData.noHouse = true; });
+
+  var ghost = null;
+  try {
+    if (S.Ghost && T.GLTFLoader) {
+      ghost = S.Ghost.build(Tr, kind);
+      dg.add(ghost.group);
+      if (W.ghosts) W.ghosts.push(ghost);
+    }
+  } catch (e) {
+    console.error('Ghost build failed (' + kind + ')', e);
+    ghost = null;
+  }
+
+  var dglow = ctx.glow
+    ? ctx.glow(0, 0, 0, Tr.ghost || 0xcfeee8, 2.6, 0.14)
+    : new T.Sprite(new T.SpriteMaterial({
+        color: Tr.ghost || 0xcfeee8,
+        transparent: true,
+        opacity: 0.14,
+        blending: T.AdditiveBlending,
+        depthWrite: false
+      }));
+  if (!ctx.glow) {
+    dglow.scale.set(2.6, 2.6, 1);
+    scene.add(dglow);
+  }
+  dglow.userData.noHouse = true;
+
+  // Spirit-tether beam (translucent cold-teal additive beam shown ONLY during 'pull')
+  var beamMat = new T.MeshBasicMaterial({
+    color: 0x5ae8d8,
+    transparent: true,
+    opacity: 0,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    side: T.DoubleSide,
+    fog: false
+  });
+  var beamGeo = new T.CylinderGeometry(0.032, 0.068, 1, 8, 1, true);
+  var beam = new T.Mesh(beamGeo, beamMat);
+  beam.visible = false;
+  beam.renderOrder = 5;
+  beam.userData.noHouse = true;
+  scene.add(beam);
+
+  var _vStart = new T.Vector3();
+  var _vEnd = new T.Vector3();
+  var _vDir = new T.Vector3();
+  var _vUp = new T.Vector3(0, 1, 0);
+
+  var D = {
+    room: room,
+    kind: kind,
+    name: staffName,
+    speedMul: spdMul,
+    home: home,
+    x: route[0][0],
+    z: route[0][1],
+    mode: 'patrol',
+    wp: 0,
+    tx: 0,
+    tz: 0,
+    timer: 0,
+    heard: 0,
+    fix: 0,
+    vis: 1,
+    gone: false,
+    back: 0,
+    stare: 0,
+    banishT: 0,
+    banishing: 0,
+    retreatT: 0,
+    lightExp: 0,
+    pullT: 0,
+    pullWarned: false,
+    retreatWarned: false,
+    danger: 0,
+    blocked: false
+  };
+
+  D.alert = function (ax, az) {
+    if (D.gone || D.retreatT > 0 || D.banishT > 0 || D.banishing > 0) return;
+    D.mode = 'hunt';
+    D.tx = Math.max(bounds[0], Math.min(bounds[1], ax));
+    D.tz = Math.max(bounds[2], Math.min(bounds[3], az));
+    D.timer = 0;
+  };
+
+  D.reset = function () {
+    D.x = route[0][0];
+    D.z = route[0][1];
+    D.mode = 'patrol';
+    D.wp = 0;
+    D.tx = 0;
+    D.tz = 0;
+    D.timer = 0;
+    D.heard = 0;
+    D.fix = 0;
+    D.vis = 1;
+    D.gone = false;
+    D.back = 0;
+    D.stare = 0;
+    D.banishT = 0;
+    D.banishing = 0;
+    D.retreatT = 0;
+    D.lightExp = 0;
+    D.pullT = 0;
+    D.danger = 0;
+    D.blocked = false;
+    beam.visible = false;
+    beamMat.opacity = 0;
+  };
+
+  D.triggerFlash = function () {
+    if (D.gone || D.banishing > 0) return;
+    D.banishT = 150;
+    D.banishing = 0.35;
+    D.retreatT = 0;
+    D.pullT = 0;
+    D.lightExp = 0;
+    D.stare = 0;
+    D.fix = 0;
+    D.mode = 'patrol';
+    beam.visible = false;
+    beamMat.opacity = 0;
+    if (ghost && ghost.triggerFlashDissolve) ghost.triggerFlashDissolve();
+    if (!W.dry && W.ripple) W.ripple(D.x, D.z, 0.22, 1.8);
+  };
+
+  function updateMaxPull() {
+    if (!ctx.onSpiritPull) return;
+    var maxPull = 0;
+    var list = W.drifters || [];
+    for (var i = 0; i < list.length; i++) {
+      var dr = list[i];
+      if (dr && !dr.gone && dr.banishing <= 0 && dr.banishT <= 0 && dr.pullT > 0) {
+        var r = Math.min(1, dr.pullT / 0.85);
+        if (r > maxPull) maxPull = r;
+      }
+    }
+    ctx.onSpiritPull(maxPull);
+  }
+
+  function pickRetreatWaypoint() {
+    var best = null;
+    var bestD = -1;
+    for (var i = 0; i < route.length; i++) {
+      var p = route[i];
+      if (inPool(p[0], p[1], 0.4)) continue;
+      var qx = p[0] - hero.x;
+      var qz = p[1] - hero.z;
+      var qd = qx * qx + qz * qz;
+      if (qd > bestD) {
+        bestD = qd;
+        best = p;
+      }
+    }
+    if (best) return best;
+    for (var j = 0; j < route.length; j++) {
+      var p2 = route[j];
+      var qx2 = p2[0] - hero.x;
+      var qz2 = p2[1] - hero.z;
+      var qd2 = qx2 * qx2 + qz2 * qz2;
+      if (qd2 > bestD) {
+        bestD = qd2;
+        best = p2;
+      }
+    }
+    return best || home;
+  }
+
+  function syncVisuals(dt, t, gState, shiver) {
+    var hasGhost = !!(ghost && ghost.ready());
+    dg.position.set(D.x + (shiver || 0), hasGhost ? 0 : 0.12 * Math.sin(t * 1.4 + home[0]), D.z);
+    dg.visible = D.vis > 0.01;
+    if (hasGhost) {
+      fallbackG.visible = false;
+      ghost.update(dt, t, gState, D.vis, D.danger);
+      dglow.position.set(D.x, 1.35, D.z);
+      dglow.material.opacity = 0.06 * D.vis;
+    } else {
+      fallbackG.visible = dg.visible;
+      body.scale.x = 1 + 0.08 * Math.sin(t * 2.3);
+      body.scale.z = 1 + 0.08 * Math.cos(t * 1.9);
+      gm.opacity = 0.2 * (0.7 + 0.3 * Math.sin(t * 2.3) * Math.sin(t * 0.7)) * D.vis;
+      dglow.position.set(D.x, 1.4, D.z);
+      dglow.material.opacity = 0.14 * D.vis;
+    }
+    dglow.visible = D.vis > 0.01;
+  }
+
+  if (W.drifters) W.drifters.push(D);
+
+  W.update.push(function (dt, t) {
+    // 1. Room powered -> ghost is banished while power remains on
+    if (isPowered()) {
+      D.pullT = 0;
+      D.retreatT = 0;
+      D.lightExp = 0;
+      D.stare = 0;
+      D.danger = 0;
+      D.gone = true;
+      beam.visible = false;
+      beamMat.opacity = 0;
+      D.vis = Math.max(0, D.vis - dt * 1.8);
+      if (D.vis > 0.01) {
+        syncVisuals(dt, t, 'recoil', 0.04 * Math.sin(t * 42));
+      } else {
+        D.vis = 0;
+        dg.visible = false;
+        dglow.visible = false;
+      }
+      updateMaxPull();
+      return;
+    }
+
+    // 2. Flash-banish 0.35s ash dissolve animation before full 150s disappearance
+    if (D.banishing > 0) {
+      D.banishing = Math.max(0, D.banishing - dt);
+      D.vis = Math.min(D.vis, D.banishing / 0.35);
+      D.pullT = 0;
+      D.danger = 0;
+      beam.visible = false;
+      beamMat.opacity = 0;
+      if (D.banishing <= 0) {
+        D.banishing = 0;
+        D.gone = true;
+        D.vis = 0;
+        dg.visible = false;
+        dglow.visible = false;
+      } else {
+        syncVisuals(dt, t, 'recoil', 0.075 * Math.sin(t * 58));
+      }
+      updateMaxPull();
+      return;
+    }
+
+    // 3. Long camera-flash banishment timer (150s)
+    if (D.banishT > 0) {
+      D.gone = true;
+      D.vis = 0;
+      D.pullT = 0;
+      D.danger = 0;
+      D.banishT = Math.max(0, D.banishT - dt);
+      dg.visible = false;
+      dglow.visible = false;
+      beam.visible = false;
+      beamMat.opacity = 0;
+      updateMaxPull();
+      return;
+    }
+
+    // 4. Respawn after temporary gone state (e.g. if room power was turned off again)
+    if (D.gone) {
+      D.vis = 0;
+      D.pullT = 0;
+      D.danger = 0;
+      dg.visible = false;
+      dglow.visible = false;
+      beam.visible = false;
+      beamMat.opacity = 0;
+      D.back -= dt;
+      if (D.back <= 0) {
+        var best = null;
+        var hereRespawn = hero.room === room;
+        for (var ri = 0; ri < route.length; ri++) {
+          var p = route[ri];
+          var qx = p[0] - hero.x;
+          var qz = p[1] - hero.z;
+          var qd = Math.sqrt(qx * qx + qz * qz) || 1;
+          var ql = (qx * Math.sin(hero.face) + qz * Math.cos(hero.face)) / qd;
+          if (qd > 4.5 && (ql < 0.2 || !hereRespawn) && !inPool(p[0], p[1], 0.4) && (!best || qd > best.d)) {
+            best = { p: p, d: qd };
+          }
+        }
+        if (best) {
+          D.x = best.p[0];
+          D.z = best.p[1];
+          D.gone = false;
+          D.mode = 'patrol';
+          D.fix = 0;
+          D.stare = 0;
+          D.lightExp = 0;
+          D.retreatT = 0;
+        } else {
+          D.back = 1;
+        }
+      }
+      updateMaxPull();
+      return;
+    }
+
+    var dx = hero.x - D.x;
+    var dz = hero.z - D.z;
+    var dist = Math.sqrt(dx * dx + dz * dz) || 0.001;
+    var here = hero.room === room;
+    var safe = inPool(hero.x, hero.z);
+    var live = isPlayLive() && here;
+
+    // Where is Hero looking? Forward is (sin face, cos face); drifter sits along (-dx, -dz)
+    var look = (-dx * Math.sin(hero.face) - dz * Math.cos(hero.face)) / dist;
+    var litLantern = live && hero.held === 'lantern' && hero.lantern && dist < 7.2 && look > 0.72;
+    var litFlash = live && hero.held === 'flashlight' && hero.flashlightOn && dist < 10.5 && look > 0.84;
+    var litDropFlash = false;
+    if (itemStates && itemStates.flashlight && itemStates.flashlight.world && hero.flashlightOn) {
+      var F = itemStates.flashlight;
+      var dfx = D.x - F.x;
+      var dfz = D.z - F.z;
+      var dfd = Math.hypot(dfx, dfz) || 0.001;
+      var fdot = (dfx * Math.sin(F.ry) + dfz * Math.cos(F.ry)) / dfd;
+      if (dfd < 9.5 && fdot > 0.86) litDropFlash = true;
+    }
+    var lit = litLantern || litFlash || litDropFlash;
+
+    var spd = 0.9 * spdMul;
+    var tx = D.x;
+    var tz = D.z;
+    var behind = false;
+    var pullActive = false;
+
+    if (D.retreatT > 0) {
+      // 5a. Light-driven retreat to darkest corner
+      D.retreatT = Math.max(0, D.retreatT - dt);
+      D.pullT = 0;
+      D.mode = 'retreat';
+      D.vis = Math.min(1, D.vis + dt * 0.8);
+      var rwp = pickRetreatWaypoint();
+      tx = rwp[0];
+      tz = rwp[1];
+      spd = 2.25 * spdMul;
+      if (D.retreatT <= 0) D.mode = 'patrol';
+    } else if (lit) {
+      // 5b. Caught in steady lantern/flashlight beam -> recoil & accumulate exposure
+      D.pullT = 0;
+      D.stare += dt;
+      D.vis = Math.max(0.45, D.vis - dt * 0.25);
+      D.mode = 'patrol';
+      D.fix = 0;
+      spd = 0;
+      D.lightExp += dt * ((litFlash || litDropFlash) ? 1.45 : 1.0);
+      if (D.lightExp >= 1.25 || dist < 2.3) {
+        D.retreatT = 16.0;
+        D.lightExp = 0;
+        D.mode = 'retreat';
+        if (ctx.sfx) ctx.sfx('fade');
+        if (!D.retreatWarned && ctx.say) {
+          D.retreatWarned = true;
+          ctx.say('The light overwhelms the spirit—it shields its eyes and retreats into the dark corners.', 5);
+        }
+        var rwpNow = pickRetreatWaypoint();
+        tx = rwpNow[0];
+        tz = rwpNow[1];
+        spd = 2.25 * spdMul;
+      }
+    } else {
+      // 5c. Unlit & active
+      D.stare = Math.max(0, D.stare - dt);
+      D.vis = Math.min(1, D.vis + dt / 2.5);
+      D.lightExp = Math.max(0, D.lightExp - dt * 0.6);
+
+      var lieMul = hero.lying ? 0.42 : 1;
+      behind = live && !safe && look < 0.22 && dist < (9.5 * lieMul) && (!hero.lying || heroHasLight());
+
+      // Sound investigation
+      var hearR = (hero.running ? 11 : hero.sneaking ? 2.4 : 5.2) * (hero.y > 0.3 ? 0.6 : 1) * lieMul;
+      if (live && !safe && dist < hearR && hero.speed > 0.6) {
+        D.heard -= dt;
+        if (D.heard <= 0 || D.mode !== 'hunt') {
+          var a = Math.atan2(-dz, -dx) + (Math.random() * 2 - 1);
+          var rr = 1.6 + Math.random() * 1.2;
+          if (D.fix >= 0.9) D.alert(hero.x + (hero.vx || 0) * 0.7, hero.z + (hero.vz || 0) * 0.7);
+          else D.alert(hero.x + Math.cos(a) * rr, hero.z + Math.sin(a) * rr);
+          D.heard = 0.6;
+          D.fix = Math.min(1, D.fix + (hero.running ? 0.45 : 0.3));
+        }
+      } else {
+        D.fix = Math.max(0, D.fix - dt * 0.5);
+      }
+
+      // Spirit-Pull Grace Window (0.85s)
+      pullActive = live && !safe && !D.gone && D.vis > 0.4 && dist < 1.65;
+      if (pullActive) {
+        if (D.pullT <= 0 && !D.pullWarned) {
+          D.pullWarned = true;
+          if (ctx.sfx) ctx.sfx('fade');
+          if (ctx.say) ctx.say('Cold hands tug at your chest—shine a light or fire the flash to break free!', 5);
+        }
+        D.mode = 'pull';
+        D.pullT += dt;
+        spd = 0.35 * spdMul;
+        tx = hero.x;
+        tz = hero.z;
+      } else {
+        D.pullT = Math.max(0, D.pullT - dt * 2.5);
+        if (D.mode === 'pull') D.mode = 'patrol';
+        if (behind) {
+          spd = 0.88 * spdMul;
+          tx = hero.x;
+          tz = hero.z;
+          D.mode = 'creep';
+        } else if (D.mode === 'hunt') {
+          spd = 2.1 * spdMul;
+          tx = D.tx;
+          tz = D.tz;
+          var hx = tx - D.x;
+          var hz = tz - D.z;
+          if (hx * hx + hz * hz < 0.4 || D.blocked) {
+            D.timer += dt;
+            spd = 0;
+            if (D.timer > 3.2) {
+              D.mode = 'patrol';
+              D.timer = 0;
+            }
+          }
+        } else {
+          if (D.mode === 'creep') D.mode = 'patrol';
+          var tries = 0;
+          var wp;
+          do {
+            wp = route[D.wp % route.length];
+            if (inPool(wp[0], wp[1], 0.4)) {
+              D.wp++;
+              tries++;
+            } else {
+              break;
+            }
+          } while (tries < route.length);
+          tx = wp[0];
+          tz = wp[1];
+          var qx = tx - D.x;
+          var qz = tz - D.z;
+          if (qx * qx + qz * qz < 0.5) D.wp++;
+        }
+      }
+    }
+
+    // Steering & safe-pool avoidance
+    var mx = tx - D.x;
+    var mz = tz - D.z;
+    var ml = Math.sqrt(mx * mx + mz * mz) || 1;
+    var st = Math.min(spd * dt, ml);
+    var nx = D.x + (mx / ml) * st;
+    var nz = D.z + (mz / ml) * st;
+    D.blocked = false;
+    if (spd > 0) {
+      if (inPool(nx, nz, 0.35) && !inPool(D.x, D.z, 0.3)) {
+        if (D.mode === 'retreat' && !inPool(nx, D.z, 0.35)) D.x = nx;
+        else if (D.mode === 'retreat' && !inPool(D.x, nz, 0.35)) D.z = nz;
+        else D.blocked = true;
+      } else {
+        D.x = nx;
+        D.z = nz;
+      }
+    }
+    if (!D.gone && inPool(D.x, D.z, 0.2)) {
+      var bx = home[0] - D.x;
+      var bz = home[1] - D.z;
+      var bl = Math.sqrt(bx * bx + bz * bz) || 1;
+      D.x += (bx / bl) * 3 * dt;
+      D.z += (bz / bl) * 3 * dt;
+    }
+
+    var shiver = lit ? 0.055 * Math.sin(t * 47) : 0;
+    var fa = (D.mode === 'pull' || D.mode === 'hunt' || D.mode === 'creep' || dist < 6)
+      ? Math.atan2(dx, dz)
+      : Math.atan2(mx, mz);
+    var dr = fa - dg.rotation.y;
+    while (dr > Math.PI) dr -= 6.283;
+    while (dr < -Math.PI) dr += 6.283;
+    dg.rotation.y += dr * Math.min(1, dt * (D.mode === 'retreat' ? 5.0 : 2.8));
+
+    D.danger = here && !D.gone ? (
+      D.mode === 'pull' ? 1.0 :
+      (D.mode === 'hunt' || D.mode === 'creep') ? Math.max(0.4, 1 - dist / 8) :
+      D.mode === 'retreat' ? Math.max(0, 1 - dist / 7) * 0.25 :
+      Math.max(0, 1 - dist / 7) * 0.6
+    ) * D.vis : 0;
+
+    var gState = D.mode === 'retreat' ? 'retreat'
+      : lit ? 'recoil'
+      : D.mode === 'pull' ? 'pull'
+      : (dist < 2.2 && !D.gone && (D.mode === 'hunt' || D.mode === 'creep' || behind)) ? 'reach'
+      : (D.mode === 'creep' || D.mode === 'hunt') ? 'creep'
+      : spd > 0.05 ? 'glide'
+      : 'idle';
+
+    syncVisuals(dt, t, gState, shiver);
+
+    // Spirit-tether beam between ghost hand height (y=1.25) and Hero chest (visualY + 1.05)
+    if (D.mode === 'pull' && D.pullT > 0 && !D.gone && D.vis > 0.1) {
+      var heroY = hero.visualY != null ? hero.visualY : hero.y;
+      _vStart.set(D.x, 1.25, D.z);
+      _vEnd.set(hero.x, heroY + 1.05, hero.z);
+      _vDir.subVectors(_vEnd, _vStart);
+      var beamLen = _vDir.length();
+      if (beamLen > 0.001) {
+        beam.position.copy(_vStart).addScaledVector(_vDir, 0.5);
+        _vDir.divideScalar(beamLen);
+        beam.quaternion.setFromUnitVectors(_vUp, _vDir);
+        var pullRatio = Math.min(1, D.pullT / 0.85);
+        var pulse = 0.78 + 0.35 * Math.sin(t * 18);
+        var radScale = pulse * (0.7 + 0.6 * pullRatio);
+        beam.scale.set(radScale, beamLen, radScale);
+        beamMat.opacity = (0.28 + 0.44 * pullRatio) * (0.8 + 0.2 * Math.sin(t * 24));
+        beam.visible = true;
+      } else {
+        beam.visible = false;
+      }
+    } else {
+      beam.visible = false;
+      beamMat.opacity = 0;
+    }
+
+    updateMaxPull();
+
+    if (pullActive && (D.pullT >= 0.85 || dist < 0.68)) {
+      D.pullT = 0;
+      D.mode = 'patrol';
+      beam.visible = false;
+      beamMat.opacity = 0;
+      updateMaxPull();
+      if (ctx.caught) ctx.caught(room, D.name);
+    }
+  });
+
+  return D;
+}
+
+function flashBanish(drifters, ox, oz, face, range, ctx) {
+  var names = [];
+  if (!drifters || !drifters.length) return { count: 0, names: names };
+  var maxR = range || 9.5;
+  var fx = Math.sin(face || 0);
+  var fz = Math.cos(face || 0);
+  var heroRoom = ctx && ctx.hero ? ctx.hero.room : null;
+
+  for (var i = 0; i < drifters.length; i++) {
+    var D = drifters[i];
+    if (!D) continue;
+    if (heroRoom != null && D.room !== heroRoom) continue;
+    if (D.gone || D.banishT > 0 || D.banishing > 0) continue;
+    var vx = D.x - ox;
+    var vz = D.z - oz;
+    var dist = Math.hypot(vx, vz) || 0.001;
+    var dot = (vx * fx + vz * fz) / dist;
+    if (dist <= maxR && (dot > 0.30 || dist < 4.0)) {
+      if (D.triggerFlash) D.triggerFlash();
+      names.push(D.name);
+    }
+  }
+  return { count: names.length, names: names };
+}
+
+S.GhostAI = {
+  createDrifter: createDrifter,
+  flashBanish: flashBanish
+};
+})();
+</script>
+<script>(function () {
+  'use strict';
+
+  var T = THREE;
+  var S = window.Stillwater = window.Stillwater || {};
+
+  var ROOMS_EXTRA = {
+    mudroom: { name: 'The Mudroom', x0: 18.8, x1: 24.4, z0: -30.4, z1: -25.8 },
+    basement: { name: 'The Flooded Cellar', x0: -5.6, x1: 6.0, z0: -30.4, z1: -22.2 }
+  };
+
+  var VIEWS_EXTRA = {
+    mudroom: { room: 'mudroom', pos: [21.6, 12.6, -19.6], target: [21.6, 0.7, -28.0], fov: 38, focus: [21.6, -28.0], track: 0.22, hide: ['M_S'] },
+    basement: { room: 'basement', pos: [0.4, 14.4, -16.8], target: [0.2, 0.55, -26.3], fov: 40, focus: [0.2, -26.3], track: 0.22, hide: ['B_S'] }
+  };
+
+  var WALK_EXTRA = [
+    [19.0, 24.1, -30.0, -26.0],
+    [18.0, 19.2, -27.7, -26.3],
+    [-5.2, 5.7, -30.0, -22.5],
+    [5.4, 7.0, -24.1, -22.9]
+  ];
+
+  var DOORS_EXTRA = [
+    ['kitchen', 'mudroom', 18.6, -27.0],
+    ['pantry', 'basement', 6.4, -23.5]
+  ];
+
+  function makeStormTexture(Three, grade, Tr) {
+    var c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 192;
+    var g = c.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 0, 192);
+    gr.addColorStop(0, '#0a1524');
+    gr.addColorStop(0.55, '#13273d');
+    gr.addColorStop(1, '#07111a');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 192);
+
+    // Distant storm marsh horizon & wind-whipped rain streaks
+    g.fillStyle = 'rgba(8, 16, 26, 0.78)';
+    g.fillRect(0, 118, 256, 74);
+    g.strokeStyle = 'rgba(170, 210, 255, 0.24)';
+    g.lineWidth = 1.2;
+    for (var i = 0; i < 95; i++) {
+      var rx = (i * 47) % 256;
+      var ry = (i * 29) % 180;
+      g.beginPath();
+      g.moveTo(rx, ry);
+      g.lineTo(rx - 10, ry + 20);
+      g.stroke();
+    }
+    var tx = new Three.CanvasTexture(c);
+    tx.needsUpdate = true;
+    return tx;
+  }
+
+  function makeCellarWaterMat(Three) {
+    var c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    var g = c.getContext('2d');
+    var img = g.createImageData(128, 128);
+    for (var y = 0; y < 128; y++) {
+      for (var x = 0; x < 128; x++) {
+        var ph1 = (x * 2 + y) / 128 * 6.283;
+        var ph2 = (x - y * 3) / 128 * 6.283;
+        var dx = Math.cos(ph1) * 14 + Math.cos(ph2) * 10;
+        var dy = Math.sin(ph1) * 10 - Math.sin(ph2) * 14;
+        var o = (y * 128 + x) * 4;
+        img.data[o] = 128 + dx;
+        img.data[o + 1] = 128 + dy;
+        img.data[o + 2] = 255;
+        img.data[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    var nrm = new Three.CanvasTexture(c);
+    nrm.wrapS = nrm.wrapT = Three.RepeatWrapping;
+    nrm.repeat.set(6, 5);
+    return {
+      mat: new Three.MeshStandardMaterial({
+        color: 0x0c171c,
+        roughness: 0.16,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.84,
+        normalMap: nrm,
+        normalScale: new Three.Vector2(0.18, 0.18),
+        depthWrite: false
+      }),
+      normalMap: nrm
+    };
+  }
+
+  function markProp(obj) {
+    obj.traverse(function (o) { o.userData.noHouse = true; });
+    return obj;
+  }
+
+  function build(ctx) {
+    var Three = ctx.T || T;
+    var scene = ctx.scene;
+    var w = ctx.w;
+    var Tr = ctx.Tr;
+    var H = ctx.H;
+    var BASE = ctx.BASE;
+    var state = ctx.state;
+    var hero = ctx.hero;
+    var dog = ctx.dog;
+    var itemStates = ctx.itemStates;
+    var box = ctx.box;
+    var cyl = ctx.cyl;
+    var group = ctx.group;
+    var wall = ctx.wall;
+    var collide = ctx.collide;
+    var perch = ctx.perch;
+    var powerLight = ctx.powerLight;
+    var glow = ctx.glow;
+    var P = ctx.P;
+    var lit = ctx.lit;
+    var basic = ctx.basic;
+    var grade = ctx.grade;
+    var mKit = ctx.mKit;
+    var mPlank = ctx.mPlank;
+    var mKitF = ctx.mKitF;
+    var texText = ctx.texText;
+    var say = ctx.say;
+    var sfx = ctx.sfx;
+    var ripple = ctx.ripple;
+    var onPowerChange = ctx.onPowerChange;
+    var onPickupItem = ctx.onPickupItem;
+    var onLightingLantern = ctx.onLightingLantern;
+
+    // Ensure Wing 1 state containers exist safely
+    state.clues = state.clues || {};
+    state.wingPower = state.wingPower || { service: false, main: false };
+    if (state.fuses == null) state.fuses = 0;
+    if (state.flashbulbs == null) state.flashbulbs = 0;
+
+    var WATER_Y = w.waterY > 0 ? w.waterY : 0.58;
+    var ceilMat = ctx.ceilMat || new Three.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    var bulbMat = w.bulbMat || basic(0x3a3026, { fog: false });
+    var flashMat = basic(0xd8c89e);
+    var brassMat = P('brass');
+    var ironMat = P('iron');
+
+    function addCeilMask(wd, d, cx, cz) {
+      var m = new Three.Mesh(new Three.BoxGeometry(wd, 0.2, d), ceilMat);
+      m.position.set(cx, H + 0.2, cz);
+      m.castShadow = true;
+      scene.add(m);
+      return m;
+    }
+
+    function addCageLamp(x, y, z) {
+      var g = group(x, y, z, 0);
+      cyl(0.012, 0.012, Math.max(0.2, H - y), 0, 0, 0, 'iron', { parent: g, cast: false });
+      cyl(0.08, 0.11, 0.04, 0, -0.02, 0, 'iron', { parent: g, seg: 10 });
+      var b = new Three.Mesh(new Three.SphereGeometry(0.045, 8, 6), bulbMat);
+      b.position.y = -0.06;
+      g.add(b);
+      markProp(g);
+      return g;
+    }
+
+    function serviceLit() {
+      return !!(state.power || (state.wingPower && (state.wingPower.service || state.wingPower.main)));
+    }
+
+    /* =====================================================================
+       A. THE MUDROOM (x: [18.8, 24.4], z: [-30.4, -25.8])
+       ===================================================================== */
+    box(5.8, 0.4, 4.8, 21.6, -0.4, -28.1, mKitF, { tile: 1.8, cast: false });
+    addCeilMask(5.8, 4.8, 21.6, -28.1);
+
+    wall('x', 18.6, 24.6, -30.6, [], [1], mKit, 'M_N');
+    wall('x', 18.6, 24.6, -25.6, [], [-1], mKit, 'M_S');
+    wall('z', -30.8, -25.4, 24.6, [{ c: -27.8, w: 1.35, y0: 0, y1: 2.8 }], [-1], mKit, 'M_E');
+
+    // East storm door frame & propped half-open oak storm door swaying in gale
+    box(0.54, 2.95, 0.14, 24.6, 0, -28.53, 'woodDark');
+    box(0.54, 2.95, 0.14, 24.6, 0, -27.07, 'woodDark');
+    box(0.56, 0.18, 1.66, 24.6, 2.78, -27.8, 'woodDark');
+
+    var stormDoorPivot = group(24.45, 0, -27.15, -0.62);
+    box(0.08, 2.72, 1.3, 0, 0, -0.65, 'woodDark', { parent: stormDoorPivot });
+    box(0.1, 0.95, 0.95, 0, 1.55, -0.65, 'glass', { parent: stormDoorPivot });
+    box(0.09, 0.06, 0.96, 0, 2.02, -0.65, 'wood', { parent: stormDoorPivot });
+    box(0.06, 0.16, 0.06, -0.05, 1.15, -1.12, 'brass', { parent: stormDoorPivot });
+    markProp(stormDoorPivot);
+
+    // Rainy exterior storm backdrop outside x = 27.5
+    var stormTex = makeStormTexture(Three, grade, Tr);
+    var stormSkyMat = basic(0x9bb8d8, { map: stormTex, fog: false });
+    var stormSky = new Three.Mesh(new Three.PlaneGeometry(14, 7.5), stormSkyMat);
+    stormSky.position.set(27.5, 2.6, -27.8);
+    stormSky.rotation.y = -Math.PI / 2;
+    scene.add(stormSky);
+
+    // Cold-blue interior storm lightning PointLight
+    var stormLight = new Three.PointLight(0x9ecaff, 0, 14, 1.2);
+    stormLight.position.set(23.8, 2.6, -27.8);
+    scene.add(stormLight);
+    if (w.lights) w.lights.push(stormLight);
+
+    var lightningTimer = 2.4;
+    var lightningFlash = 0;
+
+    // 1. Open Storm Door interactable
+    w.interact.push({
+      x: 24.0,
+      z: -27.8,
+      r: 1.35,
+      label: function () { return 'Look out into the storm'; },
+      act: function () {
+        say('Winds lash black marsh water against the stone terrace; no carriage, no road. Only the drowned causeway disappearing beneath whitecaps.', 6);
+      }
+    });
+
+    // 2. Wall Coat Hooks & Oilskin Raincoat (x = 23.3, z = -29.85)
+    var coatG = group(23.3, 0, -30.32, 0);
+    box(1.3, 0.14, 0.06, 0, 1.68, 0, 'woodDark', { parent: coatG });
+    [-0.45, 0, 0.45].forEach(function (hx) {
+      box(0.04, 0.08, 0.09, hx, 1.66, 0.06, 'brass', { parent: coatG });
+    });
+    // Hanging oilskin raincoat
+    var slickerMat = lit({ color: grade(0x524b28, Tr), shine: 24, spec: 0x2a2818 });
+    box(0.46, 1.05, 0.14, 0, 0.62, 0.1, slickerMat, { parent: coatG });
+    box(0.14, 0.62, 0.12, -0.25, 0.98, 0.1, slickerMat, { parent: coatG, rz: 0.14 });
+    box(0.14, 0.62, 0.12, 0.25, 0.98, 0.1, slickerMat, { parent: coatG, rz: -0.14 });
+    cyl(0.14, 0.22, 0.1, -0.45, 1.72, 0.1, slickerMat, { parent: coatG, seg: 10 });
+    markProp(coatG);
+
+    w.interact.push({
+      x: 23.3,
+      z: -29.85,
+      r: 1.2,
+      clue: 'telegram',
+      label: function () {
+        return state.clues.telegram ? 'Examine the oilskin raincoat' : 'Search the raincoat pocket';
+      },
+      act: function () {
+        state.clues.telegram = true;
+        sfx('click');
+        say('In the damp oilskin pocket, a crumpled Western Union telegram: "E.S. — COME HOME BEFORE THE TIDE TURNS — M."', 7);
+      }
+    });
+
+    // 3. Brass Collar Hook & Dog Bed (x = 21.5, z = -29.85)
+    var dogBedG = group(21.5, 0, -29.95, 0);
+    box(1.05, 0.08, 0.72, 0, 0, 0, 'curtain', { parent: dogBedG });
+    box(0.86, 0.05, 0.54, 0, 0.07, 0, 'leather', { parent: dogBedG });
+    // Brass wall plaque with "STILLWATER" lettering & collar hook
+    var plaqueTex = texText(['STILLWATER', 'EST. 1889'], {
+      w: 256, h: 112, bg: '#8a6b2e', fg: '#1e160c', head: 28, size: 14, pad: 18
+    });
+    var plaqueMat = lit({ color: 0xffffff, map: plaqueTex, shine: 32, spec: 0x3b2e16 });
+    box(0.56, 0.24, 0.04, 0, 1.38, -0.38, 'woodDark', { parent: dogBedG });
+    var plaqueFace = new Three.Mesh(new Three.PlaneGeometry(0.46, 0.18), plaqueMat);
+    plaqueFace.position.set(0, 1.5, -0.355);
+    dogBedG.add(plaqueFace);
+    box(0.05, 0.08, 0.08, 0, 1.24, -0.35, 'brass', { parent: dogBedG });
+    markProp(dogBedG);
+
+    w.interact.push({
+      x: 21.5,
+      z: -29.85,
+      r: 1.25,
+      clue: 'dogtag',
+      label: function () { return 'Examine the brass collar plaque'; },
+      act: function () {
+        state.clues.dogtag = true;
+        sfx('click');
+        say('A tarnished brass plaque over the woven dog mat reads "STILLWATER" — identical lettering to the German Shepherd\'s collar tag ("S.H.").', 7);
+      }
+    });
+
+    // 4. Climbable Boot Bench (x = 20.6, z = -26.35) & High Wall Shelf (y = 1.55, z = -26.05)
+    var benchG = group(20.6, 0, -26.35, 0);
+    box(1.5, 0.08, 0.55, 0, 0.46, 0, 'woodDark', { parent: benchG });
+    [-0.64, 0.64].forEach(function (bx) {
+      box(0.12, 0.46, 0.48, bx, 0, 0, 'woodDark', { parent: benchG });
+    });
+    // Muddy boots tucked beneath the bench
+    [-0.28, -0.1, 0.24, 0.42].forEach(function (bx) {
+      box(0.12, 0.24, 0.24, bx, 0, 0.04, 'leather', { parent: benchG });
+    });
+    collide(20.6, -26.35, 1.5, 0.55);
+    perch(20.6, -26.35, 1.45, 0.52, 0.54, 0);
+
+    // High visual wall shelf above boot bench (NOT a perch)
+    var shelfG = group(20.6, 1.55, -26.05, 0);
+    box(1.35, 0.06, 0.36, 0, 0, 0, 'wood', { parent: shelfG });
+    [-0.5, 0.5].forEach(function (sx) {
+      box(0.06, 0.2, 0.28, sx, -0.2, 0.02, 'woodDark', { parent: shelfG });
+    });
+    // Box of Magnesium Flashbulbs (+2)
+    var flashBox1 = group(0.12, 0.06, 0, 0.15, shelfG);
+    box(0.24, 0.12, 0.16, 0, 0, 0, flashMat, { parent: flashBox1 });
+    box(0.25, 0.03, 0.17, 0, 0.11, 0, 'paper', { parent: flashBox1 });
+    cyl(0.028, 0.022, 0.07, -0.05, 0.13, 0, 'glass', { parent: flashBox1, seg: 8 });
+    cyl(0.028, 0.022, 0.07, 0.05, 0.13, 0, 'glass', { parent: flashBox1, seg: 8 });
+    markProp(flashBox1);
+
+    var flash1Taken = !!state.clues.mudroomBulbs;
+    flashBox1.visible = !flash1Taken;
+
+    w.interact.push({
+      x: 20.6,
+      z: -26.35,
+      r: 1.3,
+      label: function () {
+        if (flash1Taken) return null;
+        return hero.y >= 0.45 ? 'Take magnesium flashbulbs (+2)' : null;
+      },
+      act: function () {
+        if (flash1Taken || hero.y < 0.45) return;
+        flash1Taken = true;
+        state.clues.mudroomBulbs = true;
+        flashBox1.visible = false;
+        state.flashbulbs = (state.flashbulbs || 0) + 2;
+        sfx('click');
+        say('Standing on the boot bench, you reach the high shelf and pocket a box of dry magnesium flashbulbs (+2).', 5);
+      }
+    });
+
+    // 5. Mudroom Utility Cabinet (x = 19.4, z = -29.75) holding Unlit Brass Storm Lantern
+    var cabG = group(19.4, 0, -29.75, 0);
+    box(1.0, 0.88, 0.55, 0, 0, 0, 'wood', { parent: cabG });
+    box(1.06, 0.04, 0.58, 0, 0.88, 0, 'woodDark', { parent: cabG });
+    box(0.42, 0.72, 0.04, -0.24, 0.08, 0.27, 'woodDark', { parent: cabG });
+    box(0.42, 0.72, 0.04, 0.24, 0.08, 0.27, 'woodDark', { parent: cabG });
+    // Small brass tray coaster at (19.55, 0.92, -29.75) where itemStates.lantern sits
+    cyl(0.11, 0.12, 0.012, 0.15, 0.915, 0, 'brass', { parent: cabG, seg: 12, cast: false });
+    collide(19.4, -29.75, 1.0, 0.55);
+    perch(19.4, -29.75, 0.95, 0.5, 0.92, 0);
+
+    // 6. Mudroom Service Light
+    addCageLamp(21.6, 4.05, -28.0);
+    powerLight(21.6, 4.0, -28.0, 0.75, 9, 1.4, 'service');
+    w.pools.push({ x: 21.6, z: -28.0, r: 2.6, on: serviceLit });
+
+    /* =====================================================================
+       B. KITCHEN, PANTRY, DINING & LIBRARY SUPPLY INTERACTABLES
+       ===================================================================== */
+    // Scullery Lamp Oil Tin on Kitchen Sink (x = 15.8, y = 0.9, z = -26.12)
+    var oilMesh = group(15.8, 0.9, -26.12, -0.3);
+    cyl(0.075, 0.085, 0.18, 0, 0, 0, 'brass', { parent: oilMesh, seg: 10 });
+    cyl(0.025, 0.045, 0.06, 0, 0.18, 0, 'iron', { parent: oilMesh, seg: 8 });
+    box(0.02, 0.09, 0.05, 0.085, 0.07, 0, 'brass', { parent: oilMesh });
+    markProp(oilMesh);
+    oilMesh.visible = !state.lanternOil;
+
+    w.interact.push({
+      x: 15.8,
+      z: -26.75,
+      r: 1.35,
+      label: function () { return state.lanternOil ? null : 'Take lamp oil'; },
+      act: function () {
+        if (state.lanternOil) return;
+        state.lanternOil = true;
+        oilMesh.visible = false;
+        sfx('click');
+        if (state.hasLantern && state.hasMatches && !hero.lantern) {
+          if (onLightingLantern) onLightingLantern();
+        } else if (state.hasLantern && !state.hasMatches) {
+          say('Lamp oil poured into the reservoir. Now find dry matches by the range.', 5);
+        } else if (!state.hasLantern && state.hasMatches) {
+          say('Lamp oil stashed. Grab the unlit lantern from the mudroom cabinet.', 5);
+        } else {
+          say('Lamp oil stashed. Grab the unlit lantern from the mudroom cabinet and dry matches by the range.', 6);
+        }
+      }
+    });
+
+    // Dry Strike Matches on Kitchen Range Mantel (x = 12.4, y = 0.88, z = -29.75)
+    var matchMesh = group(12.4, 0.88, -29.75, 0.25);
+    box(0.11, 0.036, 0.07, 0, 0, 0, 'woodLight', { parent: matchMesh });
+    box(0.112, 0.022, 0.074, 0, 0.008, 0, lit({ color: grade(0x7c2924, Tr) }), { parent: matchMesh });
+    box(0.055, 0.008, 0.008, 0.02, 0.038, 0.01, 'paper', { parent: matchMesh, ry: 0.4 });
+    markProp(matchMesh);
+    matchMesh.visible = !state.hasMatches;
+
+    w.interact.push({
+      x: 12.4,
+      z: -28.9,
+      r: 1.35,
+      label: function () { return state.hasMatches ? null : 'Take dry matches'; },
+      act: function () {
+        if (state.hasMatches) return;
+        state.hasMatches = true;
+        matchMesh.visible = false;
+        sfx('click');
+        if (state.hasLantern && state.lanternOil && !hero.lantern) {
+          if (onLightingLantern) onLightingLantern();
+        } else if (state.hasLantern && !state.lanternOil) {
+          say('Dry strike matches pocketed. Now find lamp oil by the scullery sink.', 5);
+        } else if (!state.hasLantern && state.lanternOil) {
+          say('Dry strike matches pocketed. Grab the unlit lantern from the mudroom cabinet.', 5);
+        } else {
+          say('Dry strike matches pocketed. You still need lamp oil by the sink and the unlit lantern from the mudroom cabinet.', 6);
+        }
+      }
+    });
+
+    // Ceramic Fuse #1 (Kitchen Icebox)
+    w.interact.push({
+      x: 17.5,
+      z: -26.7,
+      r: 1.4,
+      clue: 'fuse1',
+      label: function () { return state.clues.fuse1 ? null : 'Search the icebox'; },
+      act: function () {
+        if (state.clues.fuse1) return;
+        state.clues.fuse1 = true;
+        state.fuses = (state.fuses || 0) + 1;
+        sfx('click');
+        say('Inside the dry upper salt-tray of the icebox: an intact ceramic cartridge fuse (' + state.fuses + '/2).', 5);
+      }
+    });
+
+    // Ceramic Fuse #2 (Pantry Drawer)
+    w.interact.push({
+      x: 9.0,
+      z: -24.4,
+      r: 1.4,
+      clue: 'fuse2',
+      label: function () { return state.clues.fuse2 ? null : 'Search the pantry drawer'; },
+      act: function () {
+        if (state.clues.fuse2) return;
+        state.clues.fuse2 = true;
+        state.fuses = (state.fuses || 0) + 1;
+        sfx('click');
+        say('Wrapped in flannel inside the pantry drawer: an intact ceramic cartridge fuse (' + state.fuses + '/2).', 5);
+      }
+    });
+
+    // 1890s Vintage Flash Camera Prop (wCamProp) on Pantry Press (14.6, 0.94, -21.95)
+    var wCamProp = group(14.6, 0.94, -21.95, Math.PI);
+    // Mahogany camera body
+    box(0.2, 0.19, 0.16, 0, 0, -0.02, 'woodDark', { parent: wCamProp });
+    // Pleated leather bellows extending forward
+    box(0.15, 0.15, 0.11, 0, 0.02, 0.1, 'leather', { parent: wCamProp });
+    // Brass front standard & lens barrel
+    box(0.16, 0.16, 0.02, 0, 0.015, 0.16, 'woodDark', { parent: wCamProp });
+    var camLens = new Three.Mesh(new Three.CylinderGeometry(0.036, 0.038, 0.055, 12), brassMat);
+    camLens.rotation.x = Math.PI / 2;
+    camLens.position.set(0, 0.095, 0.185);
+    wCamProp.add(camLens);
+    var camGlass = new Three.Mesh(new Three.CylinderGeometry(0.028, 0.028, 0.008, 12), basic(0x1f3440));
+    camGlass.rotation.x = Math.PI / 2;
+    camGlass.position.set(0, 0.095, 0.214);
+    wCamProp.add(camGlass);
+    // Brass flash-powder pan & reflector hood mounted above
+    box(0.022, 0.11, 0.022, -0.09, 0.19, 0, 'brass', { parent: wCamProp });
+    box(0.15, 0.02, 0.07, -0.09, 0.3, 0.01, 'brass', { parent: wCamProp });
+    box(0.16, 0.08, 0.015, -0.09, 0.31, -0.025, 'brass', { parent: wCamProp });
+    markProp(wCamProp);
+
+    if (w.worldItems && !w.worldItems.camera) {
+      w.worldItems.camera = { g: wCamProp };
+    }
+
+    var localCamWorld = true;
+    var hasCamInteract = w.interact.some(function (it) { return it.item === 'camera'; });
+    var camEnt = null;
+    if (!hasCamInteract) {
+      camEnt = {
+        x: (itemStates && itemStates.camera) ? itemStates.camera.x : 14.6,
+        z: (itemStates && itemStates.camera) ? itemStates.camera.z : -21.95,
+        r: 1.5,
+        item: 'camera',
+        label: function () {
+          if (itemStates && itemStates.camera) {
+            return itemStates.camera.world ? ('Pick up ' + (itemStates.camera.name || 'the flash camera')) : null;
+          }
+          return localCamWorld ? 'Pick up the 1890s flash camera' : null;
+        },
+        act: function () {
+          if (itemStates && itemStates.camera) {
+            if (onPickupItem) onPickupItem('camera');
+            return;
+          }
+          if (!localCamWorld) return;
+          localCamWorld = false;
+          wCamProp.visible = false;
+          state.hasCamera = true;
+          sfx('click');
+          say('An 1890s mahogany bellows camera with a brass magnesium flash tray.', 5);
+        }
+      };
+      w.interact.push(camEnt);
+      if (w.worldItems && w.worldItems.camera) w.worldItems.camera.ent = camEnt;
+    }
+
+    // Dining Room Buffet Flashbulbs (+2) (x = 12.5, z = -20.3)
+    var buffetBulbsTaken = !!state.clues.buffetBulbs;
+    w.interact.push({
+      x: 12.5,
+      z: -20.3,
+      r: 1.4,
+      clue: 'buffetBulbs',
+      label: function () { return buffetBulbsTaken ? null : 'Search the buffet drawer (+2 flashbulbs)'; },
+      act: function () {
+        if (buffetBulbsTaken) return;
+        buffetBulbsTaken = true;
+        state.clues.buffetBulbs = true;
+        state.flashbulbs = (state.flashbulbs || 0) + 2;
+        sfx('click');
+        say('Inside the velvet-lined silver drawer of the buffet: two dry magnesium flashbulbs (+2).', 5);
+      }
+    });
+
+    // Library Desk Flashbulbs (+2) (x = 9.2, z = 2.6)
+    var deskBulbsTaken = !!state.clues.deskBulbs;
+    w.interact.push({
+      x: 9.2,
+      z: 2.6,
+      r: 1.4,
+      clue: 'deskBulbs',
+      label: function () { return deskBulbsTaken ? null : 'Check desk drawer (+2 flashbulbs)'; },
+      act: function () {
+        if (deskBulbsTaken) return;
+        deskBulbsTaken = true;
+        state.clues.deskBulbs = true;
+        state.flashbulbs = (state.flashbulbs || 0) + 2;
+        sfx('click');
+        say('Tucked behind a photographic plate log in the library desk drawer: two magnesium flashbulbs (+2).', 5);
+      }
+    });
+
+    /* =====================================================================
+       C. THE FLOODED CELLAR / BASEMENT (x: [-5.6, 6.0], z: [-30.4, -22.2])
+       ===================================================================== */
+    box(11.8, 0.4, 8.4, 0.2, -0.4, -26.3, mKit, { tile: 2.2, cast: false });
+    addCeilMask(11.8, 8.4, 0.2, -26.3);
+
+    wall('x', -5.8, 6.2, -30.6, [], [1], mKit, 'B_N');
+    wall('x', -5.8, 6.2, -22.0, [], [-1], mKit, 'B_S');
+    wall('z', -30.8, -21.8, -5.8, [], [1], mKit, 'B_W');
+    wall('z', -30.8, -21.8, 6.2, [{ c: -23.5, w: 1.2, y0: 0, y1: 2.8 }], [-1], mKit, 'B_E');
+
+    // Cellar east doorway wood jambs/lintel around (6.2, -23.5)
+    box(0.46, 2.95, 0.12, 6.2, 0, -24.14, 'woodDark');
+    box(0.46, 2.95, 0.12, 6.2, 0, -22.86, 'woodDark');
+    box(0.48, 0.16, 1.4, 6.2, 2.78, -23.5, 'woodDark');
+
+    // Permanent Black Cellar Water (WATER_Y = 0.58)
+    var cellarWaterObj = ctx.waterMat ? { mat: ctx.waterMat, normalMap: null } : makeCellarWaterMat(Three);
+    var cellWater = new Three.Mesh(new Three.PlaneGeometry(9.2, 8.4), cellarWaterObj.mat);
+    cellWater.rotation.x = -Math.PI / 2;
+    cellWater.position.set(-1.0, WATER_Y, -26.3);
+    cellWater.renderOrder = 2;
+    cellWater.receiveShadow = true;
+    scene.add(cellWater);
+
+    w.isCellarWater = function (x, z) {
+      return x >= -5.6 && x <= 3.45 && z >= -30.4 && z <= -22.2;
+    };
+    w.cellarBounds = [-5.4, 3.3, -30.1, -22.4];
+
+    // Dry East Cellar Landing & Smooth 3-Step Stairs (y: 0 -> 0.24 -> 0.48 -> 0.72)
+    box(1.5, 0.72, 3.0, 4.2, 0, -23.8, 'woodDark');
+    box(1.52, 0.04, 3.02, 4.2, 0.70, -23.8, mPlank, { tile: 1.6, cast: false });
+    box(0.5, 0.48, 1.4, 5.2, 0, -23.5, 'woodDark');
+    box(0.52, 0.04, 1.42, 5.2, 0.46, -23.5, 'wood', { cast: false });
+    box(0.5, 0.24, 1.4, 5.7, 0, -23.5, 'woodDark');
+    box(0.52, 0.04, 1.42, 5.7, 0.22, -23.5, 'wood', { cast: false });
+
+    // Colliders under East Landing & Step 2; overlapping stair perches keep transitions seamless
+    collide(4.2, -23.8, 1.5, 3.0);
+    collide(5.2, -23.5, 0.5, 1.4);
+
+    perch(5.575, -23.5, 0.75, 1.4, 0.24, 0);
+    w.perches[w.perches.length - 1].stair = { x: 6.2, z: -23.5 };
+    perch(5.05, -23.5, 0.60, 1.4, 0.48, 0);
+    w.perches[w.perches.length - 1].stair = true;
+    perch(4.2, -23.8, 1.5, 3.0, 0.72, 0);
+    w.perches[w.perches.length - 1].stair = true;
+
+    // High Timber Storage Shelf beside Landing (x: [3.95, 5.45], z: [-26.75, -25.35], top: 1.15)
+    var shelfRack = group(4.7, 0, -26.05, 0);
+    box(1.5, 1.15, 1.4, 0, 0, 0, 'wood', { parent: shelfRack });
+    box(1.54, 0.06, 1.44, 0, 1.11, 0, 'woodDark', { parent: shelfRack });
+    collide(4.7, -26.05, 1.5, 1.4);
+    perch(4.7, -26.05, 1.45, 1.35, 1.15, 0);
+
+    // Visual shelf trunk prop shown before push if w.raft is not already resting on the shelf
+    var shelfTrunkG = group(4.7, 1.15, -26.05, 0.12);
+    box(0.95, 0.42, 0.58, 0, 0, 0, 'leather', { parent: shelfTrunkG });
+    box(0.97, 0.05, 0.6, 0, 0.42, 0, 'woodDark', { parent: shelfTrunkG });
+    [-0.3, 0, 0.3].forEach(function (sx) {
+      box(0.05, 0.45, 0.6, sx, 0, 0, 'woodDark', { parent: shelfTrunkG });
+    });
+    box(0.12, 0.09, 0.03, 0, 0.28, 0.3, 'brass', { parent: shelfTrunkG });
+    markProp(shelfTrunkG);
+
+    function syncShelfTrunkVis() {
+      if (state.trunkPushed) {
+        shelfTrunkG.visible = false;
+        return;
+      }
+      var raftOnShelf = w.raft && Math.hypot(w.raft.x - 4.7, w.raft.z + 26.05) < 0.6;
+      shelfTrunkG.visible = !raftOnShelf;
+    }
+    syncShelfTrunkVis();
+
+    w.interact.push({
+      x: 4.5,
+      z: -24.9,
+      r: 1.65,
+      label: function () { return state.trunkPushed ? null : 'Push the steamer trunk into the water'; },
+      act: function () {
+        if (state.trunkPushed) return;
+        state.trunkPushed = true;
+        shelfTrunkG.visible = false;
+        if (w.raft) {
+          w.raft.vx = 0;
+          w.raft.vz = 0;
+          w.raft.shelfDrop = {
+            t: 0,
+            dur: 0.65,
+            x0: 4.7, y0: 1.15, z0: -26.05,
+            x1: 2.65, y1: WATER_Y, z1: -25.9
+          };
+        }
+        sfx('splash');
+        if (ripple) {
+          ripple(2.65, -25.9, 0.24, 1.6);
+          ripple(2.65, -25.9, 0.14, 1.0);
+        }
+        say('SPLASH! The cedar steamer trunk hits the black cellar water upright and floats!', 6);
+      }
+    });
+
+    // Cellar Push-Pole / Oar leaning on Landing wall (x = 5.05, y = 0.72, z = -22.6)
+    var cellarOar = group(5.05, 0.72, -22.6, 0.18);
+    var oarLean = group(0, 0, 0, 0, cellarOar);
+    oarLean.rotation.z = -0.22;
+    cyl(0.018, 0.02, 2.15, 0, 0, 0, 'woodLight', { parent: oarLean, seg: 8 });
+    box(0.11, 0.56, 0.024, 0, 0.04, 0, 'wood', { parent: oarLean });
+    cyl(0.024, 0.024, 0.09, 0, 0, 0, 'brass', { parent: oarLean, seg: 8 });
+    markProp(cellarOar);
+    cellarOar.visible = !state.oar;
+
+    w.interact.push({
+      x: 5.05,
+      z: -22.8,
+      r: 1.5,
+      label: function () { return state.oar ? null : 'Take the cellar oar'; },
+      act: function () {
+        if (state.oar) return;
+        state.oar = true;
+        cellarOar.visible = false;
+        if (w.oarWall) w.oarWall.visible = false;
+        sfx('climb');
+        say('A heavy cedar push-pole and oar, brass-shod at the tip. Long enough to pole the steamer trunk across the cellar.', 5);
+      }
+    });
+
+    // Dry West Brick Fuse Plinth (x: [-5.5, -4.15], z: [-27.6, -25.0], top: 0.72)
+    box(1.35, 0.72, 2.6, -4.82, 0, -26.3, 'stone');
+    box(1.38, 0.05, 2.64, -4.82, 0.69, -26.3, 'cap', { cast: false });
+    collide(-4.82, -26.3, 1.35, 2.6);
+    perch(-4.82, -26.3, 1.3, 2.5, 0.72, 0);
+
+    // Wing 1 Main Breaker & Fuse Cabinet on West Brick Wall (x = -5.55, y = 1.35, z = -26.3)
+    var brkG = group(-5.55, 1.35, -26.3, Math.PI / 2);
+    box(0.84, 1.08, 0.16, 0, 0, 0, 'iron', { parent: brkG });
+    box(0.72, 0.96, 0.05, 0, 0.06, 0.07, 'stone', { parent: brkG });
+    // Twin ceramic fuse sockets & installed fuse cylinders
+    var fuseCyls = [];
+    [-0.14, 0.14].forEach(function (fx) {
+      box(0.11, 0.24, 0.04, fx, 0.22, 0.1, 'brass', { parent: brkG });
+      var fc = cyl(0.032, 0.032, 0.18, fx, 0.25, 0.12, 'paper', { parent: brkG, seg: 8 });
+      fc.visible = !!(state.wingPower && state.wingPower.main);
+      fuseCyls.push(fc);
+    });
+    // Brass knife-switch handle
+    var brkHandle = group(0, 0.62, 0.12, 0, brkG);
+    box(0.28, 0.05, 0.05, 0, 0, 0.09, 'brass', { parent: brkHandle });
+    box(0.05, 0.05, 0.14, -0.11, 0, 0.04, 'iron', { parent: brkHandle });
+    box(0.05, 0.05, 0.14, 0.11, 0, 0.04, 'iron', { parent: brkHandle });
+    // Frosted indicator bulb
+    var brkBulbMat = basic(0x4a3d2b, { fog: false });
+    var brkBulb = new Three.Mesh(new Three.SphereGeometry(0.05, 10, 8), brkBulbMat);
+    brkBulb.position.set(0, 0.9, 0.13);
+    brkG.add(brkBulb);
+    var brkGlow = glow(-5.4, 2.25, -26.3, 0xffaa33, 1.1, 0);
+    markProp(brkG);
+
+    function syncBreakerVisual() {
+      var engaged = !!(state.wingPower && state.wingPower.main);
+      fuseCyls.forEach(function (fc) { fc.visible = engaged; });
+      brkHandle.rotation.x = engaged ? -0.65 : 0.7;
+      brkBulbMat.color.setHex(engaged ? 0xffb84d : 0x4a3d2b);
+      brkGlow.material.opacity = engaged ? 0.85 : 0;
+    }
+    syncBreakerVisual();
+
+    w.interact.push({
+      x: -4.6,
+      z: -26.3,
+      r: 1.85,
+      label: function () {
+        if (state.wingPower && state.wingPower.main) return null;
+        return (state.fuses || 0) >= 2
+          ? 'Install fuses & throw Main Breaker'
+          : 'Inspect Main Breaker (' + (state.fuses || 0) + '/2 fuses)';
+      },
+      act: function () {
+        if (state.wingPower && state.wingPower.main) return;
+        if ((state.fuses || 0) < 2) {
+          sfx('click');
+          say('Two heavy ceramic fuses are blown (' + (state.fuses || 0) + '/2 found). Search the Kitchen icebox and Butler\'s Pantry drawers.', 6);
+          return;
+        }
+        state.wingPower.service = true;
+        state.wingPower.main = true;
+        state.doorOpen = true;
+        sfx('door');
+        sfx('bell');
+        if (onPowerChange) onPowerChange();
+        syncBreakerVisual();
+        say('CLUNK! The Main Breaker engages—warm chandelier light surges through the Service Wing and Main Hall, driving the ghosts out! The East, West, and Upstairs wings remain dark.', 8);
+      }
+    });
+
+    // Two Submerged Brick Pillars (-0.4, -24.0) and (-2.0, -28.4)
+    [[-0.4, -24.0], [-2.0, -28.4]].forEach(function (p) {
+      box(0.76, 0.82, 0.76, p[0], 0, p[1], 'stone');
+      box(0.66, H - 0.82, 0.66, p[0], 0.82, p[1], mKit, { tile: 1.6 });
+      box(0.8, 0.14, 0.8, p[0], H - 0.14, p[1], 'cap', { cast: false });
+      collide(p[0], p[1], 0.74, 0.74);
+    });
+
+    // Cellar Cage Lamps
+    addCageLamp(4.4, 3.85, -23.8);
+    addCageLamp(-4.6, 3.65, -26.3);
+    powerLight(4.4, 3.8, -23.8, 0.85, 9, 1.4, 'service');
+    powerLight(-4.6, 3.6, -26.3, 0.85, 8, 1.3, 'service');
+    w.pools.push({ x: 4.4, z: -23.8, r: 2.5, on: serviceLit });
+    w.pools.push({ x: -4.6, z: -26.3, r: 2.4, on: serviceLit });
+
+    /* =====================================================================
+       PER-FRAME UPDATES (Lightning, Camera Prop, Raft Drop, Cellar Drips)
+       ===================================================================== */
+    var cellarDripT = 1.4;
+    var lastDropT = -1;
+
+    w.update.push(function (dt, t) {
+      // 1. Storm door gentle wind sway & periodic lightning flashes in Mudroom / Kitchen
+      stormDoorPivot.rotation.y = -0.62 + Math.sin(t * 1.9) * 0.045 + Math.sin(t * 4.3) * 0.015;
+
+      var inStormZone = hero.room === 'mudroom' || hero.room === 'kitchen';
+      if (inStormZone) {
+        lightningTimer -= dt;
+        if (lightningTimer <= 0) {
+          lightningTimer = 5.5 + Math.random() * 3.0;
+          lightningFlash = 0.55;
+        }
+      }
+      if (lightningFlash > 0) {
+        lightningFlash = Math.max(0, lightningFlash - dt);
+        var p = lightningFlash / 0.55;
+        // Double-flicker lightning envelope
+        var env = p > 0.72
+          ? Math.sin(((1 - p) / 0.28) * Math.PI)
+          : (p > 0.35 && p < 0.62 ? Math.sin(((p - 0.35) / 0.27) * Math.PI) * 0.85 : 0);
+        stormLight.intensity = env * 3.6;
+        stormSkyMat.color.setHex(env > 0.25 ? 0xd9ecff : 0x9bb8d8);
+      } else {
+        stormLight.intensity = 0;
+        stormSkyMat.color.setHex(0x9bb8d8);
+      }
+
+      // 2. Sync wCamProp with itemStates.camera (supports drop & pickup anywhere)
+      if (itemStates && itemStates.camera) {
+        var C = itemStates.camera;
+        wCamProp.visible = !!C.world;
+        wCamProp.position.set(C.x, C.y, C.z);
+        wCamProp.rotation.y = C.ry || 0;
+        if (camEnt) {
+          camEnt.x = C.x;
+          camEnt.z = C.z;
+        }
+      }
+
+      // 3. Smooth 0.65s steamer trunk drop animation onto cellar water
+      syncShelfTrunkVis();
+      if (w.raft && w.raft.shelfDrop) {
+        var sd = w.raft.shelfDrop;
+        if (sd.t === lastDropT) {
+          sd.t = Math.min(1, sd.t + dt / (sd.dur || 0.65));
+          var k = sd.t;
+          var e = k * k * (3 - 2 * k);
+          w.raft.x = sd.x0 + (sd.x1 - sd.x0) * e;
+          w.raft.z = sd.z0 + (sd.z1 - sd.z0) * e;
+          w.raft.vx = 0;
+          w.raft.vz = 0;
+          if (w.raft.perch) {
+            w.raft.perch.top = sd.y0 + (sd.y1 - sd.y0) * (k * k) + 0.2;
+          }
+          if (sd.t >= 1) {
+            w.raft.x = sd.x1;
+            w.raft.z = sd.z1;
+            w.raft.shelfDrop = null;
+            lastDropT = -1;
+          } else {
+            lastDropT = sd.t;
+          }
+        } else {
+          lastDropT = sd.t;
+        }
+      } else {
+        lastDropT = -1;
+      }
+
+      // 4. Animate cellar water normal map (if fallback) & ambient cellar ceiling drips
+      if (cellarWaterObj.normalMap) {
+        cellarWaterObj.normalMap.offset.x = (t * 0.015) % 1;
+        cellarWaterObj.normalMap.offset.y = (t * 0.01) % 1;
+      }
+      if (hero.room === 'basement' && ripple) {
+        cellarDripT -= dt;
+        if (cellarDripT <= 0) {
+          cellarDripT = 1.4 + Math.random() * 2.0;
+          var cb = w.cellarBounds;
+          ripple(
+            cb[0] + Math.random() * (cb[1] - cb[0]),
+            cb[2] + Math.random() * (cb[3] - cb[2]),
+            0.05,
+            0.4
+          );
+        }
+      }
+
+      // 5. Defensive visualY guard for cellar stairs (so w.stair in foyer never offsets basement height)
+      if (hero.room === 'basement' && hero.perch && hero.perch.stair && !hero.climb) {
+        if (Math.abs(hero.visualY - hero.y) > 0.3) {
+          hero.visualY = hero.y;
+          if (w.heroGroup) w.heroGroup.position.y = hero.visualY;
+        }
+      }
+      if (dog && dog.room === 'basement' && dog.perch && dog.perch.stair && !dog.jump) {
+        if (Math.abs(dog.visualY - dog.y) > 0.3) {
+          dog.visualY = dog.y;
+          if (w.dogGroup) w.dogGroup.position.y = dog.visualY;
+        }
+      }
+
+      // 6. Keep Main Breaker visuals synced with state
+      syncBreakerVisual();
+    });
+  }
+
+  S.OpeningWing = {
+    ROOMS_EXTRA: ROOMS_EXTRA,
+    VIEWS_EXTRA: VIEWS_EXTRA,
+    WALK_EXTRA: WALK_EXTRA,
+    DOORS_EXTRA: DOORS_EXTRA,
+    build: build
+  };
+})();
+</script>
 <script>
 /* Stillwater House: mansion test world. Third-person hero, fixed 3/4 master cameras. three.js r128 global build. */
 (function () {
@@ -268,7 +1761,7 @@ function uvScale(geo, w, h, d, tile) {
 
 /* ---------- world constants ---------- */
 var H = 5.2;
-var ROOMS = {
+var ROOMS = Object.assign({
   foyer: { name: 'The Foyer', x0: -6, x1: 6, z0: -7, z1: 7 },
   gallery: { name: 'The Portrait Gallery', x0: -17, x1: -6.4, z0: -5, z1: 5 },
   library: { name: 'The Library', x0: 6.4, x1: 18.4, z0: -6, z1: 6 },
@@ -277,8 +1770,8 @@ var ROOMS = {
   solarium: { name: 'The Solarium', x0: 18.8, x1: 23.2, z0: -20, z1: -13 },
   pantry: { name: "The Butler's Pantry", x0: 6.6, x1: 18.4, z0: -25.4, z1: -21.8 },
   kitchen: { name: 'The Kitchen', x0: 6.6, x1: 18.4, z0: -30.4, z1: -25.8 }
-};
-var VIEWS = {
+}, (window.Stillwater && Stillwater.OpeningWing && Stillwater.OpeningWing.ROOMS_EXTRA) || {});
+var VIEWS = Object.assign({
   foyer: { room: 'foyer', pos: [3.2, 12.2, 20.5], target: [0, 1.3, -1.2], fov: 33, focus: [0, 0], track: 0.3 },
   door: { room: 'foyer', pos: [5.6, 6.2, 5.4], target: [-0.3, 1.7, -6.4], fov: 36, focus: [0, -5], track: 0.25 },
   gallery: { room: 'gallery', pos: [-7.6, 10.4, 17], target: [-12.2, 1.5, -1.8], fov: 33, focus: [-11.7, 0], track: 0.3 },
@@ -297,7 +1790,7 @@ var VIEWS = {
   dmantel: { room: 'dining', pos: [13.2, 2.4, -16.5], target: [18.4, 1.9, -16.5], fov: 52, focus: [0, 0], track: 0 },
   kitdetail: { room: 'kitchen', pos: [12.6, 2.6, -25.9], target: [12.8, 1.2, -30.2], fov: 55, focus: [0, 0], track: 0, hide: ['P_N'] },
   portraits: { room: 'gallery', pos: [-9.4, 3.4, 2.6], target: [-12.3, 2.9, -5], fov: 38, focus: [0, 0], track: 0 }
-};
+}, (window.Stillwater && Stillwater.OpeningWing && Stillwater.OpeningWing.VIEWS_EXTRA) || {});
 var WALK = [
   [-5.6, 5.6, -6.6, 6.6], [-16.6, -6.8, -4.6, 4.6], [6.8, 18.0, -5.6, 5.6],
   [-7.0, -5.4, 0.85, 2.15], [5.4, 7.0, 0.85, 2.15],
@@ -305,7 +1798,7 @@ var WALK = [
   // wings from the HABS first-floor plan: butler's pantry and kitchen north of the dining room, solarium off its east side
   [8.05, 9.15, -22.2, -20.8], [15.85, 16.95, -22.2, -20.8], [6.8, 18.2, -25.2, -22.0], [12.5, 13.5, -26.2, -24.8], [6.8, 18.2, -30.2, -26.0],
   [17.6, 19.4, -19.9, -18.7], [17.6, 19.4, -14.3, -13.1], [18.9, 20.0, -19.7, -13.3], [19.9, 21.9, -19.4, -13.6], [21.9, 22.8, -18.3, -14.7]
-];
+].concat((window.Stillwater && Stillwater.OpeningWing && Stillwater.OpeningWing.WALK_EXTRA) || []);
 var EXIT_WALK = [-1.0, 1.0, -12.2, -6.4];
 
 function createGame(opts) {
@@ -315,24 +1808,49 @@ function createGame(opts) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   var camera = new T.PerspectiveCamera(33, 16 / 9, 0.5, 140);
   var glowTex = glowTexture();
-  var state = { look: opts.look || 'miniature', oar: false, power: !!opts.power, lights: [false, false, false, false], doorOpen: false, doorT: 0, won: false, wrong: 0, caught: 0, dry: opts.dry !== false }; // test builds start with the water drained
-  var hero = { x: 0, y: 0.68, visualY: 0.68, stairDir: 0, perch: null, climb: null, held: 'lantern', lantern: true, flashlightOn: false, lying: false, action: null, warm: 1, dryT: 0, edgeHold: 0, edgeK: 0, edgePush: false, hidden: null, lastDry: null, paddle: 0, cold: false, z: 5.95, face: Math.PI, vx: 0, vz: 0, speed: 0, stride: 0, frozen: 0, running: false, sneaking: false, room: 'foyer' };
+  function makeDefaultState() {
+    return {
+      look: opts.look || 'miniature', oar: false, power: !!opts.power,
+      wingPower: { service: !!opts.power, main: !!opts.power, east: !!opts.power, west: !!opts.power },
+      hasLantern: false, lanternOil: false, hasMatches: false, fuses: 0, flashbulbs: 4, trunkPushed: false, clues: {},
+      lights: [false, false, false, false], doorOpen: false, doorT: 0, won: false, wrong: 0, caught: 0, dry: opts.dry !== false
+    };
+  }
+  var state = makeDefaultState();
+  var startInMudroom = mode === 'play';
+  if (!startInMudroom) { state.hasLantern = true; state.lanternOil = true; state.hasMatches = true; }
+  function roomWing(r) {
+    if (r === 'mudroom' || r === 'kitchen' || r === 'pantry' || r === 'basement') return 'service';
+    if (r === 'library' || r === 'solarium') return 'east';
+    if (r === 'gallery') return 'west';
+    return 'main';
+  }
+  function isWingPowered(wing) { return !!(state.power || (state.wingPower && state.wingPower[wing || 'main'])); }
+  function isRoomPowered(r) { return isWingPowered(roomWing(r)); }
+  var hero = startInMudroom
+    ? { x: 22.6, y: 0, visualY: 0, stairDir: 0, perch: null, climb: null, held: 'empty', lantern: false, flashlightOn: false, lying: false, action: null, warm: 1, dryT: 0, edgeHold: 0, edgeK: 0, edgePush: false, hidden: null, lastDry: { x: 22.6, z: -27.8 }, paddle: 0, cold: false, pullSlow: 1, z: -27.8, face: -Math.PI / 2, vx: 0, vz: 0, speed: 0, stride: 0, frozen: 0, running: false, sneaking: false, room: 'mudroom' }
+    : { x: 0, y: 0.68, visualY: 0.68, stairDir: 0, perch: null, climb: null, held: 'lantern', lantern: true, flashlightOn: false, lying: false, action: null, warm: 1, dryT: 0, edgeHold: 0, edgeK: 0, edgePush: false, hidden: null, lastDry: null, paddle: 0, cold: false, pullSlow: 1, z: 5.95, face: Math.PI, vx: 0, vz: 0, speed: 0, stride: 0, frozen: 0, running: false, sneaking: false, room: 'foyer' };
   function makeDefaultDog() {
-    return { x: -0.65, y: 0.68, visualY: 0.68, z: 5.75, face: Math.PI, vx: 0, vz: 0, speed: 0, mode: 'idle', stay: false, idleT: 0, growlCD: 0, warned: false, room: 'foyer', perch: null, jump: null, lookYaw: 0, ringClock: 0, stuckT: 0, side: 0, moving: false };
+    return startInMudroom
+      ? { x: 21.6, y: 0, visualY: 0, z: -27.2, face: -Math.PI / 2, vx: 0, vz: 0, speed: 0, mode: 'idle', stay: false, idleT: 0, growlCD: 0, warned: false, room: 'mudroom', perch: null, jump: null, lookYaw: 0, ringClock: 0, stuckT: 0, side: 0, moving: false }
+      : { x: -0.65, y: 0.68, visualY: 0.68, z: 5.75, face: Math.PI, vx: 0, vz: 0, speed: 0, mode: 'idle', stay: false, idleT: 0, growlCD: 0, warned: false, room: 'foyer', perch: null, jump: null, lookYaw: 0, ringClock: 0, stuckT: 0, side: 0, moving: false };
   }
   var dog = makeDefaultDog();
   var cluesSeen = {};
   var DOG_CLIP_SPEED = { walk: 1.25, trot: 3.4, wade: 0.95 };
   function makeDefaultItems() {
     return {
-      lantern:    { id: 'lantern',    name: 'the lantern',          world: false, x: 0,     y: 0.68, z: 5.95, ry: 0 },
-      flashlight: { id: 'flashlight', name: 'the brass flashlight', world: true,  x: 0.42,  y: 0.82, z: 0.45, ry: 0.55 },
-      hammer:     { id: 'hammer',     name: 'the hammer',           world: true,  x: -0.35, y: 0.79, z: 2.85, ry: -0.45 }
+      lantern:    { id: 'lantern',    name: 'the brass lantern',    world: startInMudroom, x: 19.55, y: 0.92, z: -29.75, ry: 0 },
+      flashlight: { id: 'flashlight', name: 'the brass flashlight', world: true,           x: 0.42,  y: 0.82, z: 0.45,   ry: 0.55 },
+      hammer:     { id: 'hammer',     name: 'the hammer',           world: true,           x: -0.35, y: 0.79, z: 2.85,   ry: -0.45 },
+      camera:     { id: 'camera',     name: 'the flash camera',     world: true,           x: 14.6,  y: 0.94, z: -21.95, ry: Math.PI }
     };
   }
   var itemStates = makeDefaultItems();
   function heroHoldingLight() { return (hero.held === 'lantern' && hero.lantern) || (hero.held === 'flashlight' && hero.flashlightOn); }
+  var mirrorFlashReveal = 0;
   function mirrorDark() {
+    if (mirrorFlashReveal > 0) return true;
     if (heroHoldingLight()) return false;
     var L = itemStates.lantern;
     if (L.world && hero.lantern && Math.hypot(L.x - 5.6, L.z + 3.0) < 3.6) return false;
@@ -342,8 +1860,8 @@ function createGame(opts) {
   var CLIP_SPEED = { walk: 1.45, wade: 1.05, run: 3.9, sneak: 1.0, stairs_up: 0.9, stairs_down: 0.95 };
   var goal = null, goalStuck = 0, goalMark = null, pickRay = new T.Raycaster();
   var W = null, keys = {}, stick = { x: 0, y: 0 }, running = false, started = false, clock = new T.Clock(), time = 0;
-  var danger = 0, fade = 0, fadeTarget = 0, audio = null;
-  var view = 'foyer', forcedView = opts.view || null, camPos = new T.Vector3(), camTgt = new T.Vector3(), camInit = false, basis = null;
+  var danger = 0, pullRatio = 0, fade = 0, fadeTarget = 0, audio = null;
+  var view = startInMudroom ? 'mudroom' : 'foyer', forcedView = opts.view || null, camPos = new T.Vector3(), camTgt = new T.Vector3(), camInit = false, basis = null;
 
   function build() {
     var Tr = TREATMENTS[state.look], scene = new T.Scene();
@@ -381,9 +1899,9 @@ function createGame(opts) {
     var moon = new T.DirectionalLight(Tr.moon[0], Tr.moon[1]); moon.position.copy(MD).multiplyScalar(45).add(new T.Vector3(1, 0, 0)); moon.target.position.set(1, 0, 0);
     moon.castShadow = true; moon.shadow.mapSize.set(3072, 3072); var sc = moon.shadow.camera; sc.left = -32; sc.right = 32; sc.top = 28; sc.bottom = -28; sc.near = 5; sc.far = 90; moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.04;
     scene.add(moon); scene.add(moon.target);
-    function powerLight(x, y, z, int, dist, size) {
+    function powerLight(x, y, z, int, dist, size, wing) {
       var pl = new T.PointLight(Tr.warm, 0, dist, 1.5); pl.position.set(x, y, z); scene.add(pl);
-      var g = glow(x, y, z, Tr.warm, size || 1.6, 0); w.powered.push({ light: pl, glow: g, base: int, gbase: 0.75 }); w.lights.push(pl); return pl;
+      var g = glow(x, y, z, Tr.warm, size || 1.6, 0); w.powered.push({ light: pl, glow: g, base: int, gbase: 0.75, wing: wing || 'main' }); w.lights.push(pl); return pl;
     }
     var bulbMat = basic(0x3a3026, { fog: false }); w.bulbMat = bulbMat;
 
@@ -524,7 +2042,10 @@ function createGame(opts) {
     ['ONLY', 'THE FIRST', 'AND', 'THE LAST', 'STAYED'].forEach(function (ln, i) { mwG.save(); mwG.translate(128 + (i % 2 ? 6 : -4), 70 + i * 62); mwG.rotate((i % 2 ? 0.04 : -0.05)); mwG.fillText(ln, 0, 0); mwG.restore(); });
     var mwMat = new T.MeshBasicMaterial({ map: tex(mwC), transparent: true, opacity: 0, depthWrite: false, fog: false });
     var mw = new T.Mesh(new T.PlaneGeometry(0.8, 1.25), mwMat); mw.position.set(5.92, 2.9, -3.0); mw.rotation.y = -Math.PI / 2; scene.add(mw);
-    w.update.push(function (dt) { var d = Math.hypot(hero.x - 5.6, hero.z + 3.0), want = (mirrorDark() && !hero.hidden && d < 4.2) ? 0.85 : 0; mwMat.opacity += (want - mwMat.opacity) * Math.min(1, dt * (want ? 0.8 : 3)); mw.visible = mwMat.opacity > 0.01; });
+    w.update.push(function (dt) {
+      if (mirrorFlashReveal > 0) mirrorFlashReveal = Math.max(0, mirrorFlashReveal - dt);
+      var d = Math.hypot(hero.x - 5.6, hero.z + 3.0), want = (mirrorDark() && !hero.hidden && d < 4.2) ? 0.85 : 0; mwMat.opacity += (want - mwMat.opacity) * Math.min(1, dt * (want ? 0.8 : 3)); mw.visible = mwMat.opacity > 0.01;
+    });
     sheeted(-5.2, 4.6, 1.8, 0.8, 1.0, Math.PI / 2); sheeted(4.9, 5.4, 1.2, 1.2, 1.3, 0.3);
     cyl(0.03, 0.03, 1.8, 5.3, 0, 0.2, 'woodDark'); cyl(0.2, 0.24, 0.06, 5.3, 0, 0.2, 'woodDark'); [0, 1, 2, 3].forEach(function (i) { box(0.3, 0.03, 0.03, 5.3, 1.7, 0.2, 'woodDark', { ry: i * 0.8 }); }); box(0.36, 0.9, 0.12, 5.18, 0.75, 0.3, 'trouser'); collide(5.3, 0.2, 0.4, 0.4);
     painting(-5.97, 3.5, 4.2, Math.PI / 2, 1.5, 1.1, texSky(Tr), 0x66747a);
@@ -564,8 +2085,8 @@ function createGame(opts) {
     var leafT = 0, leafGoal = 0; w.update.push(function (dt) { leafT += (leafGoal - leafT) * Math.min(1, dt * 5); leafP.rotation.y = -leafT * 1.2; });
     w.closetDoor = function (open) { leafGoal = open ? 1 : 0; setTimeout(function () { leafGoal = 0; }, 450); };
     w.interact.push({ x: -4.2, z: -5.4, r: 1.1, closet: true, label: function () { return hero.hidden ? 'Step out' : 'Hide in the coat closet'; }, act: function () { toggleHide(); } });
-    chandelier(0, 4.6, 0.4, 1.0, 8); powerLight(0, 4.3, 0.4, 1.5, 17, 4.2);
-    var s1 = sconce(-5.98, 2.5, 0.2, 1, 0), s2 = sconce(5.98, 2.5, -0.8, -1, 0); powerLight(s1[0] + 0.2, s1[1], s1[2], 0.75, 9, 1.6); powerLight(s2[0] - 0.2, s2[1], s2[2], 0.75, 9, 1.6);
+    chandelier(0, 4.6, 0.4, 1.0, 8); powerLight(0, 4.3, 0.4, 1.5, 17, 4.2, 'main');
+    var s1 = sconce(-5.98, 2.5, 0.2, 1, 0), s2 = sconce(5.98, 2.5, -0.8, -1, 0); powerLight(s1[0] + 0.2, s1[1], s1[2], 0.75, 9, 1.6, 'main'); powerLight(s2[0] - 0.2, s2[1], s2[2], 0.75, 9, 1.6, 'main');
     // exit doors
     box(3.1, 0.3, 0.6, 0, 3.47, -7.2, 'woodDark'); box(3.5, 0.14, 0.7, 0, 3.8, -7.2, 'trim'); box(0.26, 3.5, 0.6, -1.4, 0, -7.2, 'woodDark'); box(0.26, 3.5, 0.6, 1.4, 0, -7.2, 'woodDark');
     var leaves = [-1, 1].map(function (s) { var hg = group(s * 1.3, 0, -7.1, 0); var lf = group(-s * 0.65, 0, 0, 0, hg);
@@ -588,7 +2109,7 @@ function createGame(opts) {
     w.interact.push({ x: 0, z: 1.55, r: 1.5, clue: 'letter', label: function () { return 'Read the letter'; }, act: function () { say('"Keep the lamps lit. They will not cross into the light. If the lamps go out, do not run. They hear footsteps. Stand still and they lose you. The fuse cabinet is in the library, far corner.  M."', 11); } });
     w.interact.push({ x: 2.05, z: -6.3, r: 1.5, label: function () { return state.doorOpen ? 'The doors are open' : 'Pull the bell cord'; }, act: function () {
       if (state.doorOpen) return;
-      if (!state.power) { sfx('click'); say('The cord goes slack in your hand. The latch above it is dead. No power in the house.', 5); return; }
+      if (!isWingPowered('main')) { sfx('click'); say('The cord goes slack in your hand. The latch above it is dead. Main Wing power is out—check the flooded cellar.', 5); return; }
       if (state.lights.every(function (v, i) { return v === SOLUTION[i]; })) { state.doorOpen = true; sfx('thunk'); sfx('door'); say('The latch lets go. The doors swing in on their own.', 5); }
       else { state.wrong++; sfx('bell'); say('The bell rings through every room. The plaque reads: ONLY THOSE WHO STAYED. Something answers the bell.', 6); w.drifters.forEach(function (d) { d.alert(d.home[0], d.home[1]); }); }
     } });
@@ -607,7 +2128,7 @@ function createGame(opts) {
       box(0.5, 0.05, 0.14, px, 1.55, -4.9, 'brass', { cast: false });
       w.pools.push({ x: px, z: -3.5, r: 2.0, on: function () { return state.lights[i]; } });
       w.interact.push({ x: px + 0.2, z: -4.2, r: 1.25, label: function () { return (state.lights[i] ? 'Switch off' : 'Switch on') + ' the picture light'; }, act: function () {
-        if (state.doorOpen) return; if (!state.power) { sfx('click'); say('The chain clicks. Nothing. The house has no power.', 4); return; } state.lights[i] = !state.lights[i]; sfx('click'); w.applyPower(); } });
+        if (state.doorOpen) return; if (!isWingPowered('main') && !isWingPowered('west')) { sfx('click'); say('The chain clicks. Nothing. West & Main wing power is out.', 4); return; } state.lights[i] = !state.lights[i]; sfx('click'); w.applyPower(); } });
     });
     armchair(-16.2, 3.4, 0.9); table(-15.2, 4.2, 0.6, 0.6, 0.6); vase(-15.2, 0.6, 4.2, 1.0, true);
     // double parlor: a dry route along the north side. doorway -> bench -> grand piano -> settee -> reading corner
@@ -643,15 +2164,15 @@ function createGame(opts) {
     w.update.push(function (dt, t) { var f = 0.75 + 0.25 * Math.sin(t * 7.3) * Math.sin(t * 3.1); ember.intensity = 0; emberGlow.material.opacity = 0; });
     collide(12.35, -5.6, 2.8, 1.0); perch(12.35, -5.5, 2.9, 0.7, 1.66, 0); // the mantel shelf
     var famMesh = painting(12.35, 4.55, -5.66, 0, 2.3, 1.45, texFamily(Tr), 0x20262a);
-    box(1.3, 0.06, 0.08, 12.35, 4.78, -5.56, 'brass', { cast: false }); var famLight = powerLight(12.35, 3.4, -4.6, 1.1, 9, 2.0);
+    box(1.3, 0.06, 0.08, 12.35, 4.78, -5.56, 'brass', { cast: false }); var famLight = powerLight(12.35, 3.4, -4.6, 1.1, 9, 2.0, 'east');
     [11.4, 13.3].forEach(function (cx) { cyl(0.03, 0.05, 0.3, cx, 1.66, -5.6, 'brass'); cyl(0.02, 0.02, 0.16, cx, 1.96, -5.6, 'paper', { cast: false }); });
     armchair(10.6, -2.6, 0.5); armchair(14.0, -2.7, -0.5); table(12.3, -2.3, 0.7, 0.7, 0.5); box(0.3, 0.05, 0.22, 12.3, 0.5, -2.3, 'curtain', { ry: 0.3 });
     // desk with lamp
     table(9.8, 2.6, 1.9, 0.9, 0.8); chair(9.8, 3.5, Math.PI); box(0.5, 0.03, 0.36, 9.5, 0.8, 2.6, 'paper', { ry: 0.1, cast: false }); box(0.28, 0.2, 0.2, 10.5, 0.8, 2.4, 'woodDark');
     cyl(0.1, 0.12, 0.04, 9.05, 0.8, 2.35, 'brass'); cyl(0.015, 0.015, 0.38, 9.05, 0.84, 2.35, 'brass'); cyl(0.09, 0.2, 0.2, 9.05, 1.2, 2.35, 'leather');
-    var dl = new T.Mesh(new T.SphereGeometry(0.06, 6, 5), bulbMat); dl.position.set(9.05, 1.22, 2.35); scene.add(dl); powerLight(9.05, 1.5, 2.5, 1.0, 8, 1.6);
+    var dl = new T.Mesh(new T.SphereGeometry(0.06, 6, 5), bulbMat); dl.position.set(9.05, 1.22, 2.35); scene.add(dl); powerLight(9.05, 1.5, 2.5, 1.0, 8, 1.6, 'east');
     // standing lamp, globe, ladder, book piles
-    cyl(0.18, 0.2, 0.05, 17.3, 0, -0.6, 'brass'); cyl(0.02, 0.02, 1.7, 17.3, 0.05, -0.6, 'brass'); cyl(0.14, 0.3, 0.34, 17.3, 1.7, -0.6, 'paper'); powerLight(17.3, 1.8, -0.6, 1.0, 8.5, 1.9); collide(17.3, -0.6, 0.4, 0.4);
+    cyl(0.18, 0.2, 0.05, 17.3, 0, -0.6, 'brass'); cyl(0.02, 0.02, 1.7, 17.3, 0.05, -0.6, 'brass'); cyl(0.14, 0.3, 0.34, 17.3, 1.7, -0.6, 'paper'); powerLight(17.3, 1.8, -0.6, 1.0, 8.5, 1.9, 'east'); collide(17.3, -0.6, 0.4, 0.4);
     var glb = group(8.2, 0, -0.4, 0); glb.userData.rep = 'globeStand'; cyl(0.22, 0.26, 0.05, 0, 0, 0, 'woodDark', { parent: glb }); cyl(0.03, 0.03, 0.8, 0, 0.05, 0, 'woodDark', { parent: glb });
     var gr = new T.Mesh(new T.TorusGeometry(0.38, 0.015, 5, 18), P('brass')); gr.position.y = 1.2; gr.rotation.x = 0.4; glb.add(gr); collide(8.2, -0.4, 0.6, 0.6);
     var gball = group(0, 1.2, 0, 0, glb); gball.userData.rep = 'globeBall'; gball.rotation.z = 0.4; var globe = new T.Mesh(new T.SphereGeometry(0.34, 10, 8), P('rugC')); gball.add(globe);
@@ -671,11 +2192,11 @@ function createGame(opts) {
     // fuse cabinet, north wall, far corner
     box(0.7, 1.0, 0.16, 17.7, 1.2, -5.92, 'iron'); box(0.6, 0.9, 0.04, 17.7, 1.25, -5.83, 'stone'); var fuseLever = box(0.07, 0.3, 0.07, 17.7, 1.55, -5.78, basic(0xc8392b), { cast: false });
     var fuseLed = new T.Mesh(new T.SphereGeometry(0.04, 6, 5), basic(0xffa020, { fog: false })); fuseLed.position.set(17.48, 2.05, -5.8); scene.add(fuseLed); var fuseGlow = glow(17.48, 2.05, -5.76, 0xffa020, 0.9, 0.9);
-    w.update.push(function (dt, t) { var bl = state.power ? 1 : (Math.sin(t * 3.2) > 0 ? 1 : 0.08); fuseGlow.material.opacity = 0.9 * bl; var c = state.power ? 0x58ff8a : 0xffa020; fuseGlow.material.color.setHex(c); fuseLed.material.color.setHex(c); fuseLever.rotation.x = state.power ? 2.4 : 0.5; });
-    w.interact.push({ x: 17.5, z: -5.1, r: 1.5, label: function () { return state.power ? 'The fuses are in' : 'Throw the main fuse'; }, act: function () { if (state.power) return; state.power = true; w.applyPower(); sfx('thunk'); sfx('hum'); say('Lamps wake all through the house. Over the fireplace, a painting you could not see before.', 6); } });
-    w.interact.push({ x: 12.35, z: -4.4, r: 1.6, label: function () { return 'Look at the painting'; }, act: function () { say(state.power ? 'A family of four. Two are painted as they were. Two are only outlines, as if someone took them back out.' : 'A large painting. Too dark to make out.', 6); } });
-    w.pools.push({ x: 12.35, z: -3.9, r: 3.0, on: function () { return state.power; } }, { x: 9.3, z: 2.8, r: 2.8, on: function () { return state.power; } }, { x: 17.0, z: -0.8, r: 2.8, on: function () { return state.power; } });
-    var ls = sconce(6.42, 2.5, 1.5 - 2.2, 1, 0); powerLight(ls[0] + 0.2, ls[1], ls[2], 0.7, 8, 1.5);
+    w.update.push(function (dt, t) { var ep = isWingPowered('east'); var bl = ep ? 1 : (Math.sin(t * 3.2) > 0 ? 1 : 0.08); fuseGlow.material.opacity = 0.9 * bl; var c = ep ? 0x58ff8a : 0xffa020; fuseGlow.material.color.setHex(c); fuseLed.material.color.setHex(c); fuseLever.rotation.x = ep ? 2.4 : 0.5; });
+    w.interact.push({ x: 17.5, z: -5.1, r: 1.5, label: function () { return isWingPowered('east') ? 'East Wing fuses are in' : 'Throw the East Wing switch'; }, act: function () { if (isWingPowered('east')) return; state.wingPower.east = true; w.applyPower(); sfx('thunk'); sfx('hum'); say('Light floods the Library and Solarium, driving back their ghosts. Over the fireplace, a painting you could not see before.', 6); } });
+    w.interact.push({ x: 12.35, z: -4.4, r: 1.6, label: function () { return 'Look at the painting'; }, act: function () { say(isWingPowered('east') ? 'A family of four. Two are painted as they were. Two are only outlines, as if someone took them back out.' : 'A large painting. Too dark to make out.', 6); } });
+    w.pools.push({ x: 12.35, z: -3.9, r: 3.0, on: function () { return isWingPowered('east'); } }, { x: 9.3, z: 2.8, r: 2.8, on: function () { return isWingPowered('east'); } }, { x: 17.0, z: -0.8, r: 2.8, on: function () { return isWingPowered('east'); } });
+    var ls = sconce(6.42, 2.5, 1.5 - 2.2, 1, 0); powerLight(ls[0] + 0.2, ls[1], ls[2], 0.7, 8, 1.5, 'east');
 
     /* ---------- NORTH BLOCK (2026-11-28): behind the front-hall doors. A covered passage crosses an open light well
        (so the foyer and library windows still see the moon) to the rear hall and the dining room. Bishop's Palace puts the
@@ -733,7 +2254,7 @@ function createGame(opts) {
     var hc = group(2.5, 0, -14.0, 0); hc.userData.rep = 'fallenCabinet'; box(2.2, 0.62, 0.7, 0, 0, 0, 'wood', { parent: hc }); box(2.1, 0.04, 0.6, 0, 0.62, 0, 'woodDark', { parent: hc }); box(0.5, 0.5, 0.04, -0.4, 0.06, 0.36, 'glass', { parent: hc }); box(0.5, 0.5, 0.04, 0.4, 0.06, 0.36, 'glass', { parent: hc });
     collide(2.5, -14.0, 2.2, 0.7); perch(2.5, -14.0, 2.2, 0.7, 0.62, 0);
     var pt = table(4.4, -15.6, 1.4, 0.5, 0.85, { mat: 'stone' }); pt.userData.rep = 'pierTable'; vase(4.2, 0.85, -15.6, 1.0, true);
-    var s3 = sconce(-5.98, 2.5, -13.4, 1, 0), s4 = sconce(6.08, 2.5, -19.4, -1, 0); powerLight(s3[0] + 0.2, s3[1], s3[2], 0.75, 9, 1.6); powerLight(s4[0] - 0.2, s4[1], s4[2], 0.75, 9, 1.6);
+    var s3 = sconce(-5.98, 2.5, -13.4, 1, 0), s4 = sconce(6.08, 2.5, -19.4, -1, 0); powerLight(s3[0] + 0.2, s3[1], s3[2], 0.75, 9, 1.6, 'main'); powerLight(s4[0] - 0.2, s4[1], s4[2], 0.75, 9, 1.6, 'main');
     rug(0, -16.0, 3.0, 5.4, 0);
 
     // dining room: the table is still set. Six places, two chairs pushed back.
@@ -756,8 +2277,8 @@ function createGame(opts) {
     collide(18.15, -16.5, 0.9, 2.4);
     w.interact.push({ x: 17.3, z: -16.5, r: 1.3, label: function () { return 'Look in the mirror over the fireplace'; }, act: function () { say('In the mirror: the whole room, and the painted ceiling above it. Cherubs on a sky. You count them. Nine.', 6); } });
     w.interact.push({ x: 13.8, z: -15.0, r: 1.2, clue: 'dtable', label: function () { return 'Look at the table'; }, act: function () { say('Set for six. Four places untouched. Two chairs pushed back, as if two people got up in a hurry and never came back to finish.', 7); } });
-    var s5 = sconce(6.68, 2.5, -13.2, 1, 0); powerLight(s5[0] + 0.2, s5[1], s5[2], 0.75, 9, 1.6); powerLight(12.4, 4.0, -16.5, 1.2, 12, 3.2);
-    w.pools.push({ x: 12.4, z: -16.5, r: 3.0, on: function () { return state.power; } });
+    var s5 = sconce(6.68, 2.5, -13.2, 1, 0); powerLight(s5[0] + 0.2, s5[1], s5[2], 0.75, 9, 1.6, 'main'); powerLight(12.4, 4.0, -16.5, 1.2, 12, 3.2, 'main');
+    w.pools.push({ x: 12.4, z: -16.5, r: 3.0, on: function () { return isWingPowered('main'); } });
 
     /* ---------- WINGS (2026-11-29) from the HABS TX-2103 first-floor plan (sheet 3): the butler's pantry north of the dining room,
        the kitchen north of that (tile floor, range in the chimney on the north wall), the apse-shaped glass solarium off the
@@ -777,13 +2298,11 @@ function createGame(opts) {
     collide(9.0, -25.1, 4.4, 0.6); perch(9.0, -25.1, 4.3, 0.5, 0.92, 0);
     var pp = group(14.6, 0, -21.95, Math.PI); pp.userData.rep = 'pantryPress'; box(1.9, 0.9, 0.55, 0, 0, 0, 'woodDark', { parent: pp }); box(2.0, 0.04, 0.6, 0, 0.9, 0, 'woodLight', { parent: pp }); box(1.9, 1.3, 0.35, 0, 1.4, -0.1, 'woodDark', { parent: pp }); box(1.7, 1.1, 0.03, 0, 1.5, 0.08, 'glass', { parent: pp });
     collide(14.6, -21.95, 1.9, 0.55); perch(14.6, -21.95, 1.8, 0.45, 0.94, 0);
-    sealedDoor(6.55, -23.5, Math.PI / 2, 'sealedBackStair');
     var dmb = group(6.62, 1.0, -22.3, Math.PI / 2); dmb.userData.rep = 'dumbwaiter'; box(0.8, 0.9, 0.06, 0, 0, 0, 'woodDark', { parent: dmb }); box(0.7, 0.8, 0.04, 0, 0.05, 0.03, 'iron', { parent: dmb });
     var bb = group(16.6, 1.9, -25.38, 0); bb.userData.rep = 'bellBoard'; box(1.1, 0.7, 0.06, 0, 0, 0, 'woodDark', { parent: bb }); box(0.9, 0.04, 0.05, 0, 0.6, 0.04, 'brass', { parent: bb });
-    w.interact.push({ x: 7.2, z: -23.5, r: 1.2, label: function () { return 'Try the back stairs door'; }, act: function () { sfx('thunk'); say('Locked. The back stair goes up to the bedrooms and down to the cellar. Through the keyhole, water laps on the steps below.', 6); } });
     w.interact.push({ x: 7.2, z: -22.3, r: 0.9, label: function () { return 'Open the lift hatch'; }, act: function () { sfx('click'); say('A hand-cranked lift for trays. The rope runs down into the dark. Something at the bottom is holding it.', 6); } });
     w.interact.push({ x: 16.6, z: -24.5, r: 1.2, clue: 'bellboard', label: function () { return 'Read the bell board'; }, act: function () { say('A board of bells for calling the servants, one flag for each room. Every flag is up but one: SOLARIUM. Someone rang from there, and no one came.', 7); } });
-    // kitchen: range in the chimney breast on the north wall, sink on the pantry wall, work table, dresser, icebox, back door
+    // kitchen: range in the chimney breast on the north wall, sink on the pantry wall, work table, dresser, icebox, open door to Mudroom
     box(0.45, H, 0.9, 11.0, 0, -30.25, mKit); box(0.45, H, 0.9, 14.6, 0, -30.25, mKit); box(3.2, 2.4, 0.9, 12.8, 2.8, -30.25, mKit);
     var rg = group(12.8, 0, -29.95, 0); rg.userData.rep = 'kitchenRange'; box(2.2, 0.85, 0.75, 0, 0, 0, 'iron', { parent: rg }); box(2.3, 0.05, 0.8, 0, 0.85, 0, 'iron', { parent: rg }); box(2.2, 0.5, 0.2, 0, 1.3, -0.28, 'iron', { parent: rg }); cyl(0.12, 0.14, 0.2, 0.5, 0.9, 0.05, 'iron', { parent: rg });
     collide(12.8, -29.95, 2.2, 0.75); perch(12.8, -29.95, 2.1, 0.6, 0.88, 0);
@@ -795,10 +2314,8 @@ function createGame(opts) {
     collide(17.85, -26.15, 0.9, 0.6); perch(17.85, -26.15, 0.8, 0.5, 1.3, 0);
     var dr = group(6.9, 0, -28.4, Math.PI / 2); dr.userData.rep = 'kitchenDresser'; box(1.8, 0.9, 0.5, 0, 0, 0, 'woodLight', { parent: dr }); box(1.8, 1.4, 0.3, 0, 0.9, -0.1, 'woodLight', { parent: dr });
     collide(6.9, -28.4, 0.5, 1.8);
-    sealedDoor(18.45, -27.0, -Math.PI / 2, 'sealedBackDoor');
-    w.interact.push({ x: 17.8, z: -27.0, r: 1.2, label: function () { return 'Try the back door'; }, act: function () { sfx('thunk'); say('Bolted, and the bolt has rusted solid. Through the glass: a wooden stair going down into black water.', 6); } });
     w.interact.push({ x: 12.8, z: -29.0, r: 1.3, clue: 'range', label: function () { return 'Look at the range'; }, act: function () { say('A cast-iron range, stone cold. A kettle still on the plate. The clock over it stopped at twenty past four, the same as the clock in the hall.', 7); } });
-    powerLight(12.6, 4.0, -23.5, 0.7, 9, 1.4); powerLight(12.8, 4.0, -28.0, 0.8, 10, 1.6);
+    powerLight(12.6, 4.0, -23.5, 0.7, 9, 1.4, 'service'); powerLight(12.8, 4.0, -28.0, 0.8, 10, 1.6, 'service');
     cyl(0.01, 0.01, 1.0, 12.6, 4.2, -23.5, 'iron', { cast: false }); cyl(0.01, 0.01, 1.0, 12.8, 4.2, -28.0, 'iron', { cast: false });
     // solarium: apse-shaped, cast-iron frame, glass on every side and a glass roof, tile floor (HABS data pages and plan)
     var SOL = { x: 19.8, z: -16.5, r: 3.5, x0: 18.6 };
@@ -825,7 +2342,7 @@ function createGame(opts) {
     collide(21.4, -16.5, 1.2, 1.2); perch(21.4, -16.5, 1.1, 1.1, 0.72, 0);
     [[21.9, -18.6], [21.9, -14.4]].forEach(function (q) { var pu = group(q[0], 0, q[1], 0); pu.userData.rep = 'palmUrn'; cyl(0.3, 0.22, 0.55, 0, 0, 0, 'stone', { parent: pu }); collide(q[0], q[1], 0.6, 0.6); });
     w.interact.push({ x: 21.6, z: -16.5, r: 1.8, label: function () { return 'Look out through the glass'; }, act: function () { say('Glass on every side and overhead. The palms grew until they pressed against the panes, and died there. Outside, the water reaches all the way to the street.', 7); } });
-    w.pools.push({ x: 12.6, z: -23.5, r: 2.4, on: function () { return state.power; } }); w.pools.push({ x: 12.8, z: -28.0, r: 2.6, on: function () { return state.power; } });
+    w.pools.push({ x: 12.6, z: -23.5, r: 2.4, on: function () { return isWingPowered('service'); } }); w.pools.push({ x: 12.8, z: -28.0, r: 2.6, on: function () { return isWingPowered('service'); } });
     // the new walls must not shade the foyer and library windows
     [w.named.RH_S, w.named.D_S, passG].forEach(function (g) { g.traverse(function (o) { o.castShadow = false; }); });
 
@@ -837,9 +2354,11 @@ function createGame(opts) {
 
     /* power */
     w.applyPower = function () {
-      var on = state.power; w.powered.forEach(function (p) { p.light.intensity = on ? p.base : 0; p.glow.material.opacity = on ? p.gbase : 0; });
-      bulbMat.color.set(on ? Tr.warm : 0x3a3026); famMesh.material.color.setHex(on ? 0xffffff : 0x20262a);
-      pLights.forEach(function (p, i) { var l = on && state.lights[i]; p.pl.intensity = l ? 1.25 : 0; p.gl.material.opacity = l ? 0.5 : 0; p.lens.material.color.set(l ? Tr.warm : 0x3a3026); pMeshes[i].material.color.setHex(l ? 0xffffff : 0x39424a); });
+      var anyOn = state.power || (state.wingPower && (state.wingPower.service || state.wingPower.main || state.wingPower.east || state.wingPower.west));
+      var eastOn = isWingPowered('east');
+      w.powered.forEach(function (p) { var pon = isWingPowered(p.wing || 'main'); p.light.intensity = pon ? p.base : 0; p.glow.material.opacity = pon ? p.gbase : 0; });
+      bulbMat.color.set(anyOn ? Tr.warm : 0x3a3026); famMesh.material.color.setHex(eastOn ? 0xffffff : 0x20262a);
+      pLights.forEach(function (p, i) { var l = (isWingPowered('main') || isWingPowered('west')) && state.lights[i]; p.pl.intensity = l ? 1.25 : 0; p.gl.material.opacity = l ? 0.5 : 0; p.lens.material.color.set(l ? Tr.warm : 0x3a3026); pMeshes[i].material.color.setHex(l ? 0xffffff : 0x39424a); });
     };
 
     /* dust */
@@ -1002,11 +2521,30 @@ function createGame(opts) {
       });
       rings.forEach(function (R) { if (R.t >= 1) { if (R.m.visible) { R.m.material.opacity = 0; R.m.visible = false; } return; } R.t = Math.min(1, R.t + dt / 1.6); var sc = (0.28 + R.t * 1.1) * R.s; R.m.scale.set(sc, sc, 1); R.m.material.opacity = (R.a || 0.15) * (1 - R.t); });
     });
-    w.setDry = function (d) { w.dry = !!d; w.waterY = d ? -5 : WATER_Y; water.visible = water2.visible = water3.visible = water4.visible = water5.visible = !d; rings.forEach(function (R) { R.m.visible = false; }); floaters.forEach(function (F) { F.g.visible = !d; }); };
-    /* steamer trunk: watertight enough to float. Climb on, push off with E, paddle with the oar. */
-    var raft = { x: 1.85, z: 0.5, vx: 0, vz: 0, ang: 0.15, rip: 0, paddling: false, stroke: 0 };
+    w.setDry = function (d) { w.dry = !!d; w.waterY = d ? -5 : WATER_Y; water.visible = water2.visible = water3.visible = water4.visible = water5.visible = !d; floaters.forEach(function (F) { F.g.visible = !d; }); };
+    function isFloodedAt(x, z) {
+      if (w.isCellarWater && w.isCellarWater(x, z)) return true;
+      return !w.dry;
+    }
+    w.isFloodedAt = isFloodedAt;
+    w.waterMat = waterMat; w.ceilMat = ceilMat;
+    if (window.Stillwater && Stillwater.OpeningWing) {
+      Stillwater.OpeningWing.build({
+        T: T, scene: scene, w: w, Tr: Tr, H: H, BASE: BASE, state: state, hero: hero, dog: dog, itemStates: itemStates,
+        waterMat: waterMat, ceilMat: ceilMat, box: box, cyl: cyl, group: group, wall: wall, collide: collide, perch: perch,
+        powerLight: powerLight, glow: glow, P: P, lit: lit, basic: basic, grade: grade, mKit: mKit, mPlank: mPlank, mKitF: mKitF, texText: texText,
+        say: say, sfx: sfx, ripple: ripple,
+        onPowerChange: function () { w.applyPower(); },
+        onPickupItem: pickupItem,
+        onLightingLantern: lightLanternNow
+      });
+    }
+    /* steamer trunk: sits on cellar shelf until pushed into the flooded basement water, then floats & paddles */
+    var raftStartX = (!w.isCellarWater || state.trunkPushed) ? (w.isCellarWater ? 2.65 : 1.85) : 4.7;
+    var raftStartZ = (!w.isCellarWater || state.trunkPushed) ? (w.isCellarWater ? -25.9 : 0.5) : -26.05;
+    var raft = { x: raftStartX, z: raftStartZ, vx: 0, vz: 0, ang: 0.12, rip: 0, paddling: false, stroke: 0, shelfDrop: null };
     raft.perch = { x0: 0, x1: 0, z0: 0, z1: 0, top: WATER_Y + 0.2, raft: true }; w.perches.push(raft.perch); w.raft = raft;
-    var rG = new T.Group(); scene.add(rG); var rB = new T.Group(); rB.userData.rep = 'trunk'; rG.add(rB); rG.position.set(raft.x, 0, raft.z); rG.rotation.y = raft.ang; rB.position.y = WATER_Y - 0.05;
+    var rG = new T.Group(); scene.add(rG); var rB = new T.Group(); rB.userData.rep = 'trunk'; rG.add(rB); rG.position.set(raft.x, 0, raft.z); rG.rotation.y = raft.ang; rB.position.y = (state.trunkPushed ? WATER_Y : 1.15) - 0.05;
     box(0.95, 0.42, 0.58, 0, -0.22, 0, 'leather', { parent: rB }); box(0.97, 0.05, 0.6, 0, 0.2, 0, 'woodDark', { parent: rB });
     [-0.3, 0, 0.3].forEach(function (sx) { box(0.05, 0.45, 0.6, sx, -0.22, 0, 'woodDark', { parent: rB }); }); box(0.12, 0.09, 0.03, 0, 0.06, 0.3, 'brass', { parent: rB });
     [-0.49, 0.49].forEach(function (sx) { box(0.03, 0.06, 0.16, sx, 0.08, 0, 'iron', { parent: rB }); });
@@ -1021,14 +2559,25 @@ function createGame(opts) {
     function pushOff() {
       var fx = Math.sin(hero.face), fz = Math.cos(hero.face), solid = false;
       for (var d = 0.55; d <= 1.0 && !solid; d += 0.15) for (var a = -0.6; a <= 0.6; a += 0.3) { var c = Math.cos(a), s2 = Math.sin(a), bx = -(fx * c - fz * s2), bz = -(fz * c + fx * s2); if (!floorFree(raft.x + bx * d, raft.z + bz * d, 0)) { solid = true; break; } }
-      if (!solid) { say('Nothing behind you to push against. Turn your back to a wall or a piece of furniture.', 4); return; }
+      if (!solid) { say('Nothing behind you to push against. Turn your back to a wall or landing.', 4); return; }
       raft.vx = fx * 1.7; raft.vz = fz * 1.7; sfx('climb'); ripple(raft.x - fx * 0.5, raft.z - fz * 0.5, 0.16, 1.2);
     }
     w.update.push(function (dt, t) {
       var R = raft, on = hero.perch === R.perch && !hero.climb, ox = R.x, oz = R.z;
-      var dmp = Math.exp(-dt * (R.paddling ? 0.2 : 0.42)); R.vx *= dmp; R.vz *= dmp; if (w.dry) R.vx = R.vz = 0; // no water: the trunk sits on the floor
+      if (w.isCellarWater && !state.trunkPushed) {
+        R.x = 4.7; R.z = -26.05; R.vx = R.vz = 0;
+        var Psh = R.perch; Psh.x0 = R.x - 0.42; Psh.x1 = R.x + 0.42; Psh.z0 = R.z - 0.25; Psh.z1 = R.z + 0.25; Psh.top = 1.57;
+        rG.position.set(R.x, 0, R.z); rG.rotation.y = R.ang; rB.position.y = 1.15 + 0.22;
+        RI.r = 0; oarLid.visible = false; oarHand.visible = false;
+        return;
+      }
+      if (R.shelfDrop) {
+        rG.position.set(R.x, 0, R.z); rG.rotation.y = R.ang; rB.position.y = (R.perch.top || WATER_Y + 0.2) - 0.25;
+        RI.r = 0; return;
+      }
+      var raftWet = isFloodedAt(R.x, R.z);
+      var dmp = Math.exp(-dt * (R.paddling ? 0.2 : 0.42)); R.vx *= dmp; R.vz *= dmp; if (!raftWet) R.vx = R.vz = 0;
       var nx = R.x + R.vx * dt, nz = R.z + R.vz * dt;
-      // glance off corners and funnel into doorways: if the way ahead is open a little to one side, ease across to it
       function funnel(ax, bx2, bz2) { for (var e = 0.03; e <= 0.75; e += 0.03) { for (var sg = -1; sg <= 1; sg += 2) { var ok = ax ? raftFree(bx2, R.z + sg * e) : raftFree(R.x + sg * e, bz2); if (ok) { var stp = Math.min(e, 0.035);
         if (ax) { if (raftFree(R.x, R.z + sg * stp)) R.z += sg * stp; R.vz = sg * Math.max(Math.abs(R.vz), Math.abs(R.vx) * 0.5); } else { if (raftFree(R.x + sg * stp, R.z)) R.x += sg * stp; R.vx = sg * Math.max(Math.abs(R.vx), Math.abs(R.vz) * 0.5); } return true; } } } return false; }
       var fun = false;
@@ -1037,15 +2586,14 @@ function createGame(opts) {
       if (fun) {} else if (raftFree(R.x, nz)) R.z = nz; else if (Math.abs(R.vz) > 0.05 && funnel(false, 0, nz)) {} else { if (Math.abs(R.vz) > 0.4) sfx('climb'); R.vz *= R.paddling ? 0.3 : -0.25; }
       var sp = Math.sqrt(R.vx * R.vx + R.vz * R.vz);
       if (sp > 0.12) { var ta = Math.atan2(-R.vz, R.vx), da = ta - R.ang; while (da > Math.PI / 2) da -= Math.PI; while (da < -Math.PI / 2) da += Math.PI; R.ang += da * Math.min(1, dt * 1.2 * Math.min(1, sp)); }
-      var top = lev() + 0.2 + (w.dry ? 0 : 0.014 * Math.sin(t * 1.2) - (on ? 0.03 : 0)), c = Math.abs(Math.cos(R.ang)), s2 = Math.abs(Math.sin(R.ang)), hx = c * 0.42 + s2 * 0.25, hz = s2 * 0.42 + c * 0.25;
+      var top = (raftWet ? WATER_Y : 0.27) + 0.2 + (!raftWet ? 0 : 0.014 * Math.sin(t * 1.2) - (on ? 0.03 : 0)), c = Math.abs(Math.cos(R.ang)), s2 = Math.abs(Math.sin(R.ang)), hx = c * 0.42 + s2 * 0.25, hz = s2 * 0.42 + c * 0.25;
       var P2 = R.perch; P2.x0 = R.x - hx; P2.x1 = R.x + hx; P2.z0 = R.z - hz; P2.z1 = R.z + hz; P2.top = top;
       if (on) { hero.x += R.x - ox; hero.z += R.z - oz; hero.y = top; }
       else if (hero.climb && hero.climb.p === P2) { hero.climb.x1 += R.x - ox; hero.climb.z1 += R.z - oz; hero.climb.y1 = top; }
       RI.x = R.x; RI.z = R.z; RI.r = on ? 1.2 : 0;
       floaters.forEach(function (F) { pushFrom(F, R.x, R.z, 0.55, R.vx, R.vz, dt * 6); });
-      R.rip -= dt; if (sp > 0.2 && R.rip <= 0) { ripple(R.x - R.vx / sp * 0.35, R.z - R.vz / sp * 0.35, 0.05 + 0.07 * Math.min(1, sp), 1.1); R.rip = 0.4; }
-      rG.position.set(R.x, 0, R.z); rG.rotation.y = R.ang; rB.position.y = top - 0.25; rB.rotation.x = w.dry ? 0 : 0.025 * Math.sin(t * 1.3) + (on ? 0.02 : 0); rB.rotation.z = w.dry ? 0 : 0.03 * Math.sin(t * 0.9);
-      // the oar: in the hero's hands while aboard, laid across the lid otherwise
+      R.rip -= dt; if (raftWet && sp > 0.2 && R.rip <= 0) { ripple(R.x - R.vx / sp * 0.35, R.z - R.vz / sp * 0.35, 0.05 + 0.07 * Math.min(1, sp), 1.1); R.rip = 0.4; }
+      rG.position.set(R.x, 0, R.z); rG.rotation.y = R.ang; rB.position.y = top - 0.25; rB.rotation.x = !raftWet ? 0 : 0.025 * Math.sin(t * 1.3) + (on ? 0.02 : 0); rB.rotation.z = !raftWet ? 0 : 0.03 * Math.sin(t * 0.9);
       oarLid.visible = state.oar && !on; oarHand.visible = state.oar && on && !hero.hidden;
       if (oarHand.visible) {
         R.stroke += dt * (R.paddling ? 3.4 : 0.6); var ph = R.stroke, side = Math.sin(ph * 0.5) > 0 ? 1 : -1, sw = Math.sin(ph);
@@ -1090,7 +2638,7 @@ function createGame(opts) {
         else if (hero.perch && hero.perch.stair) am = hero.stairDir < 0 ? 'stairs_down' : 'stairs_up';
         else if (hero.sneaking) am = 'sneak';
         else if (hero.running) am = 'run';
-        else if (!w.dry && hero.y < 0.3) am = 'wade';
+        else if (isFloodedAt(hero.x, hero.z) && hero.y < 0.3) am = 'wade';
         else am = 'walk';
         var rate = CLIP_SPEED[am] ? Math.max(0.55, Math.min(am === 'wade' ? 1.45 : 2.3, hero.speed / CLIP_SPEED[am])) : 1;
         if (AI.setPose) AI.setPose(hero.edgeK, hero.cold ? Math.min(1, 0.35 + (1 - hero.warm) * 1.2) : (hero.warm < 0.9 ? (1 - hero.warm) : 0), hero.paddle && w.raft ? w.raft.stroke : -1, hero.climb && hero.climb.jump ? Math.sin(Math.min(1, hero.climb.t) * Math.PI) : 0);
@@ -1171,7 +2719,7 @@ function createGame(opts) {
       if (!dog.jump && dog.perch && dog.perch.stair && w.stair) {
         var stStep = (w.stair.z0 - dog.z) / w.stair.tread;
         targetY = Math.max(0, Math.min(w.stair.rise * w.stair.intact, (stStep + 0.45) * w.stair.rise));
-      } else if (!dog.jump && !w.dry && !dog.perch && dog.y < 0.3) {
+      } else if (!dog.jump && isFloodedAt(dog.x, dog.z) && !dog.perch && dog.y < 0.3) {
         targetY = 0.10 + (dog.speed > 0.15 ? 0.025 * Math.sin(t * 7.5) : 0.012 * Math.sin(t * 3.2));
       }
       if (dog.jump) dog.visualY = dog.y;
@@ -1192,94 +2740,39 @@ function createGame(opts) {
       }
     };
 
-    /* ---------- drifters (All 5 Mansion Ghost Staff) ---------- */
+    /* ---------- drifters (All 5 Mansion Ghost Staff via Stillwater.GhostAI) ---------- */
     function inPool(x, z, pad) { for (var i = 0; i < w.pools.length; i++) { var p = w.pools[i]; if (p.on()) { var dx = x - p.x, dz = z - p.z, r = p.r + (pad || 0); if (dx * dx + dz * dz < r * r) return true; } } return false; }
     w.inPool = inPool;
+    var maxPullFrame = 0;
+    var ghostCtx = {
+      T: T, W: w, Tr: Tr, hero: hero, dog: dog, state: state, itemStates: itemStates,
+      get mode() { return mode; },
+      get started() { return started; },
+      isRoomPowered: isRoomPowered,
+      inPool: inPool,
+      heroHoldingLight: heroHoldingLight,
+      sfx: sfx, say: say, caught: caught, glow: glow,
+      onSpiritPull: function (ratio) { if (ratio > maxPullFrame) maxPullFrame = ratio; }
+    };
+    w.ghostCtx = ghostCtx;
     function drifter(room, home, route, bounds, opts) {
-      opts = opts || {};
-      var kind = opts.kind || 'housekeeper';
-      var staffName = opts.name || 'The Housekeeper';
-      var spdMul = opts.speed || 1.0;
-      var dg = new T.Group(); scene.add(dg);
-      var fallbackG = new T.Group(); dg.add(fallbackG);
-      var gm = new T.MeshBasicMaterial({ color: Tr.ghost, transparent: true, opacity: 0.2, depthWrite: false, blending: T.AdditiveBlending });
-      var body = new T.Mesh(new T.ConeGeometry(0.34, 1.6, 7, 3, true), gm); body.rotation.x = Math.PI; body.position.y = 0.95; fallbackG.add(body);
-      var head = new T.Mesh(new T.SphereGeometry(0.19, 8, 6), gm); head.position.y = 1.9; head.scale.y = 1.25; fallbackG.add(head);
-      var veil = new T.Mesh(new T.ConeGeometry(0.48, 1.25, 7, 1, true), gm); veil.position.y = 1.35; fallbackG.add(veil);
-      var ghost = null;
-      try { if (window.Stillwater.Ghost && T.GLTFLoader) { ghost = Stillwater.Ghost.build(Tr, kind); dg.add(ghost.group); w.ghosts.push(ghost); } } catch (e) { console.error('Ghost build failed (' + kind + ')', e); ghost = null; }
-      var dglow = glow(0, 0, 0, Tr.ghost, 2.6, 0.14);
-      var D = { room: room, kind: kind, name: staffName, speedMul: spdMul, home: home, x: route[0][0], z: route[0][1], mode: 'patrol', wp: 0, tx: 0, tz: 0, timer: 0, heard: 0, fix: 0, vis: 1, gone: false, back: 0, stare: 0 };
-      D.alert = function (ax, az) { if (D.gone) return; D.mode = 'hunt'; D.tx = Math.max(bounds[0], Math.min(bounds[1], ax)); D.tz = Math.max(bounds[2], Math.min(bounds[3], az)); D.timer = 0; };
-      D.reset = function () { D.x = route[0][0]; D.z = route[0][1]; D.mode = 'patrol'; D.wp = 0; D.fix = 0; D.vis = 1; D.gone = false; D.stare = 0; };
-      w.drifters.push(D);
-      w.update.push(function (dt, t) {
-        var dx = hero.x - D.x, dz = hero.z - D.z, dist = Math.sqrt(dx * dx + dz * dz) || 0.001, here = hero.room === room, safe = inPool(hero.x, hero.z);
-        var live = mode === 'play' && started && !hero.frozen && here;
-        // where is the hero looking? forward is (sin face, cos face); the drifter sits along (-dx, -dz)
-        var look = (-dx * Math.sin(hero.face) - dz * Math.cos(hero.face)) / dist;
-        var litLantern = live && hero.held === 'lantern' && hero.lantern && dist < 7.5 && look > 0.8;
-        var litFlash = live && hero.held === 'flashlight' && hero.flashlightOn && dist < 10.5 && look > 0.88;
-        var litDropFlash = false;
-        if (itemStates.flashlight.world && hero.flashlightOn) {
-          var F = itemStates.flashlight, dfx = D.x - F.x, dfz = D.z - F.z, dfd = Math.hypot(dfx, dfz) || 0.001;
-          var fdot = (dfx * Math.sin(F.ry) + dfz * Math.cos(F.ry)) / dfd;
-          if (dfd < 9.5 && fdot > 0.88) litDropFlash = true;
-        }
-        var lit = litLantern || litFlash || litDropFlash;
-        // lying low drastically reduces drifter detection range
-        var lieMul = hero.lying ? 0.42 : 1;
-        var behind = live && !safe && look < 0.15 && dist < (9 * lieMul) && (!hero.lying || heroHoldingLight());
-        if (D.gone) { // faded out: comes back later, somewhere you are not looking
-          D.vis = 0; D.back -= dt;
-          if (D.back <= 0) { var best = null; route.forEach(function (p) { var qx = p[0] - hero.x, qz = p[1] - hero.z, qd = Math.sqrt(qx * qx + qz * qz) || 1, ql = (qx * Math.sin(hero.face) + qz * Math.cos(hero.face)) / qd; if (qd > 4.5 && (ql < 0.2 || !here) && !inPool(p[0], p[1], 0.4) && (!best || qd > best.d)) best = { p: p, d: qd }; });
-            if (best) { D.x = best.p[0]; D.z = best.p[1]; D.gone = false; D.mode = 'patrol'; D.fix = 0; D.stare = 0; } else D.back = 1; }
-        } else if (lit) { // caught in the light: stops dead, recoils and dissolves away
-          var fadeDur = (litFlash || litDropFlash) ? 1.05 : 1.3;
-          D.stare += dt; D.vis = Math.max(0, D.vis - dt / fadeDur); D.mode = 'patrol'; D.fix = 0;
-          if (D.vis <= 0) { D.gone = true; D.back = 9 + Math.random() * 7; sfx('fade'); if (w.ripple) w.ripple(D.x, D.z, 0.12, 1.4); }
-        } else {
-          D.stare = Math.max(0, D.stare - dt); D.vis = Math.min(1, D.vis + dt / 2.5);
-          var hearR = (hero.running ? 11 : hero.sneaking ? 2.4 : 5.2) * (hero.y > 0.3 ? 0.6 : 1) * lieMul;
-          if (live && !safe && dist < hearR && hero.speed > 0.6) {
-            D.heard -= dt;
-            if (D.heard <= 0 || D.mode !== 'hunt') { var a = Math.atan2(-dz, -dx) + (Math.random() * 2 - 1), rr = 1.6 + Math.random() * 1.2; if (D.fix >= 0.9) D.alert(hero.x + hero.vx * 0.7, hero.z + hero.vz * 0.7); else D.alert(hero.x + Math.cos(a) * rr, hero.z + Math.sin(a) * rr); D.heard = 0.6; D.fix = Math.min(1, D.fix + (hero.running ? 0.45 : 0.3)); }
-          } else D.fix = Math.max(0, D.fix - dt * 0.5);
-        }
-        var spd = 0.9 * spdMul, tx = D.x, tz = D.z;
-        if (D.gone || lit) spd = 0;
-        else if (behind) { spd = 0.75 * spdMul; tx = hero.x; tz = hero.z; D.mode = 'creep'; }
-        else if (D.mode === 'hunt') { spd = 3.4 * spdMul; tx = D.tx; tz = D.tz; var hx = tx - D.x, hz = tz - D.z; if (hx * hx + hz * hz < 0.4 || D.blocked) { D.timer += dt; spd = 0; if (D.timer > 3.2) { D.mode = 'patrol'; D.timer = 0; } } }
-        else { if (D.mode === 'creep') D.mode = 'patrol'; var tries = 0, wp; do { wp = route[D.wp % route.length]; if (inPool(wp[0], wp[1], 0.4)) { D.wp++; tries++; } else break; } while (tries < route.length); tx = wp[0]; tz = wp[1]; var qx = tx - D.x, qz = tz - D.z; if (qx * qx + qz * qz < 0.5) D.wp++; }
-        var mx = tx - D.x, mz = tz - D.z, ml = Math.sqrt(mx * mx + mz * mz) || 1, st = Math.min(spd * dt, ml), nx = D.x + mx / ml * st, nz = D.z + mz / ml * st;
-        D.blocked = false;
-        if (spd > 0) { if (inPool(nx, nz, 0.35) && !inPool(D.x, D.z, 0.3)) D.blocked = true; else { D.x = nx; D.z = nz; } }
-        if (!D.gone && inPool(D.x, D.z, 0.2)) { var bx = home[0] - D.x, bz = home[1] - D.z, bl = Math.sqrt(bx * bx + bz * bz) || 1; D.x += bx / bl * 3 * dt; D.z += bz / bl * 3 * dt; }
-        var shiver = lit ? 0.055 * Math.sin(t * 47) : 0;
-        var hasGhost = !!(ghost && ghost.ready());
-        dg.position.set(D.x + shiver, hasGhost ? 0 : 0.12 * Math.sin(t * 1.4 + home[0]), D.z);
-        dg.visible = D.vis > 0.01;
-        var fa = D.mode === 'hunt' || D.mode === 'creep' || dist < 6 ? Math.atan2(dx, dz) : Math.atan2(mx, mz), dr = fa - dg.rotation.y; while (dr > Math.PI) dr -= 6.283; while (dr < -Math.PI) dr += 6.283; dg.rotation.y += dr * Math.min(1, dt * 2.8);
-        D.danger = here && !D.gone ? (D.mode === 'hunt' || D.mode === 'creep' ? Math.max(0.4, 1 - dist / 8) : Math.max(0, 1 - dist / 7) * 0.6) * D.vis : 0;
-        if (hasGhost) {
-          fallbackG.visible = false;
-          var gState = lit ? 'recoil' : (dist < 2.2 && !D.gone && (D.mode === 'hunt' || D.mode === 'creep' || behind)) ? 'reach' : (D.mode === 'creep' || D.mode === 'hunt') ? 'creep' : spd > 0.05 ? 'glide' : 'idle';
-          ghost.update(dt, t, gState, D.vis, D.danger);
-          dglow.position.set(D.x, 1.35, D.z); dglow.material.opacity = 0.06 * D.vis;
-        } else {
-          fallbackG.visible = true;
-          body.scale.x = 1 + 0.08 * Math.sin(t * 2.3); body.scale.z = 1 + 0.08 * Math.cos(t * 1.9); gm.opacity = 0.2 * (0.7 + 0.3 * Math.sin(t * 2.3) * Math.sin(t * 0.7)) * D.vis; dglow.position.set(D.x, 1.4, D.z); dglow.material.opacity = 0.14 * D.vis;
-        }
-        if (live && !safe && !D.gone && D.vis > 0.5 && dist < 0.85) caught(room, D.name);
-      });
-      return D;
+      if (window.Stillwater && Stillwater.GhostAI) {
+        return Stillwater.GhostAI.createDrifter(ghostCtx, room, home, route, bounds, opts);
+      }
+      return null;
     }
     drifter('library', [16.8, 4.6], [[16.6, 4.4], [11.6, 4.4], [8.2, 1.0], [10.8, -1.0], [15.6, -1.2], [16.8, -3.6], [13.2, 0.6]], [7.2, 17.8, -5.2, 5.4], { kind: 'housekeeper', name: 'The Housekeeper', speed: 1.0 });
     drifter('gallery', [-16, 3.8], [[-15.6, 1.4], [-9.4, 1.6], [-8.2, -2.8], [-12.2, -3.0], [-15.6, -2.6], [-13.4, 4.0]], [-16.4, -7.2, -4.4, 4.4], { kind: 'maid', name: 'The Parlour Maid', speed: 1.15 });
     drifter('dining', [17.2, -20.4], [[16.6, -19.6], [9.0, -19.8], [8.6, -13.2], [16.4, -12.6], [16.8, -18.0]], [7.2, 17.8, -20.8, -12.2], { kind: 'butler', name: 'The Butler', speed: 1.02 });
     drifter('kitchen', [8.4, -29.3], [[8.4, -29.3], [10.0, -26.9], [14.8, -27.2], [16.8, -28.6], [15.4, -29.4], [10.2, -29.2]], [7.4, 17.5, -29.6, -26.6], { kind: 'cook', name: 'The Cook', speed: 0.88 });
     drifter('solarium', [19.6, -18.2], [[19.6, -18.2], [21.2, -18.1], [22.4, -16.5], [21.2, -14.9], [19.6, -14.8], [19.5, -16.5]], [19.1, 22.6, -18.8, -14.2], { kind: 'groundskeeper', name: 'The Groundskeeper', speed: 0.92 });
-    w.update.push(function (dt) { var m = 0; w.drifters.forEach(function (d) { if (d.danger > m) m = d.danger; }); danger += (m - danger) * Math.min(1, dt * 3); });
+    w.update.push(function (dt) {
+      var m = 0; w.drifters.forEach(function (d) { if (d.danger > m) m = d.danger; });
+      danger += (m - danger) * Math.min(1, dt * 3);
+      pullRatio += (maxPullFrame - pullRatio) * Math.min(1, dt * 10);
+      hero.pullSlow = maxPullFrame > 0.05 ? 0.55 : 1;
+      maxPullFrame = 0;
+    });
 
     /* watchers outside the windows: gone when you come close */
     var spots = [[-3.9, -8.3, 0], [3.9, -8.3, 0], [8.5, -7.3, 0], [16.1, -7.3, 0], [-18.3, -2.2, 1], [-18.3, 2.2, 1]];
@@ -1303,8 +2796,21 @@ function createGame(opts) {
   /* ---------- flow ---------- */
   function say(t, d) { if (ui.say) ui.say(t, d || 4); }
   function caught(room, who) {
-    state.caught++; hero.frozen = 2.6; hero.lying = false; hero.action = null; fadeTarget = 1; sfx('caught'); say(who ? (who + ' found you.') : 'It found you.', 2.4);
-    if (hero.hidden) { hero.hidden = null; } setTimeout(function () { hero.y = 0; hero.visualY = 0; hero.perch = null; hero.climb = null; hero.lying = false; hero.action = null; hero.warm = 1; hero.dryT = 0; hero.x = room === 'library' ? 4.6 : -4.6; hero.z = 1.5; hero.vx = hero.vz = 0; hero.face = room === 'library' ? Math.PI / 2 : -Math.PI / 2; placeDogNearHero(); W.drifters.forEach(function (d) { d.reset(); }); fadeTarget = 0; say('You come to in the foyer. The house is quiet again.', 4); }, 1700);
+    state.caught++; hero.frozen = 2.6; hero.lying = false; hero.action = null; hero.pullSlow = 1; fadeTarget = 1; sfx('caught');
+    say(who ? (who + ' pulled your spirit cold—everything goes black.') : 'Cold hands pull you under.', 2.6);
+    if (hero.hidden) { hero.hidden = null; }
+    setTimeout(function () {
+      hero.y = 0; hero.visualY = 0; hero.perch = null; hero.climb = null; hero.lying = false; hero.action = null; hero.warm = 1; hero.dryT = 0;
+      if (room === 'kitchen' || room === 'mudroom' || room === 'basement' || room === 'pantry') {
+        hero.x = 22.2; hero.z = -27.8; hero.face = -Math.PI / 2;
+      } else if (room === 'dining' || room === 'solarium') {
+        hero.x = 12.6; hero.z = -23.5; hero.face = 0;
+      } else {
+        hero.x = room === 'library' ? 4.6 : -4.6; hero.z = 1.5; hero.face = room === 'library' ? Math.PI / 2 : -Math.PI / 2;
+      }
+      hero.vx = hero.vz = 0; placeDogNearHero(); W.drifters.forEach(function (d) { d.reset(); }); fadeTarget = 0;
+      say('You gasp awake safely, heart hammering. The ghost has drifted back into the shadows.', 4.5);
+    }, 1700);
   }
   function dispose(w) {
     if (w.aiHero && w.aiHero.dispose) try { w.aiHero.dispose(); } catch (e) {}
@@ -1328,9 +2834,24 @@ function createGame(opts) {
     actRef.finish = finish;
     if (hasAI) W.aiHero.playOnce(name, finish);
   }
+  function lightLanternNow() {
+    if (hero.lantern) return false;
+    if (!state.hasLantern || !state.lanternOil || !state.hasMatches) return false;
+    hero.lantern = true;
+    sfx('click');
+    if (W && W.ripple && W.isFloodedAt && W.isFloodedAt(hero.x, hero.z)) W.ripple(hero.x, hero.z, 0.08, 0.9);
+    say('You strike a match—golden wick light spills across the damp dark. Something stirs in the next room.', 6.5);
+    return true;
+  }
   function toggleLight() {
     if (hero.frozen > 0 || hero.hidden) return;
     if (hero.held === 'lantern') {
+      if (!hero.lantern && (!state.lanternOil || !state.hasMatches)) {
+        sfx('click');
+        var miss = !state.lanternOil && !state.hasMatches ? 'lamp oil and dry matches' : !state.lanternOil ? 'lamp oil' : 'dry matches';
+        say('The lantern wick is dry. Look in the Kitchen for ' + miss + '.', 4.5);
+        return;
+      }
       hero.lantern = !hero.lantern; sfx('click');
       say(hero.lantern ? 'You turn the wick back up.' : 'You turn the lantern down to nothing.', 2.5);
       return;
@@ -1342,6 +2863,9 @@ function createGame(opts) {
     }
     var L = itemStates.lantern;
     if (L.world && Math.hypot(L.x - hero.x, L.z - hero.z) < 1.65) {
+      if (!hero.lantern && (!state.lanternOil || !state.hasMatches)) {
+        sfx('click'); say('The lantern has no oil or fire yet. Check the Kitchen.', 4); return;
+      }
       hero.lantern = !hero.lantern; sfx('click');
       say(hero.lantern ? 'You turn the resting lantern\'s wick back up.' : 'You turn the resting lantern down to nothing.', 2.5);
       return;
@@ -1369,7 +2893,7 @@ function createGame(opts) {
     if (hero.perch) {
       var ip = inside(hero.perch, dx, dz, 0.12);
       dx = ip[0]; dz = ip[1]; dy = hero.perch.top;
-    } else if (!W.dry && hero.y < 0.3) {
+    } else if (W.isFloodedAt && W.isFloodedAt(hero.x, hero.z) && hero.y < 0.3) {
       var nearP = perchAt(hero.x + fx * 0.65, hero.z + fz * 0.65, 0.04);
       if (nearP && nearP.top <= 1.2) {
         var ip2 = inside(nearP, hero.x + fx * 0.65, hero.z + fz * 0.65, 0.12);
@@ -1390,6 +2914,8 @@ function createGame(opts) {
       say(hero.lantern ? 'You set the lantern down. Its warm pool holds the dark back.' : 'You set the unlit lantern down.', 4);
     } else if (id === 'flashlight') {
       say(hero.flashlightOn ? 'You set the flashlight down, beam aimed ahead.' : 'You set the flashlight down.', 3.5);
+    } else if (id === 'camera') {
+      say('You set the flash camera down.', 3);
     } else {
       say('You set the hammer down.', 3);
     }
@@ -1410,17 +2936,51 @@ function createGame(opts) {
     hero.held = id;
     startAction('pick_up', 0.55);
     sfx('climb');
-    if (id === 'lantern') say(swapped ? 'You swap for the lantern.' : 'You pick up the lantern.', 3);
+    if (id === 'lantern') {
+      state.hasLantern = true;
+      if (!hero.lantern && state.lanternOil && state.hasMatches) { lightLanternNow(); }
+      else if (!hero.lantern) { say('An unlit brass storm lantern—empty oil tank, dry wick. Check the Kitchen for lamp oil and matches.', 5.5); }
+      else say(swapped ? 'You swap for the lantern.' : 'You pick up the lantern.', 3);
+    }
     else if (id === 'flashlight') say('A heavy brass flashlight. Press L to switch the beam on and sweep the dark.', 5);
     else if (id === 'hammer') say('A solid iron carpenter\'s hammer. Press F to swing it.', 4.5);
+    else if (id === 'camera') {
+      if (!state.clues.cameraFound) { state.clues.cameraFound = true; state.flashbulbs = (state.flashbulbs || 0); }
+      say('An 1890s folding bellows flash camera (' + (state.flashbulbs || 0) + ' flashbulbs). Press F to blast ghosts with blinding magnesium flash!', 6);
+    }
     return true;
   }
   function useTool() {
     if (hero.frozen > 0 || hero.climb || hero.hidden || hero.action) return false;
     if (hero.lying) { getUp(); return false; }
+    if (hero.held === 'camera') {
+      if ((state.flashbulbs || 0) <= 0) {
+        sfx('click');
+        say('The shutter clicks dry—you are out of magnesium flashbulbs. Check drawers and shelves.', 4.5);
+        return false;
+      }
+      state.flashbulbs--;
+      goal = null;
+      startAction('use_camera', 0.60);
+      setTimeout(function () {
+        if (W && W.aiHero && W.aiHero.triggerCameraFlash) W.aiHero.triggerCameraFlash();
+        sfx('flash');
+        if (ui.flash) ui.flash();
+        var res = (window.Stillwater && Stillwater.GhostAI && W.ghostCtx)
+          ? Stillwater.GhostAI.flashBanish(W.drifters, hero.x, hero.z, hero.face, 9.5, W.ghostCtx)
+          : { count: 0, names: [] };
+        if (hero.room === 'foyer' && Math.hypot(hero.x - 5.6, hero.z + 3.0) < 4.5) mirrorFlashReveal = 4.5;
+        if (res.count > 0) {
+          say('BLINDING FLASH! ' + res.names.join(', ') + ' disintegrated into silver ash (' + state.flashbulbs + ' bulbs left).', 5.5);
+        } else {
+          say('FLASH! Magnesium whiteout lights every corner (' + state.flashbulbs + ' bulbs left).', 3.5);
+        }
+      }, 210);
+      return true;
+    }
     if (hero.held !== 'hammer') {
-      if (hero.held === 'lantern' || hero.held === 'flashlight') say('Press L to switch your ' + hero.held + '. Pick up the hammer on the crate to use a tool.', 3.5);
-      else say('Your hands are empty. Pick up the hammer on the crate to use a tool.', 3.5);
+      if (hero.held === 'lantern' || hero.held === 'flashlight') say('Press L to switch your ' + hero.held + '. Find the flash camera or hammer to use F.', 4);
+      else say('Your hands are empty. Find the lantern, flash camera, or hammer.', 3.5);
       return false;
     }
     goal = null;
@@ -1461,7 +3021,7 @@ function createGame(opts) {
   function toggleLie() {
     if (hero.frozen > 0 || hero.climb || hero.hidden || hero.action) return false;
     if (hero.lying) return getUp();
-    if (!W.dry && !hero.perch && hero.y < 0.3) {
+    if (W.isFloodedAt && W.isFloodedAt(hero.x, hero.z) && !hero.perch && hero.y < 0.3) {
       say('You cannot lie down in freezing floodwater.', 3);
       return false;
     }
@@ -1553,7 +3113,7 @@ function createGame(opts) {
       say('You come round somewhere dry, shaking. The water is too cold to stay in.', 4.5); }, 1900);
   }
   function updateWarmth(dt) {
-    var exposed = mode === 'play' && started && !hero.hidden && !hero.climb && hero.frozen <= 0 && !W.dry && (W.waterY - hero.y) > 0.12;
+    var exposed = mode === 'play' && started && !hero.hidden && !hero.climb && hero.frozen <= 0 && (W.isFloodedAt && W.isFloodedAt(hero.x, hero.z)) && (0.58 - hero.y) > 0.12;
     hero.cold = exposed;
     if (exposed) { hero.dryT = 0; hero.warm = Math.max(0, hero.warm - dt / (hero.running ? 9 : 14)); if (hero.warm <= 0 && !hero.collapsed) collapse(); }
     else if (hero.frozen <= 0) { hero.dryT += dt; if (hero.dryT > 1.2) hero.warm = Math.min(1, hero.warm + dt / (hero.hidden ? 3 : 5)); }
@@ -1606,7 +3166,7 @@ function createGame(opts) {
     ['foyer', 'gallery', -6.2, 1.5], ['foyer', 'library', 6.2, 1.5], ['foyer', 'rearhall', 0, -9.3, true],
     ['dining', 'pantry', 8.6, -21.6], ['dining', 'pantry', 16.4, -21.6], ['pantry', 'kitchen', 13.0, -25.6],
     ['dining', 'solarium', 18.6, -19.3], ['dining', 'solarium', 18.6, -13.7], ['rearhall', 'dining', 6.3, -16.5]
-  ];
+  ].concat((window.Stillwater && Stillwater.OpeningWing && Stillwater.OpeningWing.DOORS_EXTRA) || []);
   function doorToward(from, to, g, fromX, fromZ) {
     if (from === to) return null;
     var sx = fromX != null ? fromX : hero.x, sz = fromZ != null ? fromZ : hero.z;
@@ -1634,10 +3194,21 @@ function createGame(opts) {
     });
     return best;
   }
-  function roomOf(x, z) { return z < -21.7 && x > 6.3 ? (z < -25.6 ? 'kitchen' : 'pantry') : z < -10.2 ? (x > 18.7 ? 'solarium' : x > 6.3 ? 'dining' : 'rearhall') : x < -6.2 ? 'gallery' : (x > 6.2 ? 'library' : 'foyer'); }
+  function roomOf(x, z) {
+    if (z < -21.7) {
+      if (x <= 6.2) return 'basement';
+      if (z < -25.6) return x > 18.6 ? 'mudroom' : 'kitchen';
+      return 'pantry';
+    }
+    return z < -10.2 ? (x > 18.7 ? 'solarium' : x > 6.3 ? 'dining' : 'rearhall') : x < -6.2 ? 'gallery' : (x > 6.2 ? 'library' : 'foyer');
+  }
   function pickView() {
     if (forcedView) return forcedView;
-    if (hero.z < -21.7 && hero.x > 6.3) return hero.z < -25.6 ? 'kitchen' : 'pantry';
+    if (hero.z < -21.7) {
+      if (hero.x <= 6.2) return 'basement';
+      if (hero.z < -25.6) return hero.x > 18.6 ? 'mudroom' : 'kitchen';
+      return 'pantry';
+    }
     if (hero.z < -9.8) return hero.x > 18.7 ? 'solarium' : hero.x > 6.3 ? 'dining' : 'rearhall';
     if (hero.x < -6.2) return 'gallery'; if (hero.x > 6.2) return 'library';
     if (mirrorDark() && !hero.hidden && hero.x > 3.6 && hero.z < -1.4 && hero.z > -4.6) return 'mirror';
@@ -1673,8 +3244,9 @@ function createGame(opts) {
         R.paddling = il > 0.1; if (R.paddling) { var kk = Math.min(1, dt * 1.5); R.vx += (px * pw - R.vx) * kk; R.vz += (pz * pw - R.vz) * kk; var tf = Math.atan2(px, pz), df = tf - hero.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; hero.face += df * Math.min(1, dt * 4); hero.paddle = 1; }
         hero.vx = hero.vz = 0; hero.speed = 0; hero.edgeHold = 0; hero.room = roomOf(hero.x, hero.z); return;
       }
-      var WADE = hero.perch ? 0.55 : (W.dry ? 1 : 0.8); // thigh-deep cold water on the ground floor; slow, careful footing on furniture
-      var max = (hero.running ? 4.4 : hero.sneaking ? 1.0 : 1.5) * WADE, wx = 0, wz = 0;
+      var wetHere = W.isFloodedAt && W.isFloodedAt(hero.x, hero.z);
+      var WADE = hero.perch ? 0.55 : (wetHere ? 0.8 : 1);
+      var max = (hero.running ? 4.4 : hero.sneaking ? 1.0 : 1.5) * WADE * (hero.pullSlow || 1), wx = 0, wz = 0;
       if (basis) { wx = (basis.fx * iy - basis.fz * ix) * max; wz = (basis.fz * iy + basis.fx * ix) * max; }
       else if (goal) { var gvia = goal.p && goal.p.stair && !(hero.perch && hero.perch.stair) ? goal.p.stair : null; if (gvia && Math.hypot(gvia.x - hero.x, gvia.z - hero.z) < 0.45) gvia = null; // stairs: go to the bottom step first
         if (!gvia) { var gvd = doorToward(hero.room, roomOf(goal.x, goal.z), goal); if (gvd && Math.hypot(gvd.x - hero.x, gvd.z - hero.z) > 0.45) gvia = gvd; } // other room: head for the doorway first
@@ -1854,13 +3426,21 @@ function createGame(opts) {
   }
   function findNearbyClueForDog() {
     var list = [];
+    if (itemStates.lantern.world && !state.hasLantern) list.push({ x: itemStates.lantern.x, z: itemStates.lantern.z, r: roomOf(itemStates.lantern.x, itemStates.lantern.z) });
+    if (itemStates.camera && itemStates.camera.world) list.push({ x: itemStates.camera.x, z: itemStates.camera.z, r: roomOf(itemStates.camera.x, itemStates.camera.z) });
     if (itemStates.flashlight.world) list.push({ x: itemStates.flashlight.x, z: itemStates.flashlight.z, r: roomOf(itemStates.flashlight.x, itemStates.flashlight.z) });
     if (itemStates.hammer.world) list.push({ x: itemStates.hammer.x, z: itemStates.hammer.z, r: roomOf(itemStates.hammer.x, itemStates.hammer.z) });
-    if (!state.oar) list.push({ x: 5.35, z: -4.95, r: 'foyer' });
+    if (!state.clues.telegram) list.push({ x: 23.3, z: -29.85, r: 'mudroom' });
+    if (!state.lanternOil) list.push({ x: 15.8, z: -26.75, r: 'kitchen' });
+    if (!state.hasMatches) list.push({ x: 12.4, z: -28.9, r: 'kitchen' });
+    if (!state.clues.fuse1) list.push({ x: 17.5, z: -26.7, r: 'kitchen' });
+    if (!state.clues.fuse2) list.push({ x: 9.0, z: -24.4, r: 'pantry' });
+    if (!state.trunkPushed) list.push({ x: 4.5, z: -24.9, r: 'basement' });
+    if (!state.oar) list.push({ x: 5.05, z: -22.8, r: 'basement' });
     if (!cluesSeen.letter) list.push({ x: 0, z: 1.55, r: 'foyer' });
     if (!state.doorOpen && mirrorDark()) list.push({ x: 5.15, z: -3.0, r: 'foyer' });
-    if (!state.power) list.push({ x: 17.2, z: -5.0, r: 'library' });
-    if (state.power && !state.doorOpen) {
+    if (!isWingPowered('east')) list.push({ x: 17.2, z: -5.0, r: 'library' });
+    if ((isWingPowered('main') || isWingPowered('west')) && !state.doorOpen) {
       var pXs = [-15.3, -12.9, -10.5, -8.1];
       for (var pi = 0; pi < 4; pi++) {
         if (state.lights[pi] !== SOLUTION[pi]) list.push({ x: pXs[pi], z: -4.0, r: 'gallery' });
@@ -1932,10 +3512,11 @@ function createGame(opts) {
     }
 
     // 3. Stay mode: sit obediently in place (stand alert if wading in water)
+    var dogWet = !dog.perch && dog.y < 0.3 && (W.isFloodedAt && W.isFloodedAt(dog.x, dog.z));
     if (dog.stay) {
       dog.vx = dog.vz = dog.speed = 0;
       dog.moving = false;
-      dog.mode = (!W.dry && !dog.perch && dog.y < 0.3) ? 'idle' : 'sit';
+      dog.mode = dogWet ? 'idle' : 'sit';
       if (heroDist < 7.0) {
         var ha = Math.atan2(hero.x - dog.x, hero.z - dog.z);
         dog.lookYaw = Math.max(-0.75, Math.min(0.75, angleDiff(ha, dog.face) * 0.65));
@@ -2037,7 +3618,7 @@ function createGame(opts) {
       dog.speed = Math.hypot(dog.vx, dog.vz);
       dog.idleT += dt;
       dog.stuckT = 0;
-      var canSit = (W.dry || !!dog.perch) && (hero.hidden || (dog.idleT > 2.4 && hero.speed < 0.2));
+      var canSit = (!dogWet || !!dog.perch) && (hero.hidden || (dog.idleT > 2.4 && hero.speed < 0.2));
       dog.mode = canSit ? 'sit' : 'idle';
       // Subtle head glance toward Hero (or distant ghost)
       var watchG = findNearestGhostForDog(11.5);
@@ -2048,7 +3629,7 @@ function createGame(opts) {
 
     dog.moving = true;
     dog.idleT = 0;
-    var wading = !W.dry && !dog.perch && dog.y < 0.3;
+    var wading = dogWet;
     var maxSpd = dog.perch ? 1.15 : wading ? (tdist > 3.2 ? 1.55 : 1.05) : ((tdist > 3.0 || hero.running) ? 3.55 : 1.45);
     var gdx = (tx - dog.x) / (tdist || 1), gdz = (tz - dog.z) / (tdist || 1);
 
@@ -2249,7 +3830,7 @@ function createGame(opts) {
     resize(); if (mode === 'play' && started) { updateHero(dt); updateDog(dt); } updateCamera(dt); updateOccluders(dt);
     W.heroUpdate(dt, time); if (W.dogUpdate) W.dogUpdate(dt, time); for (var i = 0; i < W.update.length; i++) W.update[i](dt, time);
     fade += (fadeTarget - fade) * Math.min(1, dt * 3.5);
-    if (ui.frame) { var qk = null, it = (mode === 'play' && started && !hero.frozen) ? nearest() : null, ct = !it && mode === 'play' && started && !hero.frozen ? climbTarget() : null; var cl = ct ? (ct.p.top - hero.y > 1.2 ? 'Climb up' : 'Step up') : null; if (!cl && !it && hero.perch && !hero.climb && !hero.frozen && !hero.hidden) { var jt = jumpTarget(); cl = jt ? (jt.p.raft ? 'Jump onto the trunk' : 'Jump') : null; if (!cl && hero.atEdge) { cl = 'Climb down'; qk = 'Q'; } } ui.frame({ dry: !!state.dry, perched: !!hero.perch && !hero.climb && !hero.hidden, held: hero.held, lying: !!hero.lying, dogStay: !!dog.stay, lanternOn: !!hero.lantern, flashlightOn: !!hero.flashlightOn, key: qk, prompt: it ? it.label() : cl, climb: it ? (mode === 'play' && started && !hero.frozen && climbTarget() ? 'Climb up' : null) : null, climbOnly: !it && !!cl, warm: hero.warm, cold: hero.cold, hidden: !!hero.hidden, paddle: W.raft && hero.perch === W.raft.perch && state.oar && !hero.climb, danger: danger, fade: fade, safe: W.inPool(hero.x, hero.z) }); }
+    if (ui.frame) { var qk = null, it = (mode === 'play' && started && !hero.frozen) ? nearest() : null, ct = !it && mode === 'play' && started && !hero.frozen ? climbTarget() : null; var cl = ct ? (ct.p.top - hero.y > 1.2 ? 'Climb up' : 'Step up') : null; if (!cl && !it && hero.perch && !hero.climb && !hero.frozen && !hero.hidden) { var jt = jumpTarget(); cl = jt ? (jt.p.raft ? 'Jump onto the trunk' : 'Jump') : null; if (!cl && hero.atEdge) { cl = 'Climb down'; qk = 'Q'; } } ui.frame({ dry: !!state.dry, perched: !!hero.perch && !hero.climb && !hero.hidden, held: hero.held, lying: !!hero.lying, dogStay: !!dog.stay, lanternOn: !!hero.lantern, flashlightOn: !!hero.flashlightOn, flashbulbs: state.flashbulbs || 0, pull: pullRatio, key: qk, prompt: it ? it.label() : cl, climb: it ? (mode === 'play' && started && !hero.frozen && climbTarget() ? 'Climb up' : null) : null, climbOnly: !it && !!cl, warm: hero.warm, cold: hero.cold, hidden: !!hero.hidden, paddle: W.raft && hero.perch === W.raft.perch && state.oar && !hero.climb, danger: danger, fade: fade, safe: W.inPool(hero.x, hero.z) }); }
     if (audio) audio.tick(danger);
     renderFrame();
   }
@@ -2270,7 +3851,7 @@ function createGame(opts) {
     function creak() { var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime, f = 90 + Math.random() * 120; o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * (0.7 + Math.random() * 0.5), t + 0.6); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.018, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7); var fl = ac.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = 500; o.connect(fl); fl.connect(g); g.connect(master); o.start(t); o.stop(t + 0.8); setTimeout(creak, 5000 + Math.random() * 11000); }
     setTimeout(creak, 4000);
     return { ac: ac, master: master,
-      tick: function (dg) { var t = ac.currentTime; dread.g.gain.setTargetAtTime(dg * dg * 0.07, t, 0.3); dread2.g.gain.setTargetAtTime(dg * dg * 0.06, t, 0.3); hum.g.gain.setTargetAtTime(state.power ? 0.02 : 0, t, 0.4); wind.gain.setTargetAtTime(0.04 + 0.02 * Math.sin(t * 0.21), t, 0.5); },
+      tick: function (dg) { var t = ac.currentTime; dread.g.gain.setTargetAtTime(dg * dg * 0.07, t, 0.3); dread2.g.gain.setTargetAtTime(dg * dg * 0.06, t, 0.3); hum.g.gain.setTargetAtTime((state.power || (state.wingPower && (state.wingPower.service || state.wingPower.main || state.wingPower.east || state.wingPower.west))) ? 0.02 : 0, t, 0.4); wind.gain.setTargetAtTime(0.04 + 0.02 * Math.sin(t * 0.21), t, 0.5); },
       step: function (run, hard) { burst(hard ? 900 : 420, run ? 0.09 : 0.06, run ? 0.34 : 0.12, 'bandpass'); },
       play: function (n) {
         if (n === 'click') burst(2400, 0.06, 0.25, 'highpass'); else if (n === 'thunk') { burst(180, 0.5, 0.9); burst(1200, 0.08, 0.2); }
@@ -2298,6 +3879,7 @@ function createGame(opts) {
           gn.connect(gnF); gnF.connect(gnG); gnG.connect(master);
           gn.start(gt, Math.random()); gn.stop(gt + gDur + 0.05);
         }
+        else if (n === 'flash') { burst(4200, 0.04, 0.45, 'highpass'); burst(420, 0.28, 0.55, 'lowpass'); ping(1680, 0.08, 0.14); }
         else if (n === 'caught') { burst(400, 1.4, 0.5); var o = ac.createOscillator(), gg = ac.createGain(), t = ac.currentTime; o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(60, t + 1.3); gg.gain.setValueAtTime(0.2, t); gg.gain.exponentialRampToValueAtTime(0.0001, t + 1.4); o.connect(gg); gg.connect(master); o.start(t); o.stop(t + 1.5); }
       } };
   }
@@ -2332,16 +3914,27 @@ function createGame(opts) {
     cv.addEventListener('mousedown', function (e) { if (started && e.button === 0) moveTo(e.clientX, e.clientY); });
   }
 
-  W = build(); hero.perch = perchAt(0, 5.95, 0); dog.perch = perchAt(dog.x, dog.z, 0); if (state.dry && W.setDry) W.setDry(true); try { initPost(); } catch (e) { post = null; }
+  W = build(); hero.perch = perchAt(hero.x, hero.z, 0); dog.perch = perchAt(dog.x, dog.z, 0); if (state.dry && W.setDry) W.setDry(true); try { initPost(); } catch (e) { post = null; }
   return {
     setPost: function (on) { if (post) post.on = !!on; }, setHeadless: function (h) { headless = !!h; }, hasPost: function () { return !!post; },
     state: state, hero: hero, dog: dog, looks: TREATMENTS, order: ORDER, keys: keys, views: VIEWS,
-    start: function () { if (started) return; started = true; if (mode === 'play' && !audio) { try { audio = makeAudio(); } catch (e) {} } if (ui.room) ui.room(ROOMS.foyer.name, 'foyer'); },
+    start: function () { if (started) return; started = true; if (mode === 'play' && !audio) { try { audio = makeAudio(); } catch (e) {} } var sr = ROOMS[hero.room] || ROOMS.mudroom || ROOMS.foyer; if (ui.room) ui.room(sr.name, hero.room); },
     run: function () { if (running) return; running = true; clock.getDelta(); frame(); }, stop: function () { running = false; },
-    setLook: setLook, setPower: function (on) { state.power = !!on; W.applyPower(); },
+    setLook: setLook, setPower: function (on) { state.power = !!on; state.wingPower = { service: !!on, main: !!on, east: !!on, west: !!on }; W.applyPower(); },
     setView: function (v) { forcedView = v; camInit = false; },
     setLights: function (a) { state.lights = a.slice(); W.applyPower(); },
-    reset: function () { hero.y = 0.68; hero.visualY = 0.68; hero.stairDir = 0; hero.perch = null; hero.climb = null; hero.hidden = null; hero.lying = false; hero.action = null; hero.held = 'lantern'; hero.lantern = true; hero.flashlightOn = false; itemStates = makeDefaultItems(); cluesSeen = {}; Object.assign(dog, makeDefaultDog()); hero.warm = 1; hero.dryT = 0; hero.edgeHold = 0; hero.lastDry = null; state.oar = false; state.power = false; state.lights = [false, false, false, false]; state.doorOpen = false; state.doorT = 0; state.won = false; state.wrong = 0; state.caught = 0; hero.x = 0; hero.z = 5.95; hero.face = Math.PI; fadeTarget = 0; camInit = false; dispose(W); W = build(); if (state.dry && W.setDry) W.setDry(true); hero.perch = perchAt(0, 5.95, 0); dog.perch = perchAt(dog.x, dog.z, 0); },
+    reset: function () {
+      var keepLook = state.look;
+      Object.assign(state, makeDefaultState()); state.look = keepLook;
+      if (!startInMudroom) { state.hasLantern = true; state.lanternOil = true; state.hasMatches = true; }
+      hero.perch = null; hero.climb = null; hero.hidden = null; hero.lying = false; hero.action = null; hero.stairDir = 0; hero.pullSlow = 1;
+      hero.held = startInMudroom ? 'empty' : 'lantern'; hero.lantern = !startInMudroom; hero.flashlightOn = false;
+      hero.x = startInMudroom ? 22.6 : 0; hero.z = startInMudroom ? -27.8 : 5.95; hero.y = startInMudroom ? 0 : 0.68; hero.visualY = hero.y; hero.face = startInMudroom ? -Math.PI / 2 : Math.PI; hero.room = startInMudroom ? 'mudroom' : 'foyer';
+      hero.warm = 1; hero.dryT = 0; hero.edgeHold = 0; hero.lastDry = startInMudroom ? { x: 22.6, z: -27.8 } : null;
+      itemStates = makeDefaultItems(); cluesSeen = {}; Object.assign(dog, makeDefaultDog());
+      danger = 0; pullRatio = 0; fadeTarget = 0; camInit = false; view = startInMudroom ? 'mudroom' : 'foyer';
+      dispose(W); W = build(); if (state.dry && W.setDry) W.setDry(true); hero.perch = perchAt(hero.x, hero.z, 0); dog.perch = perchAt(dog.x, dog.z, 0);
+    },
     renderStill: function (t) { time = t || 0; camInit = false; step(0.4); step(0.016); }, advance: function (dt) { time += dt; step(dt); },
     camera: function () { return camera; }, interact: interact, climb: climb, climbDown: climbDown, dropItem: dropItem, pickupItem: pickupItem, useTool: useTool, toggleLie: toggleLie, toggleDogStay: toggleDogStay, toggleLight: toggleLight, setDry: setDry, moveTo: moveTo, goal: function () { return goal; }, world: function () { return W; }
   };
@@ -2349,6 +3942,456 @@ function createGame(opts) {
 window.Stillwater = Object.assign(window.Stillwater || {}, { createGame: createGame, LOOKS: TREATMENTS, ORDER: ORDER, BASE: BASE, grade: grade });
 })();
 
+</script>
+<script>/* Stillwater House: Mansion Ghost Staff 3D loader & controller.
+   Supports all 5 staff kinds: 'housekeeper', 'butler', 'cook', 'maid', 'groundskeeper'.
+   Decodes each kind's global GLB URL once into a per-kind cached ArrayBuffer and calls GLTFLoader.parse()
+   per instance so every ghost has its own independent Skeleton, AnimationMixer, and materials
+   without needing THREE.SkeletonUtils (three.js r128 global build).
+   Listens for window 'ghost-bundle-ready' events so lazy-loaded extra staff bundles hot-swap seamlessly. */
+(function () {
+'use strict';
+var T = THREE;
+var S = window.Stillwater = window.Stillwater || {};
+
+var PROFILES = {
+  housekeeper: {
+    urlVar: 'HOUSEKEEPER_GLB_URL',
+    wisps: 12, upperWisps: 5,
+    wispColorUpper: 0x091014, wispColorLower: 0x05090b,
+    wispRiseUpper: 0.34, wispRiseLower: 0.28, wispOpScale: 1.0,
+    hoverBase: 0.07, hoverAmp: 0.055, hoverFreq: 1.55,
+    swayAmp: 0.008, swayFreq: 1.05,
+    tiltScale: 1.0, timeScaleMul: 1.0,
+    sheenHex: null, sheenBlend: 0, emissiveMul: 1.0,
+    auraY: 1.15, auraScale: [1.45, 1.9], auraOpMul: 1.0
+  },
+  butler: {
+    urlVar: 'BUTLER_GLB_URL',
+    wisps: 10, upperWisps: 4,
+    wispColorUpper: 0x0c1920, wispColorLower: 0x071116,
+    wispRiseUpper: 0.30, wispRiseLower: 0.24, wispOpScale: 0.90,
+    hoverBase: 0.08, hoverAmp: 0.030, hoverFreq: 1.12,
+    swayAmp: 0.006, swayFreq: 0.85,
+    tiltScale: 0.55, timeScaleMul: 0.94,
+    sheenHex: 0xaad8e6, sheenBlend: 0.45, emissiveMul: 1.15,
+    auraY: 1.28, auraScale: [1.42, 2.12], auraOpMul: 1.05
+  },
+  cook: {
+    urlVar: 'COOK_GLB_URL',
+    wisps: 14, upperWisps: 6,
+    wispColorUpper: 0x111517, wispColorLower: 0x080b0d,
+    wispRiseUpper: 0.52, wispRiseLower: 0.42, wispOpScale: 1.18,
+    hoverBase: 0.05, hoverAmp: 0.040, hoverFreq: 1.02,
+    swayAmp: 0.014, swayFreq: 0.78,
+    tiltScale: 0.85, timeScaleMul: 0.88,
+    sheenHex: 0x9bb2ba, sheenBlend: 0.28, emissiveMul: 0.96,
+    auraY: 1.14, auraScale: [1.66, 1.96], auraOpMul: 1.05
+  },
+  maid: {
+    urlVar: 'MAID_GLB_URL',
+    wisps: 10, upperWisps: 4,
+    wispColorUpper: 0x0e181d, wispColorLower: 0x070f13,
+    wispRiseUpper: 0.38, wispRiseLower: 0.30, wispOpScale: 0.86,
+    hoverBase: 0.11, hoverAmp: 0.072, hoverFreq: 2.15,
+    swayAmp: 0.044, swayFreq: 1.75,
+    tiltScale: 1.15, timeScaleMul: 1.14,
+    sheenHex: 0xdaf4f8, sheenBlend: 0.35, emissiveMul: 1.12,
+    auraY: 1.05, auraScale: [1.30, 1.74], auraOpMul: 1.0
+  },
+  groundskeeper: {
+    urlVar: 'GROUNDSKEEPER_GLB_URL',
+    wisps: 13, upperWisps: 5,
+    wispColorUpper: 0x061414, wispColorLower: 0x030c0c,
+    wispRiseUpper: 0.26, wispRiseLower: 0.22, wispOpScale: 1.15,
+    hoverBase: 0.03, hoverAmp: 0.026, hoverFreq: 0.90,
+    swayAmp: 0.011, swayFreq: 0.68,
+    tiltScale: 0.95, timeScaleMul: 0.90,
+    sheenHex: 0x2f7d78, sheenBlend: 0.55, emissiveMul: 0.92,
+    auraY: 1.18, auraScale: [1.55, 2.02], auraOpMul: 0.92
+  }
+};
+
+var bufCaches = {}; // kind -> { buf: ArrayBuffer } | { wait: [] } | { fail: true }
+var wispTex = null;
+
+function decodeDataUrl(url) {
+  var idx = url.indexOf(',');
+  if (idx < 0) return null;
+  var b64 = url.slice(idx + 1).replace(/\s+/g, '');
+  var bin = atob(b64);
+  var len = bin.length;
+  var bytes = new Uint8Array(len);
+  for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function getKindUrl(kind) {
+  var prof = PROFILES[kind] || PROFILES.housekeeper;
+  return window[prof.urlVar] || null;
+}
+
+function loadBuffer(kind, cb) {
+  var url = getKindUrl(kind);
+  if (!url || !T.GLTFLoader) return false;
+  var entry = bufCaches[kind];
+  if (entry && entry.buf) { cb(entry.buf); return true; }
+  if (entry && entry.fail) return false;
+  if (entry) { entry.wait.push(cb); return true; }
+  bufCaches[kind] = entry = { wait: [cb] };
+  function finish(buf) {
+    var w = entry.wait; bufCaches[kind] = { buf: buf };
+    for (var i = 0; i < w.length; i++) w[i](buf);
+  }
+  function fail(e) {
+    console.error(kind + '.glb failed to load', e);
+    bufCaches[kind] = { fail: true };
+  }
+  if (url.indexOf('data:') === 0) {
+    try {
+      var buf = decodeDataUrl(url);
+      if (buf) finish(buf); else fail(new Error('invalid data URL'));
+    } catch (e) { fail(e); }
+    return true;
+  }
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.responseType = 'arraybuffer';
+    xhr.onload = function () {
+      if (xhr.status === 0 || (xhr.status >= 200 && xhr.status < 300)) finish(xhr.response);
+      else fail(new Error('HTTP ' + xhr.status));
+    };
+    xhr.onerror = fail;
+    xhr.send();
+  } catch (e) { fail(e); }
+  return true;
+}
+
+function getWispTexture() {
+  if (wispTex) return wispTex;
+  var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  var g = c.getContext('2d');
+  var r = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  r.addColorStop(0, 'rgba(255,255,255,0.85)');
+  r.addColorStop(0.35, 'rgba(255,255,255,0.42)');
+  r.addColorStop(0.7, 'rgba(255,255,255,0.10)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  wispTex = new T.CanvasTexture(c);
+  wispTex.userData = { shared: true };
+  return wispTex;
+}
+
+var STATE_TO_CLIP = {
+  idle: 'float_idle',
+  glide: 'float_glide',
+  creep: 'float_creep',
+  reach: 'float_reach',
+  recoil: 'lantern_recoil',
+  retreat: 'light_retreat',
+  pull: 'spirit_pull'
+};
+
+function build(Tr, kind) {
+  kind = (kind && PROFILES[kind]) ? kind : 'housekeeper';
+  var prof = PROFILES[kind];
+  Tr = Tr || { ghost: 0xcfeee8, moon: [0x9fc2ea, 0.6] };
+  var root = new T.Group(); root.name = 'ghost-' + kind;
+  var holder = new T.Group(); root.add(holder);
+  var ghostCol = new T.Color(Tr.ghost || 0xcfeee8);
+  var moonCol = new T.Color(Array.isArray(Tr.moon) ? Tr.moon[0] : (Tr.moon || 0x9fc2ea));
+  var sheenCol = ghostCol.clone().lerp(moonCol, 0.35);
+  if (prof.sheenHex != null && prof.sheenBlend > 0) {
+    sheenCol.lerp(new T.Color(prof.sheenHex), prof.sheenBlend);
+  }
+
+  var mixer = null, actions = {}, curAction = null, curState = 'idle';
+  var ready = false, disposed = false, loadRequested = false;
+  var tunedMats = [], ownedGeos = [], ownedTex = [], phase = Math.random() * 6.283;
+  var tiltX = 0, hoverY = prof.hoverBase, flashBurn = 0;
+  var flashWhiteCol = new T.Color(0xfff6e0);
+  var pullAuraCol = new T.Color(0x4ef0dc);
+
+  // subtle dark shadow-wisp particles trailing off shoulders & hem
+  var wTex = getWispTexture();
+  var wisps = [];
+  var wispGroup = new T.Group(); root.add(wispGroup);
+  var wispCount = prof.wisps;
+  var upperCount = prof.upperWisps;
+  var lowerCount = Math.max(1, wispCount - upperCount);
+  for (var wi = 0; wi < wispCount; wi++) {
+    var upper = wi < upperCount;
+    var wm = new T.SpriteMaterial({
+      map: wTex,
+      color: upper ? prof.wispColorUpper : prof.wispColorLower,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    var sp = new T.Sprite(wm);
+    var sc = upper ? (0.32 + (wi % 3) * 0.08) : (0.42 + (wi % 4) * 0.11);
+    if (kind === 'cook') sc *= 1.15;
+    else if (kind === 'maid') sc *= 0.88;
+    sp.scale.set(sc, sc * 1.25, 1);
+    sp.userData.noHouse = true;
+    wispGroup.add(sp);
+    wisps.push({
+      s: sp, m: wm, upper: upper,
+      baseSc: sc,
+      baseCol: upper ? prof.wispColorUpper : prof.wispColorLower,
+      baseY: upper ? (1.16 + (wi % 3) * 0.12) : (0.14 + (wi % 4) * 0.12),
+      rad: upper ? (0.20 + (wi % 2) * 0.08) : (0.28 + (wi % 3) * 0.09),
+      ang: ((upper ? wi : (wi - upperCount)) / (upper ? upperCount : lowerCount)) * 6.283 + Math.random() * 0.6,
+      spd: (upper ? 0.55 : 0.38) * (wi % 2 ? 1 : -1) * prof.timeScaleMul,
+      ph: Math.random() * 6.283,
+      op: (upper ? 0.30 : 0.36) * prof.wispOpScale
+    });
+  }
+
+  // soft moonlit silhouette halo behind torso so staff read gently in dark rooms
+  var auraMat = new T.SpriteMaterial({
+    map: wTex, color: sheenCol, transparent: true, opacity: 0,
+    blending: T.AdditiveBlending, depthWrite: false
+  });
+  var aura = new T.Sprite(auraMat);
+  aura.position.set(0, prof.auraY, -0.05);
+  aura.scale.set(prof.auraScale[0], prof.auraScale[1], 1);
+  aura.userData.noHouse = true;
+  holder.add(aura);
+
+  function pickClip(state) {
+    var want = STATE_TO_CLIP[state] || 'float_idle';
+    if (actions[want]) return actions[want];
+    if (state === 'retreat' && actions.lantern_recoil) return actions.lantern_recoil;
+    if (state === 'pull' && actions.float_reach) return actions.float_reach;
+    var keys = Object.keys(actions);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase().indexOf(state) >= 0) return actions[keys[i]];
+    }
+    return actions.float_idle || actions.float_glide || (keys.length ? actions[keys[0]] : null);
+  }
+
+  function playState(state, fade) {
+    var next = pickClip(state);
+    if (!next || next === curAction) return;
+    next.reset(); next.enabled = true; next.setEffectiveWeight(1); next.play();
+    if (curAction && fade > 0) curAction.crossFadeTo(next, fade, false);
+    else if (curAction) curAction.stop();
+    curAction = next;
+  }
+
+  function tuneMaterial(orig) {
+    if (!orig) return orig;
+    var m = orig.clone();
+    m.skinning = true;
+    m.transparent = true;
+    m.side = m.side === undefined ? T.FrontSide : m.side;
+    var baseOp = m.opacity == null ? 1 : m.opacity;
+    var isMetal = (m.metalness || 0) > 0.45;
+    var emissiveBase = (isMetal ? 0.08 : 0.14) * prof.emissiveMul;
+    if (m.emissive) {
+      m.emissive.copy(sheenCol);
+      m.emissiveIntensity = emissiveBase;
+    }
+    if (Tr.toon && m.roughness !== undefined) m.roughness = Math.min(1, (m.roughness || 0.7) + 0.15);
+    m.needsUpdate = true;
+    tunedMats.push({ m: m, baseOp: baseOp, emissiveBase: emissiveBase, isMetal: isMetal });
+    return m;
+  }
+
+  function onBundleReady() {
+    if (disposed || ready || loadRequested) return;
+    tryLoad();
+  }
+
+  function tryLoad() {
+    if (disposed || ready || loadRequested) return;
+    if (!getKindUrl(kind) || !T.GLTFLoader) return;
+    loadRequested = true;
+    window.removeEventListener('ghost-bundle-ready', onBundleReady);
+    loadBuffer(kind, function (buf) {
+      if (disposed) return;
+      try {
+        new T.GLTFLoader().parse(buf, '', function (gltf) {
+          if (disposed) return;
+          var scene = gltf.scene;
+          scene.traverse(function (o) {
+            o.userData.noHouse = true;
+            if (o.isMesh) {
+              o.castShadow = false;
+              o.receiveShadow = true;
+              o.frustumCulled = false;
+              if (o.geometry) ownedGeos.push(o.geometry);
+              if (o.material) {
+                if (Array.isArray(o.material)) {
+                  o.material = o.material.map(tuneMaterial);
+                } else {
+                  o.material = tuneMaterial(o.material);
+                }
+                var ms = Array.isArray(o.material) ? o.material : [o.material];
+                ms.forEach(function (mm) {
+                  ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'].forEach(function (k) {
+                    if (mm[k]) ownedTex.push(mm[k]);
+                  });
+                });
+              }
+            }
+          });
+          holder.add(scene);
+          mixer = new T.AnimationMixer(scene);
+          (gltf.animations || []).forEach(function (clip) {
+            var act = mixer.clipAction(clip);
+            act.setLoop(T.LoopRepeat, Infinity);
+            actions[clip.name] = act;
+          });
+          ready = true;
+          playState(curState, 0);
+        }, function (err) {
+          console.error(kind + '.glb parse error', err);
+          loadRequested = false;
+        });
+      } catch (e) {
+        console.error(kind + '.glb parse exception', e);
+        loadRequested = false;
+      }
+    });
+  }
+
+  window.addEventListener('ghost-bundle-ready', onBundleReady);
+  tryLoad();
+
+  function triggerFlashDissolve() {
+    flashBurn = 1.0;
+  }
+
+  function update(dt, t, state, vis, danger) {
+    dt = Math.min(Math.max(dt || 0.016, 1e-4), 0.1);
+    vis = vis == null ? 1 : Math.max(0, Math.min(1, vis));
+    danger = danger || 0;
+    state = state || 'idle';
+
+    if (flashBurn > 0) {
+      flashBurn = Math.max(0, flashBurn - dt / 0.55);
+    }
+
+    if (state !== curState) {
+      curState = state;
+      if (ready) {
+        var fade = (state === 'recoil' || state === 'retreat' || state === 'reach' || state === 'pull') ? 0.14 : 0.28;
+        playState(state, fade);
+      }
+    }
+
+    if (ready && mixer) {
+      var baseScale = (state === 'recoil' || state === 'retreat') ? 1.25 : (state === 'reach' || state === 'pull') ? 1.15 : state === 'creep' ? 0.92 : 1.0;
+      mixer.timeScale = baseScale * prof.timeScaleMul;
+      mixer.update(dt);
+    }
+
+    // per-kind spectral hover, delicate lateral drift & posture tilt
+    var targetHover = prof.hoverBase + prof.hoverAmp * Math.sin(t * prof.hoverFreq + phase) + (state === 'recoil' || state === 'retreat' ? 0.04 : 0) + (flashBurn > 0 ? (1 - flashBurn) * 0.12 : 0);
+    hoverY += (targetHover - hoverY) * Math.min(1, dt * 6);
+    var rawTilt = (state === 'recoil' || state === 'retreat') ? -0.14 : (state === 'reach' || state === 'pull') ? 0.12 : state === 'creep' ? 0.08 : state === 'glide' ? 0.05 : 0;
+    var targetTilt = rawTilt * prof.tiltScale;
+    tiltX += (targetTilt - tiltX) * Math.min(1, dt * 5);
+    var sway = Math.sin(t * prof.swayFreq + phase);
+    holder.position.set(sway * prof.swayAmp, hoverY, 0);
+    holder.rotation.x = tiltX;
+    holder.rotation.z = sway * prof.swayAmp * 1.1;
+    if (flashBurn > 0) {
+      var burnScale = 1 + (1 - flashBurn) * 0.14;
+      var burnShiver = flashBurn * 0.04 * Math.sin(t * 58 + phase);
+      holder.scale.set(burnScale + burnShiver, burnScale, burnScale - burnShiver);
+    } else {
+      holder.scale.set(1, 1, 1);
+    }
+
+    // translucent dissolve when caught in lantern/flashlight light or camera flash
+    var dissolvePulse = (state === 'recoil' || state === 'retreat') ? (0.55 + 0.45 * Math.sin(t * 28 + phase)) : 0;
+    var opFactor = vis * (state === 'recoil' ? (0.82 - 0.14 * dissolvePulse) : state === 'retreat' ? (0.86 - 0.12 * dissolvePulse) : 0.94);
+    for (var i = 0; i < tunedMats.length; i++) {
+      var tm = tunedMats[i], mm = tm.m;
+      mm.opacity = tm.baseOp * opFactor;
+      mm.depthWrite = vis > 0.65 && state !== 'recoil' && state !== 'retreat' && flashBurn <= 0;
+      if (mm.emissive) {
+        var boost = (state === 'recoil' || state === 'retreat') ? (0.28 + 0.22 * dissolvePulse) : state === 'pull' ? 0.22 : (danger * 0.14);
+        if (flashBurn > 0) {
+          mm.emissive.copy(sheenCol).lerp(flashWhiteCol, flashBurn);
+          mm.emissiveIntensity = (tm.emissiveBase + boost) * (0.35 + 0.65 * vis) + flashBurn * 2.6;
+        } else {
+          mm.emissive.copy(sheenCol);
+          mm.emissiveIntensity = (tm.emissiveBase + boost) * (0.35 + 0.65 * vis);
+        }
+      }
+    }
+
+    if (state === 'pull') {
+      var pullPulse = 0.55 + 0.45 * Math.sin(t * 9.5 + phase);
+      auraMat.color.copy(sheenCol).lerp(pullAuraCol, 0.78);
+      auraMat.opacity = (0.18 + 0.14 * pullPulse + 0.05 * danger) * vis * prof.auraOpMul;
+      var pullScale = 1.25 + 0.08 * pullPulse;
+      aura.scale.set(prof.auraScale[0] * pullScale, prof.auraScale[1] * pullScale, 1);
+    } else {
+      auraMat.color.copy(sheenCol);
+      auraMat.opacity = (0.07 + 0.05 * danger + 0.06 * dissolvePulse) * vis * prof.auraOpMul;
+      aura.scale.set(prof.auraScale[0], prof.auraScale[1], 1);
+    }
+    if (flashBurn > 0) {
+      auraMat.color.lerp(flashWhiteCol, flashBurn);
+      auraMat.opacity = Math.max(auraMat.opacity, flashBurn * 0.55);
+    }
+
+    // shadow-wisps drifting off shoulders and hem
+    for (var wi = 0; wi < wisps.length; wi++) {
+      var wp = wisps[wi];
+      var a = wp.ang + t * wp.spd;
+      var drift = (t * (kind === 'cook' ? 0.24 : 0.28) + wp.ph) % 1;
+      var rise = wp.upper ? drift * prof.wispRiseUpper : drift * prof.wispRiseLower;
+      var spread = wp.rad + drift * (wp.upper ? 0.16 : 0.22);
+      if (flashBurn > 0) spread += flashBurn * 0.48;
+      var trailZ = (state === 'glide' || state === 'creep') ? -drift * 0.35 : -drift * 0.12;
+      wp.s.position.set(
+        Math.cos(a) * spread,
+        hoverY + wp.baseY + rise + (flashBurn > 0 ? flashBurn * 0.18 : 0),
+        Math.sin(a) * spread * 0.8 + trailZ
+      );
+      var scNow = flashBurn > 0 ? wp.baseSc * (1 + flashBurn * 0.9) : wp.baseSc;
+      wp.s.scale.set(scNow, scNow * 1.25, 1);
+      if (flashBurn > 0) {
+        wp.m.color.setHex(wp.baseCol).lerp(flashWhiteCol, flashBurn * 0.92);
+        wp.m.opacity = Math.max(wp.op * Math.sin(drift * Math.PI) * vis, flashBurn * 0.72 * Math.max(0.2, vis));
+      } else {
+        wp.m.color.setHex(wp.baseCol);
+        wp.m.opacity = wp.op * Math.sin(drift * Math.PI) * vis * (state === 'recoil' || state === 'retreat' ? 0.5 : 1);
+      }
+    }
+    wispGroup.visible = vis > 0.05 || flashBurn > 0.02;
+  }
+
+  function dispose() {
+    disposed = true;
+    window.removeEventListener('ghost-bundle-ready', onBundleReady);
+    if (mixer) mixer.stopAllAction();
+    tunedMats.forEach(function (tm) { tm.m.dispose(); });
+    ownedGeos.forEach(function (g) { g.dispose(); });
+    ownedTex.forEach(function (tx) { tx.dispose(); });
+    wisps.forEach(function (wp) { wp.m.dispose(); });
+    auraMat.dispose();
+  }
+
+  return {
+    kind: kind,
+    group: root,
+    update: update,
+    triggerFlashDissolve: triggerFlashDissolve,
+    ready: function () { return ready; },
+    dispose: dispose
+  };
+}
+
+S.Ghost = { build: build, PROFILES: PROFILES };
+})();
 </script>
 <script>
 (function(){
