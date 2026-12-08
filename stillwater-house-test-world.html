@@ -58,7 +58,7 @@ button:focus-visible{outline:2px solid var(--paper);outline-offset:3px}
 <div id="vig"></div><div id="frost"></div><div id="dread"></div><div id="slats"></div><div id="fade"></div>
 <div id="room"></div><div id="safe">In the light</div><div id="warm" role="meter" aria-label="Warmth" aria-valuemin="0" aria-valuemax="100"><span>Warmth</span><i><b></b></i></div>
 <div id="prompt" hidden role="button" tabindex="-1"></div>
-<div id="tools" hidden><button id="tLight" type="button" aria-pressed="true">Light on (L)</button><button id="tUse" type="button" hidden>Swing hammer (F)</button><button id="tDrop" type="button">Set lantern down (G)</button><button id="tLie" type="button" aria-pressed="false">Lie down (X)</button><button id="tDown" type="button">Climb down (Q)</button><button id="tWater" type="button" aria-pressed="true">Water off (T)</button></div>
+<div id="tools" hidden><button id="tLight" type="button" aria-pressed="true">Light on (L)</button><button id="tUse" type="button" hidden>Swing hammer (F)</button><button id="tDrop" type="button">Set lantern down (G)</button><button id="tLie" type="button" aria-pressed="false">Lie down (X)</button><button id="tDog" type="button" aria-pressed="false">Dog: Follow (V)</button><button id="tDown" type="button">Climb down (Q)</button><button id="tWater" type="button" aria-pressed="true">Water off (T)</button></div>
 <div id="say"></div>
 <div id="chip" hidden>Art style <b id="lookname"></b> · keys 1 to 3 switch</div>
 <div class="card" id="startcard"><div>
@@ -74,6 +74,7 @@ button:focus-visible{outline:2px solid var(--paper);outline-offset:3px}
     <dt>G</dt><dd>set down your held item. A lit lantern left on the floor keeps the dark away</dd>
     <dt>F</dt><dd>use held tool (swing the hammer)</dd>
     <dt>X</dt><dd>lie down low to avoid notice, or get back up</dd>
+    <dt>V</dt><dd>your German Shepherd: toggle Follow or Stay (she warns you when ghosts are near)</dd>
     <dt>Space</dt><dd>climb up, or jump to the next piece of furniture</dd>
     <dt>Q</dt><dd>climb down. Edges stop you, so you never fall off by accident</dd>
     <dt>T</dt><dd>test mode: drain the water on and off</dd>
@@ -274,6 +275,12 @@ function createGame(opts) {
   var glowTex = glowTexture();
   var state = { look: opts.look || 'miniature', oar: false, power: !!opts.power, lights: [false, false, false, false], doorOpen: false, doorT: 0, won: false, wrong: 0, caught: 0, dry: opts.dry !== false }; // test builds start with the water drained
   var hero = { x: 0, y: 0.68, visualY: 0.68, stairDir: 0, perch: null, climb: null, held: 'lantern', lantern: true, flashlightOn: false, lying: false, action: null, warm: 1, dryT: 0, edgeHold: 0, edgeK: 0, edgePush: false, hidden: null, lastDry: null, paddle: 0, cold: false, z: 5.95, face: Math.PI, vx: 0, vz: 0, speed: 0, stride: 0, frozen: 0, running: false, sneaking: false, room: 'foyer' };
+  function makeDefaultDog() {
+    return { x: -0.65, y: 0.68, visualY: 0.68, z: 5.75, face: Math.PI, vx: 0, vz: 0, speed: 0, mode: 'idle', stay: false, idleT: 0, growlCD: 0, warned: false, room: 'foyer', perch: null, jump: null, lookYaw: 0, ringClock: 0, stuckT: 0, side: 0, moving: false };
+  }
+  var dog = makeDefaultDog();
+  var cluesSeen = {};
+  var DOG_CLIP_SPEED = { walk: 1.25, trot: 3.4, wade: 0.95 };
   function makeDefaultItems() {
     return {
       lantern:    { id: 'lantern',    name: 'the lantern',          world: false, x: 0,     y: 0.68, z: 5.95, ry: 0 },
@@ -536,7 +543,7 @@ function createGame(opts) {
       exitLight.intensity = state.doorT * 0.9; exitGlow.material.opacity = state.doorT * 0.45;
       var col = state.doorOpen ? 0x58ff8a : (state.power ? 0xff3020 : 0x401008); latch.material.color.setHex(col); latchGlow.material.color.setHex(col); latchGlow.material.opacity = state.power || state.doorOpen ? 0.8 : 0.15;
     });
-    w.interact.push({ x: 0, z: 1.55, r: 1.5, label: function () { return 'Read the letter'; }, act: function () { say('"Keep the lamps lit. They will not cross into the light. If the lamps go out, do not run. They hear footsteps. Stand still and they lose you. The fuse cabinet is in the library, far corner.  M."', 11); } });
+    w.interact.push({ x: 0, z: 1.55, r: 1.5, clue: 'letter', label: function () { return 'Read the letter'; }, act: function () { say('"Keep the lamps lit. They will not cross into the light. If the lamps go out, do not run. They hear footsteps. Stand still and they lose you. The fuse cabinet is in the library, far corner.  M."', 11); } });
     w.interact.push({ x: 2.05, z: -6.3, r: 1.5, label: function () { return state.doorOpen ? 'The doors are open' : 'Pull the bell cord'; }, act: function () {
       if (state.doorOpen) return;
       if (!state.power) { sfx('click'); say('The cord goes slack in your hand. The latch above it is dead. No power in the house.', 5); return; }
@@ -576,7 +583,7 @@ function createGame(opts) {
     var pkt = group(-6.2, 0, 1.5, 0); pkt.userData.rep = 'pocketDoors';
     [-1, 1].forEach(function (sd) { box(0.05, 2.85, 0.9, 0, 0, sd * (0.85 + 0.45 - 0.25), 'wood', { parent: pkt }); });
     collide(-6.2, 1.5 - 0.72, 0.3, 0.26); collide(-6.2, 1.5 + 0.72, 0.3, 0.26);
-    w.interact.push({ x: -9.4, z: 3.2, r: 1.2, label: function () { return 'Read the music on the piano'; }, act: function () {
+    w.interact.push({ x: -9.4, z: 3.2, r: 1.2, clue: 'piano', label: function () { return 'Read the music on the piano'; }, act: function () {
       say('"For Those Who Stayed," a waltz in four bars. Someone has circled the first and last bars in pencil and crossed out the two between.', 8); } });
     cyl(0.35, 0.4, 1.0, -16.3, 0, -4.2, 'stone', { seg: 8 }); var bust = new T.Mesh(new T.SphereGeometry(0.2, 7, 6), P('stone')); bust.position.set(-16.3, 1.42, -4.2); add(bust); box(0.44, 0.24, 0.26, -16.3, 1.0, -4.2, 'stone'); collide(-16.3, -4.2, 0.8, 0.8);
     chandelier(-11.7, 4.6, 0.2, 0.8, 6); // dead: no powered light on purpose
@@ -615,7 +622,7 @@ function createGame(opts) {
     box(0.5, 0.05, 0.52, -0.2, 1.15, 0, 'woodLight', { parent: lad });
     collide(7.45, -2.4, 1.0, 0.6); var ladP = { x0: 7.02, x1: 7.5, z0: -2.66, z1: -2.14, top: 1.2, ladder: true }; w.perches.push(ladP);
     var ldg = group(7.06, 2.35, -2.3, 0); ldg.userData.rep = 'ledger'; box(0.12, 0.34, 0.26, 0, 0, 0, 'curtain', { parent: ldg });
-    w.interact.push({ x: 7.3, z: -2.4, r: 0.9, label: function () { return hero.perch === ladP ? 'Take down the ledger' : null; }, act: function () {
+    w.interact.push({ x: 7.3, z: -2.4, r: 0.9, clue: 'ledger', label: function () { return hero.perch === ladP ? 'Take down the ledger' : null; }, act: function () {
       say('The household ledger, 1900. The last line is in a hurried hand: "Sept. 8. Storm coming. Two stayed with the house. Two went to the mainland on the last train."', 10); } });
     [[13.2, 4.6], [16.9, 4.9], [11.2, 5.0], [16.6, -4.6]].forEach(function (p, i) { for (var k = 0; k < 3 + i % 3; k++) box(0.34 - k * 0.02, 0.07, 0.24, p[0] + (k % 2) * 0.03, k * 0.07, p[1], basic ? lit({ color: grade(BASE.books[(i * 3 + k) % 8], Tr) }) : 'wood', { ry: k * 0.5 + i }); });
     sheeted(13.0, 5.0, 1.6, 0.7, 0.9, 0);
@@ -706,7 +713,7 @@ function createGame(opts) {
     var dmt = group(18.15, 0, -16.5, -Math.PI / 2); dmt.userData.rep = 'diningMantel'; box(2.3, 1.45, 0.9, 0, 0, 0, 'woodDark', { parent: dmt }); box(1.0, 0.8, 0.2, 0, 0.1, 0.38, 'iron', { parent: dmt }); box(2.5, 0.08, 0.98, 0, 1.45, 0, 'trim', { parent: dmt }); box(1.4, 1.5, 0.05, 0, 1.75, -0.2, 'glass', { parent: dmt }); box(1.9, 0.6, 0.3, 0, 3.4, -0.3, 'trim', { parent: dmt });
     collide(18.15, -16.5, 0.9, 2.4);
     w.interact.push({ x: 17.3, z: -16.5, r: 1.3, label: function () { return 'Look in the mirror over the fireplace'; }, act: function () { say('In the mirror: the whole room, and the painted ceiling above it. Cherubs on a sky. You count them. Nine.', 6); } });
-    w.interact.push({ x: 13.8, z: -15.0, r: 1.2, label: function () { return 'Look at the table'; }, act: function () { say('Set for six. Four places untouched. Two chairs pushed back, as if two people got up in a hurry and never came back to finish.', 7); } });
+    w.interact.push({ x: 13.8, z: -15.0, r: 1.2, clue: 'dtable', label: function () { return 'Look at the table'; }, act: function () { say('Set for six. Four places untouched. Two chairs pushed back, as if two people got up in a hurry and never came back to finish.', 7); } });
     var s5 = sconce(6.68, 2.5, -13.2, 1, 0); powerLight(s5[0] + 0.2, s5[1], s5[2], 0.75, 9, 1.6); powerLight(12.4, 4.0, -16.5, 1.2, 12, 3.2);
     w.pools.push({ x: 12.4, z: -16.5, r: 3.0, on: function () { return state.power; } });
 
@@ -733,7 +740,7 @@ function createGame(opts) {
     var bb = group(16.6, 1.9, -25.38, 0); bb.userData.rep = 'bellBoard'; box(1.1, 0.7, 0.06, 0, 0, 0, 'woodDark', { parent: bb }); box(0.9, 0.04, 0.05, 0, 0.6, 0.04, 'brass', { parent: bb });
     w.interact.push({ x: 7.2, z: -23.5, r: 1.2, label: function () { return 'Try the back stairs door'; }, act: function () { sfx('thunk'); say('Locked. The back stair goes up to the bedrooms and down to the cellar. Through the keyhole, water laps on the steps below.', 6); } });
     w.interact.push({ x: 7.2, z: -22.3, r: 0.9, label: function () { return 'Open the lift hatch'; }, act: function () { sfx('click'); say('A hand-cranked lift for trays. The rope runs down into the dark. Something at the bottom is holding it.', 6); } });
-    w.interact.push({ x: 16.6, z: -24.5, r: 1.2, label: function () { return 'Read the bell board'; }, act: function () { say('A board of bells for calling the servants, one flag for each room. Every flag is up but one: SOLARIUM. Someone rang from there, and no one came.', 7); } });
+    w.interact.push({ x: 16.6, z: -24.5, r: 1.2, clue: 'bellboard', label: function () { return 'Read the bell board'; }, act: function () { say('A board of bells for calling the servants, one flag for each room. Every flag is up but one: SOLARIUM. Someone rang from there, and no one came.', 7); } });
     // kitchen: range in the chimney breast on the north wall, sink on the pantry wall, work table, dresser, icebox, back door
     box(0.45, H, 0.9, 11.0, 0, -30.25, mKit); box(0.45, H, 0.9, 14.6, 0, -30.25, mKit); box(3.2, 2.4, 0.9, 12.8, 2.8, -30.25, mKit);
     var rg = group(12.8, 0, -29.95, 0); rg.userData.rep = 'kitchenRange'; box(2.2, 0.85, 0.75, 0, 0, 0, 'iron', { parent: rg }); box(2.3, 0.05, 0.8, 0, 0.85, 0, 'iron', { parent: rg }); box(2.2, 0.5, 0.2, 0, 1.3, -0.28, 'iron', { parent: rg }); cyl(0.12, 0.14, 0.2, 0.5, 0.9, 0.05, 'iron', { parent: rg });
@@ -748,7 +755,7 @@ function createGame(opts) {
     collide(6.9, -28.4, 0.5, 1.8);
     sealedDoor(18.45, -27.0, -Math.PI / 2, 'sealedBackDoor');
     w.interact.push({ x: 17.8, z: -27.0, r: 1.2, label: function () { return 'Try the back door'; }, act: function () { sfx('thunk'); say('Bolted, and the bolt has rusted solid. Through the glass: a wooden stair going down into black water.', 6); } });
-    w.interact.push({ x: 12.8, z: -29.0, r: 1.3, label: function () { return 'Look at the range'; }, act: function () { say('A cast-iron range, stone cold. A kettle still on the plate. The clock over it stopped at twenty past four, the same as the clock in the hall.', 7); } });
+    w.interact.push({ x: 12.8, z: -29.0, r: 1.3, clue: 'range', label: function () { return 'Look at the range'; }, act: function () { say('A cast-iron range, stone cold. A kettle still on the plate. The clock over it stopped at twenty past four, the same as the clock in the hall.', 7); } });
     powerLight(12.6, 4.0, -23.5, 0.7, 9, 1.4); powerLight(12.8, 4.0, -28.0, 0.8, 10, 1.6);
     cyl(0.01, 0.01, 1.0, 12.6, 4.2, -23.5, 'iron', { cast: false }); cyl(0.01, 0.01, 1.0, 12.8, 4.2, -28.0, 'iron', { cast: false });
     // solarium: apse-shaped, cast-iron frame, glass on every side and a glass roof, tile floor (HABS data pages and plan)
@@ -941,6 +948,7 @@ function createGame(opts) {
       dripClock -= dt; if (dripClock <= 0) { dripClock = 1.2 + Math.random() * 2.4; var zz = FLOAT_ZONES[hero.room === 'gallery' ? 1 : hero.room === 'library' ? 2 : hero.room === 'rearhall' ? 3 : hero.room === 'dining' ? 4 : hero.room === 'solarium' ? 5 : hero.room === 'pantry' ? 6 : hero.room === 'kitchen' ? 7 : 0]; ripple(zz[0] + Math.random() * (zz[1] - zz[0]), zz[2] + Math.random() * (zz[3] - zz[2]), 0.05, 0.35); }
       floaters.forEach(function (F, i) {
         if (wading) pushFrom(F, hero.x, hero.z, 0.36, hero.vx, hero.vz, dt * 9);
+        if (!dog.perch && dog.y < 0.3 && !dog.jump) pushFrom(F, dog.x, dog.z, 0.28, dog.vx, dog.vz, dt * 7);
         w.drifters.forEach(function (D) { if (!D.gone && D.vis > 0.3) pushFrom(F, D.x, D.z, 0.4, 0, 0, dt * 3); });
         for (var j = i + 1; j < floaters.length; j++) { var G = floaters[j], ex = G.x - F.x, ez = G.z - F.z, ed = ex * ex + ez * ez, er = F.r + G.r; if (ed < er * er && ed > 1e-6) { ed = Math.sqrt(ed); var o = (er - ed) * 0.5 / ed; F.x -= ex * o; F.z -= ez * o; G.x += ex * o; G.z += ez * o; } }
         var nx = F.x + F.vx * dt, nz = F.z + F.vz * dt;
@@ -1102,10 +1110,49 @@ function createGame(opts) {
     };
     w.heroGroup = hg;
 
-    /* ---------- drifters (Ghost Housekeeper) ---------- */
+    /* ---------- companion: living German Shepherd ---------- */
+    var dogG = new T.Group(); scene.add(dogG);
+    var dog3d = null;
+    try {
+      if (window.Stillwater.Dog) {
+        dog3d = Stillwater.Dog.build(Tr);
+        dogG.add(dog3d.group);
+      }
+    } catch (e) { console.error('Dog build failed', e); dog3d = null; }
+    dogG.position.set(dog.x, dog.visualY, dog.z);
+    dogG.rotation.y = dog.face;
+    w.dog3d = dog3d;
+    w.dogGroup = dogG;
+    w.dog = dog;
+    w.dogUpdate = function (dt, t) {
+      var targetY = dog.y;
+      if (!dog.jump && dog.perch && dog.perch.stair && w.stair) {
+        var stStep = (w.stair.z0 - dog.z) / w.stair.tread;
+        targetY = Math.max(0, Math.min(w.stair.rise * w.stair.intact, (stStep + 0.45) * w.stair.rise));
+      } else if (!dog.jump && !w.dry && !dog.perch && dog.y < 0.3) {
+        targetY = 0.10 + (dog.speed > 0.15 ? 0.025 * Math.sin(t * 7.5) : 0.012 * Math.sin(t * 3.2));
+      }
+      if (dog.jump) dog.visualY = dog.y;
+      else dog.visualY += (targetY - dog.visualY) * Math.min(1, dt * 13);
+      dogG.position.set(dog.x, dog.visualY, dog.z);
+      var dr = dog.face - dogG.rotation.y; while (dr > Math.PI) dr -= 6.283; while (dr < -Math.PI) dr += 6.283;
+      dogG.rotation.y += dr * Math.min(1, dt * 9.5);
+      if (dog3d) {
+        var dRate = DOG_CLIP_SPEED[dog.mode] ? Math.max(0.55, Math.min(1.85, dog.speed / DOG_CLIP_SPEED[dog.mode])) : 1.0;
+        dog3d.setRate(dRate);
+        dog3d.setLookAt(dog.lookYaw);
+        dog3d.update(dt, dog.mode);
+      }
+    };
+
+    /* ---------- drifters (All 5 Mansion Ghost Staff) ---------- */
     function inPool(x, z, pad) { for (var i = 0; i < w.pools.length; i++) { var p = w.pools[i]; if (p.on()) { var dx = x - p.x, dz = z - p.z, r = p.r + (pad || 0); if (dx * dx + dz * dz < r * r) return true; } } return false; }
     w.inPool = inPool;
-    function drifter(room, home, route, bounds) {
+    function drifter(room, home, route, bounds, opts) {
+      opts = opts || {};
+      var kind = opts.kind || 'housekeeper';
+      var staffName = opts.name || 'The Housekeeper';
+      var spdMul = opts.speed || 1.0;
       var dg = new T.Group(); scene.add(dg);
       var fallbackG = new T.Group(); dg.add(fallbackG);
       var gm = new T.MeshBasicMaterial({ color: Tr.ghost, transparent: true, opacity: 0.2, depthWrite: false, blending: T.AdditiveBlending });
@@ -1113,9 +1160,9 @@ function createGame(opts) {
       var head = new T.Mesh(new T.SphereGeometry(0.19, 8, 6), gm); head.position.y = 1.9; head.scale.y = 1.25; fallbackG.add(head);
       var veil = new T.Mesh(new T.ConeGeometry(0.48, 1.25, 7, 1, true), gm); veil.position.y = 1.35; fallbackG.add(veil);
       var ghost = null;
-      try { if (window.Stillwater.Ghost && T.GLTFLoader && window.HOUSEKEEPER_GLB_URL) { ghost = Stillwater.Ghost.build(Tr); dg.add(ghost.group); w.ghosts.push(ghost); } } catch (e) { console.error('Ghost build failed', e); ghost = null; }
+      try { if (window.Stillwater.Ghost && T.GLTFLoader) { ghost = Stillwater.Ghost.build(Tr, kind); dg.add(ghost.group); w.ghosts.push(ghost); } } catch (e) { console.error('Ghost build failed (' + kind + ')', e); ghost = null; }
       var dglow = glow(0, 0, 0, Tr.ghost, 2.6, 0.14);
-      var D = { room: room, home: home, x: route[0][0], z: route[0][1], mode: 'patrol', wp: 0, tx: 0, tz: 0, timer: 0, heard: 0, fix: 0, vis: 1, gone: false, back: 0, stare: 0 };
+      var D = { room: room, kind: kind, name: staffName, speedMul: spdMul, home: home, x: route[0][0], z: route[0][1], mode: 'patrol', wp: 0, tx: 0, tz: 0, timer: 0, heard: 0, fix: 0, vis: 1, gone: false, back: 0, stare: 0 };
       D.alert = function (ax, az) { if (D.gone) return; D.mode = 'hunt'; D.tx = Math.max(bounds[0], Math.min(bounds[1], ax)); D.tz = Math.max(bounds[2], Math.min(bounds[3], az)); D.timer = 0; };
       D.reset = function () { D.x = route[0][0]; D.z = route[0][1]; D.mode = 'patrol'; D.wp = 0; D.fix = 0; D.vis = 1; D.gone = false; D.stare = 0; };
       w.drifters.push(D);
@@ -1152,10 +1199,10 @@ function createGame(opts) {
             if (D.heard <= 0 || D.mode !== 'hunt') { var a = Math.atan2(-dz, -dx) + (Math.random() * 2 - 1), rr = 1.6 + Math.random() * 1.2; if (D.fix >= 0.9) D.alert(hero.x + hero.vx * 0.7, hero.z + hero.vz * 0.7); else D.alert(hero.x + Math.cos(a) * rr, hero.z + Math.sin(a) * rr); D.heard = 0.6; D.fix = Math.min(1, D.fix + (hero.running ? 0.45 : 0.3)); }
           } else D.fix = Math.max(0, D.fix - dt * 0.5);
         }
-        var spd = 0.9, tx = D.x, tz = D.z;
+        var spd = 0.9 * spdMul, tx = D.x, tz = D.z;
         if (D.gone || lit) spd = 0;
-        else if (behind) { spd = 0.75; tx = hero.x; tz = hero.z; D.mode = 'creep'; }
-        else if (D.mode === 'hunt') { spd = 3.4; tx = D.tx; tz = D.tz; var hx = tx - D.x, hz = tz - D.z; if (hx * hx + hz * hz < 0.4 || D.blocked) { D.timer += dt; spd = 0; if (D.timer > 3.2) { D.mode = 'patrol'; D.timer = 0; } } }
+        else if (behind) { spd = 0.75 * spdMul; tx = hero.x; tz = hero.z; D.mode = 'creep'; }
+        else if (D.mode === 'hunt') { spd = 3.4 * spdMul; tx = D.tx; tz = D.tz; var hx = tx - D.x, hz = tz - D.z; if (hx * hx + hz * hz < 0.4 || D.blocked) { D.timer += dt; spd = 0; if (D.timer > 3.2) { D.mode = 'patrol'; D.timer = 0; } } }
         else { if (D.mode === 'creep') D.mode = 'patrol'; var tries = 0, wp; do { wp = route[D.wp % route.length]; if (inPool(wp[0], wp[1], 0.4)) { D.wp++; tries++; } else break; } while (tries < route.length); tx = wp[0]; tz = wp[1]; var qx = tx - D.x, qz = tz - D.z; if (qx * qx + qz * qz < 0.5) D.wp++; }
         var mx = tx - D.x, mz = tz - D.z, ml = Math.sqrt(mx * mx + mz * mz) || 1, st = Math.min(spd * dt, ml), nx = D.x + mx / ml * st, nz = D.z + mz / ml * st;
         D.blocked = false;
@@ -1176,13 +1223,15 @@ function createGame(opts) {
           fallbackG.visible = true;
           body.scale.x = 1 + 0.08 * Math.sin(t * 2.3); body.scale.z = 1 + 0.08 * Math.cos(t * 1.9); gm.opacity = 0.2 * (0.7 + 0.3 * Math.sin(t * 2.3) * Math.sin(t * 0.7)) * D.vis; dglow.position.set(D.x, 1.4, D.z); dglow.material.opacity = 0.14 * D.vis;
         }
-        if (live && !safe && !D.gone && D.vis > 0.5 && dist < 0.85) caught(room);
+        if (live && !safe && !D.gone && D.vis > 0.5 && dist < 0.85) caught(room, D.name);
       });
       return D;
     }
-    drifter('library', [16.8, 4.6], [[16.6, 4.4], [11.6, 4.4], [8.2, 1.0], [10.8, -1.0], [15.6, -1.2], [16.8, -3.6], [13.2, 0.6]], [7.2, 17.8, -5.2, 5.4]);
-    drifter('dining', [17.2, -20.4], [[16.6, -19.6], [9.0, -19.8], [8.6, -13.2], [16.4, -12.6], [16.8, -18.0]], [7.2, 17.8, -20.8, -12.2]);
-    drifter('gallery', [-16, 3.8], [[-15.6, 1.4], [-9.4, 1.6], [-8.2, -2.8], [-12.2, -3.0], [-15.6, -2.6], [-13.4, 4.0]], [-16.4, -7.2, -4.4, 4.4]);
+    drifter('library', [16.8, 4.6], [[16.6, 4.4], [11.6, 4.4], [8.2, 1.0], [10.8, -1.0], [15.6, -1.2], [16.8, -3.6], [13.2, 0.6]], [7.2, 17.8, -5.2, 5.4], { kind: 'housekeeper', name: 'The Housekeeper', speed: 1.0 });
+    drifter('gallery', [-16, 3.8], [[-15.6, 1.4], [-9.4, 1.6], [-8.2, -2.8], [-12.2, -3.0], [-15.6, -2.6], [-13.4, 4.0]], [-16.4, -7.2, -4.4, 4.4], { kind: 'maid', name: 'The Parlour Maid', speed: 1.15 });
+    drifter('dining', [17.2, -20.4], [[16.6, -19.6], [9.0, -19.8], [8.6, -13.2], [16.4, -12.6], [16.8, -18.0]], [7.2, 17.8, -20.8, -12.2], { kind: 'butler', name: 'The Butler', speed: 1.02 });
+    drifter('kitchen', [8.4, -29.3], [[8.4, -29.3], [10.0, -26.9], [14.8, -27.2], [16.8, -28.6], [15.4, -29.4], [10.2, -29.2]], [7.4, 17.5, -29.6, -26.6], { kind: 'cook', name: 'The Cook', speed: 0.88 });
+    drifter('solarium', [19.6, -18.2], [[19.6, -18.2], [21.2, -18.1], [22.4, -16.5], [21.2, -14.9], [19.6, -14.8], [19.5, -16.5]], [19.1, 22.6, -18.8, -14.2], { kind: 'groundskeeper', name: 'The Groundskeeper', speed: 0.92 });
     w.update.push(function (dt) { var m = 0; w.drifters.forEach(function (d) { if (d.danger > m) m = d.danger; }); danger += (m - danger) * Math.min(1, dt * 3); });
 
     /* watchers outside the windows: gone when you come close */
@@ -1206,16 +1255,17 @@ function createGame(opts) {
 
   /* ---------- flow ---------- */
   function say(t, d) { if (ui.say) ui.say(t, d || 4); }
-  function caught(room) {
-    state.caught++; hero.frozen = 2.6; hero.lying = false; hero.action = null; fadeTarget = 1; sfx('caught'); say('It found you.', 2.4);
-    if (hero.hidden) { hero.hidden = null; } setTimeout(function () { hero.y = 0; hero.visualY = 0; hero.perch = null; hero.climb = null; hero.lying = false; hero.action = null; hero.warm = 1; hero.dryT = 0; hero.x = room === 'library' ? 4.6 : -4.6; hero.z = 1.5; hero.vx = hero.vz = 0; hero.face = room === 'library' ? Math.PI / 2 : -Math.PI / 2; W.drifters.forEach(function (d) { d.reset(); }); fadeTarget = 0; say('You come to in the foyer. The house is quiet again.', 4); }, 1700);
+  function caught(room, who) {
+    state.caught++; hero.frozen = 2.6; hero.lying = false; hero.action = null; fadeTarget = 1; sfx('caught'); say(who ? (who + ' found you.') : 'It found you.', 2.4);
+    if (hero.hidden) { hero.hidden = null; } setTimeout(function () { hero.y = 0; hero.visualY = 0; hero.perch = null; hero.climb = null; hero.lying = false; hero.action = null; hero.warm = 1; hero.dryT = 0; hero.x = room === 'library' ? 4.6 : -4.6; hero.z = 1.5; hero.vx = hero.vz = 0; hero.face = room === 'library' ? Math.PI / 2 : -Math.PI / 2; placeDogNearHero(); W.drifters.forEach(function (d) { d.reset(); }); fadeTarget = 0; say('You come to in the foyer. The house is quiet again.', 4); }, 1700);
   }
   function dispose(w) {
     if (w.aiHero && w.aiHero.dispose) try { w.aiHero.dispose(); } catch (e) {}
+    if (w.dog3d && w.dog3d.dispose) try { w.dog3d.dispose(); } catch (e) {}
     if (w.ghosts) w.ghosts.forEach(function (g) { try { g.dispose(); } catch (e) {} });
-    w.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); var m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(function (x) { if (x.map && x.map !== glowTex) x.map.dispose(); if (x.gradientMap) x.gradientMap.dispose(); x.dispose(); }); if (o.shadow && o.shadow.map) o.shadow.map.dispose(); });
+    w.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); var m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(function (x) { if (x.map && x.map !== glowTex && !(x.map.userData && x.map.userData.shared)) x.map.dispose(); if (x.gradientMap) x.gradientMap.dispose(); x.dispose(); }); if (o.shadow && o.shadow.map) o.shadow.map.dispose(); });
   }
-  function setLook(n) { if (!TREATMENTS[n]) return; state.look = n; dispose(W); W = build(); if (hero.perch) hero.perch = hero.perch.raft ? W.raft.perch : perchAt(hero.x, hero.z, 0); if (ui.look) ui.look(n, TREATMENTS[n]); }
+  function setLook(n) { if (!TREATMENTS[n]) return; state.look = n; dispose(W); W = build(); if (hero.perch) hero.perch = hero.perch.raft ? W.raft.perch : perchAt(hero.x, hero.z, 0); if (dog.perch) dog.perch = dog.perch.raft ? W.raft.perch : perchAt(dog.x, dog.z, 0); if (ui.look) ui.look(n, TREATMENTS[n]); }
   /* ---------- timed one-shot actions, held items (lantern / flashlight / hammer), lying down ---------- */
   function startAction(name, dur, onDone) {
     var hasAI = !!(W && W.aiHero && W.aiHero.ready() && W.aiHero.playOnce);
@@ -1375,7 +1425,7 @@ function createGame(opts) {
     return true;
   }
   function nearest() { var best = null, bd = 1e9; if (hero.hidden) return W.interact.filter(function (it) { return it.closet; })[0] || null; W.interact.forEach(function (it) { var dx = it.x - hero.x, dz = it.z - hero.z, d = dx * dx + dz * dz; if (d < it.r * it.r && it.label()) { if (it.low) d += it.r * it.r; if (d < bd) { bd = d; best = it; } } }); return best; }
-  function interact() { if (hero.frozen > 0 || hero.climb || hero.action) return; var it = nearest(); if (it) { it.act(); return; } var c = climbTarget(); if (c) startClimb(c.x, c.z, c.p); } // E never jumps or drops you
+  function interact() { if (hero.frozen > 0 || hero.climb || hero.action) return; var it = nearest(); if (it) { if (it.clue) cluesSeen[it.clue] = true; it.act(); return; } var c = climbTarget(); if (c) startClimb(c.x, c.z, c.p); } // E never jumps or drops you
   function climb() {
     if (hero.frozen > 0 || hero.climb || hero.hidden || hero.action) return false;
     if (hero.lying) { getUp(); return false; }
@@ -1451,6 +1501,7 @@ function createGame(opts) {
       else if (L) { hero.x = L.x; hero.z = L.z; q = perchAt(L.x, L.z, 0); }
       if (!q) { hero.x = 0; hero.z = 5.95; q = perchAt(0, 5.95, 0); }
       hero.perch = q; hero.y = q ? q.top : 0; hero.visualY = hero.y; hero.vx = hero.vz = 0; hero.warm = 0.45; hero.dryT = 1; hero.collapsed = false; fadeTarget = 0;
+      if (!dog.stay) placeDogNearHero();
       startAction('get_up', 0.85);
       say('You come round somewhere dry, shaking. The water is too cold to stay in.', 4.5); }, 1900);
   }
@@ -1503,13 +1554,37 @@ function createGame(opts) {
     return false;
   }
   function blocked(x, z) { if (!walkable(x, z)) return true; var r = 0.26; if (W.raft && hero.perch !== W.raft.perch) { var P2 = W.raft.perch; if (x > P2.x0 - 0.2 && x < P2.x1 + 0.2 && z > P2.z0 - 0.2 && z < P2.z1 + 0.2) return true; } for (var i = 0; i < W.colliders.length; i++) { var c = W.colliders[i]; if (x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return true; } return false; }
-  // doorways between rooms, for click-to-move: [room, room, x, z]
-  var DOORS = [['dining', 'pantry', 8.6, -21.6], ['dining', 'pantry', 16.4, -21.6], ['pantry', 'kitchen', 13.0, -25.6], ['dining', 'solarium', 18.6, -19.3], ['dining', 'solarium', 18.6, -13.7], ['rearhall', 'dining', 6.3, -16.5]];
-  function doorToward(from, to, g) {
-    if (from === to) return null; var prev = {}, q = [from], seen = {}; seen[from] = 1;
-    while (q.length) { var r = q.shift(); if (r === to) break; DOORS.forEach(function (d) { var o = d[0] === r ? d[1] : d[1] === r ? d[0] : null; if (o && !seen[o]) { seen[o] = 1; prev[o] = r; q.push(o); } }); }
-    if (!seen[to]) return null; var nx = to; while (prev[nx] !== from) nx = prev[nx];
-    var best = null, bd = 1e9; DOORS.forEach(function (d) { if ((d[0] === from && d[1] === nx) || (d[1] === from && d[0] === nx)) { var c = Math.hypot(d[2] - hero.x, d[3] - hero.z) + Math.hypot(d[2] - g.x, d[3] - g.z); if (c < bd) { bd = c; best = { x: d[2], z: d[3] }; } } });
+  // doorways between rooms, for click-to-move & companion navigation: [room, room, x, z, needsExitDoor]
+  var DOORS = [
+    ['foyer', 'gallery', -6.2, 1.5], ['foyer', 'library', 6.2, 1.5], ['foyer', 'rearhall', 0, -9.3, true],
+    ['dining', 'pantry', 8.6, -21.6], ['dining', 'pantry', 16.4, -21.6], ['pantry', 'kitchen', 13.0, -25.6],
+    ['dining', 'solarium', 18.6, -19.3], ['dining', 'solarium', 18.6, -13.7], ['rearhall', 'dining', 6.3, -16.5]
+  ];
+  function doorToward(from, to, g, fromX, fromZ) {
+    if (from === to) return null;
+    var sx = fromX != null ? fromX : hero.x, sz = fromZ != null ? fromZ : hero.z;
+    var prev = {}, q = [from], seen = {}; seen[from] = 1;
+    while (q.length) {
+      var r = q.shift(); if (r === to) break;
+      DOORS.forEach(function (d) {
+        if (d[4] && state.doorT <= 0.6) return;
+        var o = d[0] === r ? d[1] : d[1] === r ? d[0] : null;
+        if (o && !seen[o]) { seen[o] = 1; prev[o] = r; q.push(o); }
+      });
+    }
+    if (!seen[to]) return null;
+    var nx = to; while (prev[nx] !== from) nx = prev[nx];
+    // Foyer <-> Rear Hall uses a 5m passage along x=0; approach the door mouth before entering the corridor
+    if (from === 'foyer' && nx === 'rearhall') return { x: 0, z: sz > -6.5 ? -6.35 : -11.9 };
+    if (from === 'rearhall' && nx === 'foyer') return { x: 0, z: sz < -11.8 ? -11.9 : -6.35 };
+    var best = null, bd = 1e9;
+    DOORS.forEach(function (d) {
+      if (d[4] && state.doorT <= 0.6) return;
+      if ((d[0] === from && d[1] === nx) || (d[1] === from && d[0] === nx)) {
+        var c = Math.hypot(d[2] - sx, d[3] - sz) + Math.hypot(d[2] - g.x, d[3] - g.z);
+        if (c < bd) { bd = c; best = { x: d[2], z: d[3] }; }
+      }
+    });
     return best;
   }
   function roomOf(x, z) { return z < -21.7 && x > 6.3 ? (z < -25.6 ? 'kitchen' : 'pantry') : z < -10.2 ? (x > 18.7 ? 'solarium' : x > 6.3 ? 'dining' : 'rearhall') : x < -6.2 ? 'gallery' : (x > 6.2 ? 'library' : 'foyer'); }
@@ -1585,6 +1660,398 @@ function createGame(opts) {
       if (!state.won && hero.z < -11.6) { state.won = true; say('Behind the doors the house goes on. A hall, a room still set for dinner, and doors someone has nailed shut.', 6); }
     }
   }
+  /* ---------- German Shepherd companion AI: follow, wade, perch-hop, sit, sniff clues, growl at ghosts ---------- */
+  function angleDiff(a, b) {
+    var d = a - b;
+    while (d > Math.PI) d -= 6.2831853;
+    while (d < -Math.PI) d += 6.2831853;
+    return d;
+  }
+  function dogBlocked(x, z) {
+    if (!walkable(x, z)) return true;
+    var r = 0.20;
+    if (W.raft && dog.perch !== W.raft.perch) {
+      var P2 = W.raft.perch;
+      if (x > P2.x0 - 0.16 && x < P2.x1 + 0.16 && z > P2.z0 - 0.16 && z < P2.z1 + 0.16) return true;
+    }
+    for (var i = 0; i < W.colliders.length; i++) {
+      var c = W.colliders[i];
+      if (x > c.x0 - r && x < c.x1 + r && z > c.z0 - r && z < c.z1 + r) return true;
+    }
+    return false;
+  }
+  function placeDogNearHero() {
+    dog.jump = null; dog.vx = dog.vz = dog.speed = 0; dog.idleT = 0; dog.stuckT = 0;
+    if (hero.perch && !hero.perch.raft) {
+      var sp = findPerchSpotForDog(hero.perch, hero.x, hero.z, 0.45);
+      if (sp) {
+        dog.x = sp.x; dog.z = sp.z; dog.y = hero.perch.top; dog.visualY = dog.y;
+        dog.perch = hero.perch; dog.face = hero.face; dog.room = roomOf(dog.x, dog.z);
+        return;
+      }
+    }
+    for (var a = 0; a < 8; a++) {
+      var ang = hero.face + Math.PI * 0.65 + (a % 2 ? 1 : -1) * Math.ceil(a / 2) * 0.65;
+      var cx = hero.x + Math.sin(ang) * 0.85, cz = hero.z + Math.cos(ang) * 0.85;
+      if (!dogBlocked(cx, cz)) {
+        dog.x = cx; dog.z = cz; dog.y = 0; dog.visualY = 0; dog.perch = null;
+        dog.face = hero.face; dog.room = roomOf(dog.x, dog.z);
+        return;
+      }
+    }
+    dog.x = hero.x; dog.z = hero.z; dog.y = hero.y; dog.visualY = hero.y;
+    dog.perch = hero.perch; dog.face = hero.face; dog.room = roomOf(dog.x, dog.z);
+  }
+  function toggleDogStay() {
+    if (hero.frozen > 0) return false;
+    dog.stay = !dog.stay;
+    dog.idleT = 0; dog.stuckT = 0;
+    sfx('click');
+    if (dog.stay) {
+      dog.vx = dog.vz = dog.speed = 0; dog.moving = false;
+      say('You signal your shepherd to stay. She sits and keeps watch.', 3.5);
+    } else {
+      say('You whistle softly. Your shepherd falls back in beside you.', 3);
+    }
+    return dog.stay;
+  }
+  function startDogJump(tx, tz, targetPerch) {
+    var y1 = targetPerch ? targetPerch.top : 0;
+    var rise = y1 - dog.y;
+    var dist = Math.hypot(tx - dog.x, tz - dog.z);
+    dog.jump = {
+      t: 0,
+      dur: Math.max(0.32, Math.min(0.55, 0.34 + dist * 0.08 + Math.max(0, rise) * 0.12)),
+      x0: dog.x, y0: dog.y, z0: dog.z, x1: tx, y1: y1,
+      p: targetPerch || null,
+      peak: 0.24 + Math.max(0, rise) * 0.35 + dist * 0.05
+    };
+    dog.face = Math.atan2(tx - dog.x, tz - dog.z);
+    dog.vx = dog.vz = dog.speed = 0;
+    dog.mode = 'jump';
+    dog.idleT = 0;
+  }
+  function findPerchSpotForDog(p, avoidX, avoidZ, minClear) {
+    if (!p || p.raft || p.top > 1.05) return null;
+    var m = 0.14;
+    if (p.x1 - p.x0 < m * 2 + 0.1 || p.z1 - p.z0 < m * 2 + 0.1) return null;
+    minClear = minClear || 0.55;
+    var cx = (p.x0 + p.x1) * 0.5, cz = (p.z0 + p.z1) * 0.5;
+    var candidates = [
+      [cx, cz],
+      [p.x0 + m + 0.1, cz], [p.x1 - m - 0.1, cz],
+      [cx, p.z0 + m + 0.1], [cx, p.z1 - m - 0.1],
+      [p.x0 + m + 0.1, p.z0 + m + 0.1], [p.x1 - m - 0.1, p.z1 - m - 0.1]
+    ];
+    var best = null, bd = 1e9;
+    for (var i = 0; i < candidates.length; i++) {
+      var ip = inside(p, candidates[i][0], candidates[i][1], m);
+      var da = Math.hypot(ip[0] - avoidX, ip[1] - avoidZ);
+      if (da < minClear) continue;
+      var dd = Math.hypot(ip[0] - dog.x, ip[1] - dog.z);
+      if (dd < bd) { bd = dd; best = { x: ip[0], z: ip[1], p: p, d: dd }; }
+    }
+    return best;
+  }
+  function findFloorExitForDog(prefAng) {
+    for (var a = 0; a < 12; a++) {
+      var ang = prefAng + (a % 2 ? 1 : -1) * Math.ceil(a / 2) * 0.52;
+      var fx = Math.sin(ang), fz = Math.cos(ang);
+      for (var d = 0.45; d <= 1.35; d += 0.15) {
+        var cx = dog.x + fx * d, cz = dog.z + fz * d;
+        if (!perchAt(cx, cz, -0.02) && !dogBlocked(cx, cz)) return { x: cx, z: cz };
+      }
+    }
+    return null;
+  }
+  function findNearestGhostForDog(maxDist) {
+    var best = null, bd = maxDist;
+    for (var i = 0; i < W.drifters.length; i++) {
+      var D = W.drifters[i];
+      if (D.gone || D.vis < 0.12) continue;
+      var d = Math.hypot(D.x - dog.x, D.z - dog.z);
+      if (d < bd) { bd = d; best = { d: D, dist: d }; }
+    }
+    return best;
+  }
+  function findNearbyClueForDog() {
+    var list = [];
+    if (itemStates.flashlight.world) list.push({ x: itemStates.flashlight.x, z: itemStates.flashlight.z, r: roomOf(itemStates.flashlight.x, itemStates.flashlight.z) });
+    if (itemStates.hammer.world) list.push({ x: itemStates.hammer.x, z: itemStates.hammer.z, r: roomOf(itemStates.hammer.x, itemStates.hammer.z) });
+    if (!state.oar) list.push({ x: 5.35, z: -4.95, r: 'foyer' });
+    if (!cluesSeen.letter) list.push({ x: 0, z: 1.55, r: 'foyer' });
+    if (!state.doorOpen && mirrorDark()) list.push({ x: 5.15, z: -3.0, r: 'foyer' });
+    if (!state.power) list.push({ x: 17.2, z: -5.0, r: 'library' });
+    if (state.power && !state.doorOpen) {
+      var pXs = [-15.3, -12.9, -10.5, -8.1];
+      for (var pi = 0; pi < 4; pi++) {
+        if (state.lights[pi] !== SOLUTION[pi]) list.push({ x: pXs[pi], z: -4.0, r: 'gallery' });
+      }
+    }
+    if (!cluesSeen.piano) list.push({ x: -9.4, z: 3.2, r: 'gallery' });
+    if (!cluesSeen.ledger) list.push({ x: 7.55, z: -2.4, r: 'library' });
+    if (!cluesSeen.bellboard) list.push({ x: 16.4, z: -24.5, r: 'pantry' });
+    if (!cluesSeen.dtable) list.push({ x: 13.8, z: -15.0, r: 'dining' });
+    if (!cluesSeen.range) list.push({ x: 12.8, z: -29.0, r: 'kitchen' });
+    var best = null, bd = 3.2;
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (c.r !== hero.room) continue;
+      var dh = Math.hypot(c.x - hero.x, c.z - hero.z);
+      if (dh < bd) { bd = dh; best = c; }
+    }
+    return best;
+  }
+  function updateDog(dt) {
+    dog.growlCD = Math.max(0, dog.growlCD - dt);
+    dog.ringClock = Math.max(0, dog.ringClock - dt);
+
+    // 1. Parabolic hop / jump in progress
+    if (dog.jump) {
+      var j = dog.jump;
+      j.t += dt / j.dur;
+      var k = Math.min(1, j.t);
+      dog.x = j.x0 + (j.x1 - j.x0) * k;
+      dog.z = j.z0 + (j.z1 - j.z0) * k;
+      dog.y = j.y0 + (j.y1 - j.y0) * k + Math.sin(k * Math.PI) * j.peak;
+      dog.vx = dog.vz = dog.speed = 0;
+      dog.mode = 'jump';
+      dog.lookYaw = 0;
+      if (k >= 1) {
+        dog.x = j.x1; dog.z = j.z1; dog.y = j.y1; dog.perch = j.p; dog.jump = null;
+        if (!j.p && !W.dry && W.ripple) { W.ripple(dog.x, dog.z, 0.14, 0.9); }
+      }
+      dog.room = roomOf(dog.x, dog.z);
+      return;
+    }
+
+    dog.room = roomOf(dog.x, dog.z);
+    var heroDist = Math.hypot(hero.x - dog.x, hero.z - dog.z);
+    var nearGhost = findNearestGhostForDog(8.5);
+    var ghostClose = nearGhost && !hero.hidden;
+
+    // 2. Ghost Early-Warning: rigid alert stance, faces ghost, growls on cooldown!
+    if (ghostClose && (dog.stay || heroDist < 4.2 || (dog.room !== hero.room && heroDist < 5.0))) {
+      var ga = Math.atan2(nearGhost.d.x - dog.x, nearGhost.d.z - dog.z);
+      var gd = angleDiff(ga, dog.face);
+      dog.face += gd * Math.min(1, dt * 8);
+      dog.lookYaw = Math.max(-0.7, Math.min(0.7, gd * 0.65));
+      dog.vx = dog.vz = dog.speed = 0;
+      dog.moving = false;
+      dog.idleT = 0;
+      dog.mode = 'alert_growl';
+      if (dog.growlCD <= 0) {
+        dog.growlCD = 5.8 + Math.random() * 1.4;
+        sfx('growl');
+        if (!dog.warned) {
+          dog.warned = true;
+          say('Your shepherd goes rigid, ears pinned forward \u2014 a low growl warns you something is near.', 5.5);
+        }
+      }
+      return;
+    }
+
+    // 3. Stay mode: sit obediently in place (stand alert if wading in water)
+    if (dog.stay) {
+      dog.vx = dog.vz = dog.speed = 0;
+      dog.moving = false;
+      dog.mode = (!W.dry && !dog.perch && dog.y < 0.3) ? 'idle' : 'sit';
+      if (heroDist < 7.0) {
+        var ha = Math.atan2(hero.x - dog.x, hero.z - dog.z);
+        dog.lookYaw = Math.max(-0.75, Math.min(0.75, angleDiff(ha, dog.face) * 0.65));
+      } else {
+        dog.lookYaw = 0;
+      }
+      return;
+    }
+
+    // 4. Clue sniffing when Hero pauses near an uncompleted clue and no ghost is within 9m
+    var clueTarget = null;
+    if (!findNearestGhostForDog(9.0) && !hero.hidden && heroDist < 3.5 && hero.speed < 1.2) {
+      var clue = findNearbyClueForDog();
+      if (clue) {
+        var cd = Math.hypot(clue.x - dog.x, clue.z - dog.z);
+        if (cd < 1.05 && (!dog.perch || Math.abs(dog.y - 0) < 0.9)) {
+          var ca = Math.atan2(clue.x - dog.x, clue.z - dog.z);
+          dog.face += angleDiff(ca, dog.face) * Math.min(1, dt * 7);
+          dog.lookYaw = 0;
+          dog.vx = dog.vz = dog.speed = 0;
+          dog.moving = false;
+          dog.idleT = 0;
+          dog.mode = 'sniff';
+          return;
+        }
+        clueTarget = clue;
+      }
+    }
+
+    // 5. Choose target: closet door if Hero hides, clue if sniffing, else beside Hero (or doorway toward Hero)
+    var tx, tz, stopR = 1.05, startR = 1.55;
+    if (hero.hidden) {
+      tx = -3.7; tz = -4.95; stopR = 0.7; startR = 1.1;
+    } else if (clueTarget) {
+      var cang = Math.atan2(dog.x - clueTarget.x, dog.z - clueTarget.z);
+      tx = clueTarget.x + Math.sin(cang) * 0.65;
+      tz = clueTarget.z + Math.cos(cang) * 0.65;
+      if (dogBlocked(tx, tz)) { tx = clueTarget.x; tz = clueTarget.z; }
+      stopR = 0.5; startR = 0.65;
+    } else {
+      var ox = hero.x - Math.sin(hero.face) * 0.85 - Math.cos(hero.face) * 0.65;
+      var oz = hero.z - Math.cos(hero.face) * 0.85 + Math.sin(hero.face) * 0.65;
+      if (!hero.perch && !dogBlocked(ox, oz)) { tx = ox; tz = oz; }
+      else { tx = hero.x; tz = hero.z; }
+    }
+
+    var viaDoor = null;
+    if (!clueTarget && dog.room !== hero.room) {
+      viaDoor = doorToward(dog.room, hero.room, { x: tx, z: tz }, dog.x, dog.z);
+      if (viaDoor) { tx = viaDoor.x; tz = viaDoor.z; stopR = 0.3; startR = 0.35; }
+    }
+
+    // 6. Perch & stair transitions
+    var tdist = Math.hypot(tx - dog.x, tz - dog.z);
+    if (dog.perch) {
+      var onSamePerch = hero.perch && (hero.perch === dog.perch || (dog.perch.stair && hero.perch.stair));
+      if (!onSamePerch && (heroDist > 1.75 || dog.room !== hero.room || clueTarget)) {
+        // Jump directly to Hero's perch if close & reachable, otherwise hop down to floor
+        if (!clueTarget && hero.perch && !hero.perch.raft && hero.perch.top <= dog.y + 0.95 && heroDist < 2.2) {
+          var directP = findPerchSpotForDog(hero.perch, hero.x, hero.z, 0.5);
+          if (directP && directP.d < 2.0) { startDogJump(directP.x, directP.z, directP.p); return; }
+        }
+        var exitPt = findFloorExitForDog(Math.atan2(tx - dog.x, tz - dog.z));
+        if (exitPt) { startDogJump(exitPt.x, exitPt.z, null); return; }
+      }
+    } else {
+      // Floor -> Hero's dry perch
+      if (!clueTarget && !viaDoor && hero.perch && !hero.perch.raft && !hero.climb && hero.perch.top <= 1.05 && heroDist < 2.3) {
+        if (hero.perch.stair && W.stair) {
+          var stDist = Math.hypot((W.stair.x0 + W.stair.x1) * 0.5 - dog.x, W.stair.z0 + 0.35 - dog.z);
+          if (stDist < 0.75) {
+            var bq = perchAt((W.stair.x0 + W.stair.x1) * 0.5, W.stair.z0 - 0.15, 0.02);
+            if (bq) { dog.perch = bq; dog.y = bq.top; }
+          }
+        } else {
+          var pSpot = findPerchSpotForDog(hero.perch, hero.x, hero.z, 0.52);
+          if (pSpot && pSpot.d < 1.65) { startDogJump(pSpot.x, pSpot.z, pSpot.p); return; }
+        }
+      } else if (!W.dry && !clueTarget && !viaDoor && hero.speed < 0.2 && heroDist < 2.3 && dog.idleT > 0.7) {
+        // Flooded floor and Hero paused: hop onto a nearby low dry perch!
+        for (var pi2 = 0; pi2 < W.perches.length; pi2++) {
+          var pq = W.perches[pi2];
+          if (pq.raft || pq.stair || pq.top > 0.85 || pq.top < 0.4) continue;
+          var pcx = (pq.x0 + pq.x1) * 0.5, pcz = (pq.z0 + pq.z1) * 0.5;
+          if (Math.hypot(pcx - hero.x, pcz - hero.z) < 2.3) {
+            var drySpot = findPerchSpotForDog(pq, hero.x, hero.z, 0.55);
+            if (drySpot && drySpot.d < 1.55) { startDogJump(drySpot.x, drySpot.z, drySpot.p); return; }
+          }
+        }
+      }
+    }
+
+    // 7. Movement with hysteresis & obstacle steering
+    var shouldMove = dog.moving ? (tdist > stopR) : (tdist > startR);
+    if (!shouldMove && !viaDoor) {
+      dog.moving = false;
+      dog.vx *= Math.exp(-dt * 12); dog.vz *= Math.exp(-dt * 12);
+      dog.speed = Math.hypot(dog.vx, dog.vz);
+      dog.idleT += dt;
+      dog.stuckT = 0;
+      var canSit = (W.dry || !!dog.perch) && (hero.hidden || (dog.idleT > 2.4 && hero.speed < 0.2));
+      dog.mode = canSit ? 'sit' : 'idle';
+      // Subtle head glance toward Hero (or distant ghost)
+      var watchG = findNearestGhostForDog(11.5);
+      var lookAng = watchG ? Math.atan2(watchG.d.x - dog.x, watchG.d.z - dog.z) : Math.atan2(hero.x - dog.x, hero.z - dog.z);
+      dog.lookYaw = Math.max(-0.75, Math.min(0.75, angleDiff(lookAng, dog.face) * 0.65));
+      return;
+    }
+
+    dog.moving = true;
+    dog.idleT = 0;
+    var wading = !W.dry && !dog.perch && dog.y < 0.3;
+    var maxSpd = dog.perch ? 1.15 : wading ? (tdist > 3.2 ? 1.55 : 1.05) : ((tdist > 3.0 || hero.running) ? 3.55 : 1.45);
+    var gdx = (tx - dog.x) / (tdist || 1), gdz = (tz - dog.z) / (tdist || 1);
+
+    if (!dog.perch) {
+      var okStep = function (ax, az) {
+        return !dogBlocked(dog.x + ax * 0.42, dog.z + az * 0.42);
+      };
+      if (!okStep(gdx, gdz)) {
+        var sd = dog.side || 0, found = false;
+        for (var ti = 1; ti <= 6 && !found; ti++) {
+          var sides = sd ? [sd, -sd] : [1, -1];
+          for (var si = 0; si < sides.length && !found; si++) {
+            var an = sides[si] * ti * 0.45, c2 = Math.cos(an), s3 = Math.sin(an);
+            var rx = gdx * c2 - gdz * s3, rz = gdz * c2 + gdx * s3;
+            if (okStep(rx, rz)) { gdx = rx; gdz = rz; dog.side = sides[si]; found = true; }
+          }
+        }
+      } else {
+        dog.side = 0;
+      }
+    }
+
+    var spdScale = Math.min(1, tdist / 0.55 + 0.3);
+    var wx = gdx * maxSpd * spdScale, wz = gdz * maxSpd * spdScale;
+    var kk = Math.min(1, dt * 10);
+    dog.vx += (wx - dog.vx) * kk; dog.vz += (wz - dog.vz) * kk;
+    var nx = dog.x + dog.vx * dt, nz = dog.z + dog.vz * dt;
+
+    if (dog.perch) {
+      var qn = perchAt(nx, nz, 0.08);
+      if (qn && Math.abs(qn.top - dog.y) <= 0.28) {
+        dog.perch = qn; dog.y = qn.top; dog.x = nx; dog.z = nz;
+      } else if (!qn && dog.perch.stair && dog.y <= 0.26 && !dogBlocked(nx, nz)) {
+        dog.perch = null; dog.y = 0; dog.x = nx; dog.z = nz;
+      } else {
+        var ipD = inside(dog.perch, nx, nz, 0.12);
+        dog.x = ipD[0]; dog.z = ipD[1];
+        dog.vx *= 0.2; dog.vz *= 0.2;
+      }
+    } else {
+      if (!dogBlocked(nx, dog.z)) dog.x = nx; else dog.vx = 0;
+      if (!dogBlocked(dog.x, nz)) dog.z = nz; else dog.vz = 0;
+    }
+
+    dog.speed = Math.hypot(dog.vx, dog.vz);
+    if (dog.speed > 0.15) {
+      var targetFace = Math.atan2(dog.vx, dog.vz);
+      dog.face += angleDiff(targetFace, dog.face) * Math.min(1, dt * 10);
+    }
+
+    // Mode selection: wade / trot / walk / idle
+    if (dog.speed < 0.12) dog.mode = 'idle';
+    else if (wading) dog.mode = 'wade';
+    else if (dog.speed > 2.2) dog.mode = 'trot';
+    else dog.mode = 'walk';
+
+    // Glance slightly toward nearby ghost while repositioning, else straight ahead
+    if (nearGhost && !hero.hidden) {
+      var gAng2 = Math.atan2(nearGhost.d.x - dog.x, nearGhost.d.z - dog.z);
+      dog.lookYaw = Math.max(-0.7, Math.min(0.7, angleDiff(gAng2, dog.face) * 0.6));
+    } else {
+      dog.lookYaw = 0;
+    }
+
+    // Floodwater ripples behind wading dog
+    if (wading && dog.speed > 0.15 && dog.ringClock <= 0 && W.ripple) {
+      W.ripple(dog.x, dog.z, 0.035 + 0.045 * Math.min(1, dog.speed / 1.4), 0.72);
+      dog.ringClock = 0.34;
+    }
+
+    // Unstuck catch-up safety net if dog falls way behind in another room
+    if (dog.room !== hero.room && heroDist > 11.5) {
+      dog.stuckT += dt;
+      if (dog.stuckT > 4.0) {
+        var catchDoor = doorToward(hero.room, dog.room, { x: dog.x, z: dog.z }, hero.x, hero.z);
+        if (catchDoor && !dogBlocked(catchDoor.x, catchDoor.z)) {
+          dog.x = catchDoor.x; dog.z = catchDoor.z; dog.y = 0; dog.visualY = 0; dog.perch = null;
+          dog.room = roomOf(dog.x, dog.z); dog.stuckT = 0;
+        }
+      }
+    } else {
+      dog.stuckT = 0;
+    }
+  }
   function updateCamera(dt) {
     var nv = pickView(); if (nv !== view) { view = nv; if (ui.room) ui.room(ROOMS[VIEWS[view].room].name, view); }
     var v = VIEWS[view], ox = (hero.x - v.focus[0]) * v.track, oz = (hero.z - v.focus[1]) * v.track;
@@ -1618,7 +2085,7 @@ function createGame(opts) {
       occ.t = 0.1;
       if (!occ.list || occ.rebuild-- <= 0) { occ.rebuild = 30; occ.list = [];
         W.scene.traverse(function (o) { if (o.isMesh && !Array.isArray(o.material) && (o.userData.mat0 || !o.material.transparent)) occ.list.push(o); });
-        var hs = new Set(); W.heroGroup.traverse(function (o) { hs.add(o); }); occ.list = occ.list.filter(function (o) { return !hs.has(o); }); }
+        var hs = new Set(); W.heroGroup.traverse(function (o) { hs.add(o); }); if (W.dogGroup) W.dogGroup.traverse(function (o) { hs.add(o); }); occ.list = occ.list.filter(function (o) { return !hs.has(o); }); }
       var hits = new Set(), cam = camera.position;
       [0.35, 0.95, 1.45].forEach(function (hy) {
         occ.tmp.set(hero.x, hero.visualY + hy, hero.z).sub(cam); var d = occ.tmp.length(); occ.tmp.normalize();
@@ -1698,10 +2165,10 @@ function createGame(opts) {
   }
   function resize() { var wd = cv.clientWidth || 1, h = cv.clientHeight || 1, pr = renderer.getPixelRatio(); if (cv.width !== Math.floor(wd * pr) || cv.height !== Math.floor(h * pr)) { renderer.setSize(wd, h, false); camera.aspect = wd / h; camera.updateProjectionMatrix(); if (post) { post.rt.setSize(Math.floor(wd * pr), Math.floor(h * pr)); post.composer.setPixelRatio(pr); post.composer.setSize(wd, h); } } }
   function step(dt) {
-    resize(); if (mode === 'play' && started) updateHero(dt); updateCamera(dt); updateOccluders(dt);
-    W.heroUpdate(dt, time); for (var i = 0; i < W.update.length; i++) W.update[i](dt, time);
+    resize(); if (mode === 'play' && started) { updateHero(dt); updateDog(dt); } updateCamera(dt); updateOccluders(dt);
+    W.heroUpdate(dt, time); if (W.dogUpdate) W.dogUpdate(dt, time); for (var i = 0; i < W.update.length; i++) W.update[i](dt, time);
     fade += (fadeTarget - fade) * Math.min(1, dt * 3.5);
-    if (ui.frame) { var qk = null, it = (mode === 'play' && started && !hero.frozen) ? nearest() : null, ct = !it && mode === 'play' && started && !hero.frozen ? climbTarget() : null; var cl = ct ? (ct.p.top - hero.y > 1.2 ? 'Climb up' : 'Step up') : null; if (!cl && !it && hero.perch && !hero.climb && !hero.frozen && !hero.hidden) { var jt = jumpTarget(); cl = jt ? (jt.p.raft ? 'Jump onto the trunk' : 'Jump') : null; if (!cl && hero.atEdge) { cl = 'Climb down'; qk = 'Q'; } } ui.frame({ dry: !!state.dry, perched: !!hero.perch && !hero.climb && !hero.hidden, held: hero.held, lying: !!hero.lying, lanternOn: !!hero.lantern, flashlightOn: !!hero.flashlightOn, key: qk, prompt: it ? it.label() : cl, climb: it ? (mode === 'play' && started && !hero.frozen && climbTarget() ? 'Climb up' : null) : null, climbOnly: !it && !!cl, warm: hero.warm, cold: hero.cold, hidden: !!hero.hidden, paddle: W.raft && hero.perch === W.raft.perch && state.oar && !hero.climb, danger: danger, fade: fade, safe: W.inPool(hero.x, hero.z) }); }
+    if (ui.frame) { var qk = null, it = (mode === 'play' && started && !hero.frozen) ? nearest() : null, ct = !it && mode === 'play' && started && !hero.frozen ? climbTarget() : null; var cl = ct ? (ct.p.top - hero.y > 1.2 ? 'Climb up' : 'Step up') : null; if (!cl && !it && hero.perch && !hero.climb && !hero.frozen && !hero.hidden) { var jt = jumpTarget(); cl = jt ? (jt.p.raft ? 'Jump onto the trunk' : 'Jump') : null; if (!cl && hero.atEdge) { cl = 'Climb down'; qk = 'Q'; } } ui.frame({ dry: !!state.dry, perched: !!hero.perch && !hero.climb && !hero.hidden, held: hero.held, lying: !!hero.lying, dogStay: !!dog.stay, lanternOn: !!hero.lantern, flashlightOn: !!hero.flashlightOn, key: qk, prompt: it ? it.label() : cl, climb: it ? (mode === 'play' && started && !hero.frozen && climbTarget() ? 'Climb up' : null) : null, climbOnly: !it && !!cl, warm: hero.warm, cold: hero.cold, hidden: !!hero.hidden, paddle: W.raft && hero.perch === W.raft.perch && state.oar && !hero.climb, danger: danger, fade: fade, safe: W.inPool(hero.x, hero.z) }); }
     if (audio) audio.tick(danger);
     renderFrame();
   }
@@ -1732,6 +2199,24 @@ function createGame(opts) {
         else if (n === 'splash') { burst(900, 0.5, 0.35, 'bandpass'); burst(250, 0.7, 0.3); }
         else if (n === 'fade') { var o2 = ac.createOscillator(), g2 = ac.createGain(), t2 = ac.currentTime; o2.type = 'sine'; o2.frequency.setValueAtTime(880, t2); o2.frequency.exponentialRampToValueAtTime(220, t2 + 1.1); g2.gain.setValueAtTime(0.0001, t2); g2.gain.linearRampToValueAtTime(0.05, t2 + 0.1); g2.gain.exponentialRampToValueAtTime(0.0001, t2 + 1.2); o2.connect(g2); g2.connect(master); o2.start(t2); o2.stop(t2 + 1.3); burst(3000, 0.6, 0.06, 'highpass'); }
         else if (n === 'bell') { [523, 1310, 2093, 2790].forEach(function (f, k) { ping(f, 3.2 - k * 0.6, 0.16 / (k + 1)); }); }
+        else if (n === 'growl') {
+          var gt = ac.currentTime, gDur = 1.15;
+          var go = ac.createOscillator(), gLfo = ac.createOscillator(), gLfoG = ac.createGain();
+          var gFilt = ac.createBiquadFilter(), gEnv = ac.createGain();
+          go.type = 'sawtooth'; go.frequency.setValueAtTime(76, gt); go.frequency.linearRampToValueAtTime(64, gt + 0.65); go.frequency.linearRampToValueAtTime(56, gt + gDur);
+          gLfo.type = 'sine'; gLfo.frequency.value = 24; gLfoG.gain.value = 11;
+          gLfo.connect(gLfoG); gLfoG.connect(go.frequency);
+          gFilt.type = 'bandpass'; gFilt.frequency.value = 185; gFilt.Q.value = 1.8;
+          gEnv.gain.setValueAtTime(0.0001, gt); gEnv.gain.linearRampToValueAtTime(0.14, gt + 0.18); gEnv.gain.linearRampToValueAtTime(0.11, gt + 0.72); gEnv.gain.exponentialRampToValueAtTime(0.0001, gt + gDur);
+          go.connect(gFilt); gFilt.connect(gEnv); gEnv.connect(master);
+          go.start(gt); gLfo.start(gt); go.stop(gt + gDur + 0.05); gLfo.stop(gt + gDur + 0.05);
+          var gn = ac.createBufferSource(); gn.buffer = nb;
+          var gnF = ac.createBiquadFilter(), gnG = ac.createGain();
+          gnF.type = 'bandpass'; gnF.frequency.value = 240; gnF.Q.value = 2.2;
+          gnG.gain.setValueAtTime(0.0001, gt); gnG.gain.linearRampToValueAtTime(0.075, gt + 0.22); gnG.gain.exponentialRampToValueAtTime(0.0001, gt + gDur);
+          gn.connect(gnF); gnF.connect(gnG); gnG.connect(master);
+          gn.start(gt, Math.random()); gn.stop(gt + gDur + 0.05);
+        }
         else if (n === 'caught') { burst(400, 1.4, 0.5); var o = ac.createOscillator(), gg = ac.createGain(), t = ac.currentTime; o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(60, t + 1.3); gg.gain.setValueAtTime(0.2, t); gg.gain.exponentialRampToValueAtTime(0.0001, t + 1.4); o.connect(gg); gg.connect(master); o.start(t); o.stop(t + 1.5); }
       } };
   }
@@ -1750,6 +2235,7 @@ function createGame(opts) {
       if (e.code === 'KeyG' && !e.repeat) dropItem();
       if (e.code === 'KeyF' && !e.repeat) useTool();
       if (e.code === 'KeyX' && !e.repeat) toggleLie();
+      if (e.code === 'KeyV' && !e.repeat) toggleDogStay();
       if (e.code === 'KeyL' && !e.repeat) toggleLight();
       if (e.code === 'KeyB' && window.Stillwater.House) { var hon = Stillwater.House.toggle(); say(hon ? 'Blender house on.' : 'Blender house off. These are the original blocks.', 3); }
       if (e.code === 'KeyP' && post) { post.on = !post.on; say(post.on ? 'Finishing pass on.' : 'Finishing pass off. This is the raw render.', 3); }
@@ -1765,18 +2251,18 @@ function createGame(opts) {
     cv.addEventListener('mousedown', function (e) { if (started && e.button === 0) moveTo(e.clientX, e.clientY); });
   }
 
-  W = build(); hero.perch = perchAt(0, 5.95, 0); if (state.dry && W.setDry) W.setDry(true); try { initPost(); } catch (e) { post = null; }
+  W = build(); hero.perch = perchAt(0, 5.95, 0); dog.perch = perchAt(dog.x, dog.z, 0); if (state.dry && W.setDry) W.setDry(true); try { initPost(); } catch (e) { post = null; }
   return {
     setPost: function (on) { if (post) post.on = !!on; }, setHeadless: function (h) { headless = !!h; }, hasPost: function () { return !!post; },
-    state: state, hero: hero, looks: TREATMENTS, order: ORDER, keys: keys, views: VIEWS,
+    state: state, hero: hero, dog: dog, looks: TREATMENTS, order: ORDER, keys: keys, views: VIEWS,
     start: function () { if (started) return; started = true; if (mode === 'play' && !audio) { try { audio = makeAudio(); } catch (e) {} } if (ui.room) ui.room(ROOMS.foyer.name, 'foyer'); },
     run: function () { if (running) return; running = true; clock.getDelta(); frame(); }, stop: function () { running = false; },
     setLook: setLook, setPower: function (on) { state.power = !!on; W.applyPower(); },
     setView: function (v) { forcedView = v; camInit = false; },
     setLights: function (a) { state.lights = a.slice(); W.applyPower(); },
-    reset: function () { hero.y = 0.68; hero.visualY = 0.68; hero.stairDir = 0; hero.perch = null; hero.climb = null; hero.hidden = null; hero.lying = false; hero.action = null; hero.held = 'lantern'; hero.lantern = true; hero.flashlightOn = false; itemStates = makeDefaultItems(); hero.warm = 1; hero.dryT = 0; hero.edgeHold = 0; hero.lastDry = null; state.oar = false; state.power = false; state.lights = [false, false, false, false]; state.doorOpen = false; state.doorT = 0; state.won = false; state.wrong = 0; state.caught = 0; hero.x = 0; hero.z = 5.95; hero.face = Math.PI; fadeTarget = 0; camInit = false; dispose(W); W = build(); if (state.dry && W.setDry) W.setDry(true); hero.perch = perchAt(0, 5.95, 0); },
+    reset: function () { hero.y = 0.68; hero.visualY = 0.68; hero.stairDir = 0; hero.perch = null; hero.climb = null; hero.hidden = null; hero.lying = false; hero.action = null; hero.held = 'lantern'; hero.lantern = true; hero.flashlightOn = false; itemStates = makeDefaultItems(); cluesSeen = {}; Object.assign(dog, makeDefaultDog()); hero.warm = 1; hero.dryT = 0; hero.edgeHold = 0; hero.lastDry = null; state.oar = false; state.power = false; state.lights = [false, false, false, false]; state.doorOpen = false; state.doorT = 0; state.won = false; state.wrong = 0; state.caught = 0; hero.x = 0; hero.z = 5.95; hero.face = Math.PI; fadeTarget = 0; camInit = false; dispose(W); W = build(); if (state.dry && W.setDry) W.setDry(true); hero.perch = perchAt(0, 5.95, 0); dog.perch = perchAt(dog.x, dog.z, 0); },
     renderStill: function (t) { time = t || 0; camInit = false; step(0.4); step(0.016); }, advance: function (dt) { time += dt; step(dt); },
-    camera: function () { return camera; }, interact: interact, climb: climb, climbDown: climbDown, dropItem: dropItem, pickupItem: pickupItem, useTool: useTool, toggleLie: toggleLie, toggleLight: toggleLight, setDry: setDry, moveTo: moveTo, goal: function () { return goal; }, world: function () { return W; }
+    camera: function () { return camera; }, interact: interact, climb: climb, climbDown: climbDown, dropItem: dropItem, pickupItem: pickupItem, useTool: useTool, toggleLie: toggleLie, toggleDogStay: toggleDogStay, toggleLight: toggleLight, setDry: setDry, moveTo: moveTo, goal: function () { return goal; }, world: function () { return W; }
   };
 }
 window.Stillwater = Object.assign(window.Stillwater || {}, { createGame: createGame, LOOKS: TREATMENTS, ORDER: ORDER, BASE: BASE, grade: grade });
@@ -3188,16 +3674,385 @@ Stillwater.Hero.build = function (opts) { return opts && opts.variant === 'ai' ?
 Stillwater.Hero.VARIANTS = Object.assign({ ai: 'AI model' }, Stillwater.Hero.VARIANTS);
 })();
 </script>
-<script>/* Stillwater House: Ghost Housekeeper 3D loader & controller.
-   Loads window.HOUSEKEEPER_GLB_URL once into a cached ArrayBuffer and calls GLTFLoader.parse()
-   per drifter instance so each ghost has its own independent Skeleton, AnimationMixer, and materials
-   without needing THREE.SkeletonUtils (three.js r128 global build). */
+<script>/* Stillwater House: Living German Shepherd companion 3D loader & controller.
+   Decodes window.DOG_GLB_URL once into a cached ArrayBuffer and calls GLTFLoader.parse()
+   per build so art-style switches (1/2/3) never hit disposed-material issues (three.js r128 global build).
+   Supports clips: idle, walk (1.25 m/s), trot (3.4 m/s), wade (0.95 m/s), sit, sniff, alert_growl, jump.
+   Supports roll-independent Head / Neck look-at yaw toward nearby ghosts, clues, or the hero. */
 (function () {
 'use strict';
 var T = THREE;
 var S = window.Stillwater = window.Stillwater || {};
 
 var bufCache = null; // { buf: ArrayBuffer } | { wait: [] } | { fail: true }
+
+var FALLBACK_CLIP = {
+  trot: 'walk',
+  wade: 'walk',
+  jump: 'trot',
+  sniff: 'idle',
+  sit: 'idle',
+  alert_growl: 'idle'
+};
+
+var ONE_SHOT_CLIPS = {
+  jump: true
+};
+
+function decodeDataUrl(url) {
+  var idx = url.indexOf(',');
+  if (idx < 0) return null;
+  var b64 = url.slice(idx + 1).replace(/\s+/g, '');
+  var bin = atob(b64), len = bin.length, bytes = new Uint8Array(len);
+  for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function loadBuffer(cb) {
+  var url = window.DOG_GLB_URL;
+  if (!url || !T.GLTFLoader) return false;
+  if (bufCache && bufCache.buf) { cb(bufCache.buf); return true; }
+  if (bufCache && bufCache.fail) return false;
+  if (bufCache) { bufCache.wait.push(cb); return true; }
+  bufCache = { wait: [cb] };
+  function finish(buf) {
+    var w = bufCache.wait; bufCache = { buf: buf };
+    for (var i = 0; i < w.length; i++) w[i](buf);
+  }
+  function fail(e) {
+    console.error('dog.glb failed to load', e);
+    bufCache = { fail: true };
+  }
+  if (url.indexOf('data:') === 0) {
+    try {
+      var buf = decodeDataUrl(url);
+      if (buf) finish(buf); else fail(new Error('invalid dog data URL'));
+    } catch (e) { fail(e); }
+    return true;
+  }
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.responseType = 'arraybuffer';
+    xhr.onload = function () {
+      if (xhr.status === 0 || (xhr.status >= 200 && xhr.status < 300)) finish(xhr.response);
+      else fail(new Error('HTTP ' + xhr.status));
+    };
+    xhr.onerror = fail;
+    xhr.send();
+  } catch (e) { fail(e); }
+  return true;
+}
+
+function build(Tr) {
+  var root = new T.Group(); root.name = 'dog-shepherd';
+  var holder = new T.Group(); root.add(holder);
+
+  var mixer = null, actions = {}, curAction = null, curMode = 'idle';
+  var ready = false, disposed = false, loadRequested = false;
+  var time = 0, rate = 1.0;
+  var lookTarget = 0, lookCur = 0;
+  var bones = {}, headAxis = null, neckAxis = null, neckBone = null;
+  var ownedGeos = [], ownedMats = [], ownedTex = [];
+  var fbGeos = [], fbMats = [];
+
+  /* ---------- low-poly placeholder German Shepherd (hidden once real GLB loads) ---------- */
+  var fallback = new T.Group(); fallback.name = 'dog-fallback'; root.add(fallback);
+  var fbTan = new T.MeshStandardMaterial({ color: 0xa67c4e, roughness: 0.85 }); fbMats.push(fbTan);
+  var fbDark = new T.MeshStandardMaterial({ color: 0x26201a, roughness: 0.88 }); fbMats.push(fbDark);
+  var fbNose = new T.MeshStandardMaterial({ color: 0x141210, roughness: 0.55 }); fbMats.push(fbNose);
+  function fbPart(geo, mat, parent, x, y, z, rx, ry, rz) {
+    fbGeos.push(geo);
+    var m = new T.Mesh(geo, mat);
+    m.position.set(x || 0, y || 0, z || 0);
+    if (rx) m.rotation.x = rx;
+    if (ry) m.rotation.y = ry;
+    if (rz) m.rotation.z = rz;
+    m.castShadow = true; m.receiveShadow = true;
+    m.userData.noHouse = true;
+    parent.add(m);
+    return m;
+  }
+  var fbBody = new T.Group(); fbBody.position.set(0, 0.44, 0); fallback.add(fbBody);
+  fbPart(new T.BoxGeometry(0.24, 0.24, 0.64), fbTan, fbBody, 0, 0, 0);
+  fbPart(new T.BoxGeometry(0.25, 0.14, 0.42), fbDark, fbBody, 0, 0.06, -0.04); // dark saddle
+  var fbHeadG = new T.Group(); fbHeadG.position.set(0, 0.14, 0.34); fbBody.add(fbHeadG);
+  fbPart(new T.BoxGeometry(0.15, 0.15, 0.20), fbTan, fbHeadG, 0, 0.04, 0.04);
+  fbPart(new T.BoxGeometry(0.09, 0.08, 0.14), fbDark, fbHeadG, 0, 0.01, 0.17);
+  fbPart(new T.BoxGeometry(0.04, 0.04, 0.03), fbNose, fbHeadG, 0, 0.025, 0.24);
+  fbPart(new T.ConeGeometry(0.032, 0.10, 4), fbDark, fbHeadG, -0.055, 0.15, 0.02, -0.15);
+  fbPart(new T.ConeGeometry(0.032, 0.10, 4), fbDark, fbHeadG, 0.055, 0.15, 0.02, -0.15);
+  var fbTail = new T.Group(); fbTail.position.set(0, 0.02, -0.32); fbBody.add(fbTail);
+  fbPart(new T.BoxGeometry(0.06, 0.06, 0.32), fbDark, fbTail, 0, -0.08, -0.13, -0.55);
+  var fbLegs = [
+    [-0.085, 0.34, 0.22], [0.085, 0.34, 0.22],
+    [-0.085, 0.34, -0.22], [0.085, 0.34, -0.22]
+  ].map(function (p) {
+    var lg = new T.Group(); lg.position.set(p[0], p[1], p[2]); fallback.add(lg);
+    fbPart(new T.BoxGeometry(0.065, 0.34, 0.075), fbTan, lg, 0, -0.17, 0);
+    return lg;
+  });
+
+  function resolveClip(name) {
+    if (actions[name]) return actions[name];
+    var fb = FALLBACK_CLIP[name];
+    while (fb) {
+      if (actions[fb]) return actions[fb];
+      fb = FALLBACK_CLIP[fb];
+    }
+    var keys = Object.keys(actions);
+    return actions.idle || (keys.length ? actions[keys[0]] : null);
+  }
+
+  function play(mode, fade) {
+    var next = resolveClip(mode);
+    if (!next) return;
+    if (next === curAction && !ONE_SHOT_CLIPS[mode]) return;
+    next.reset();
+    next.enabled = true;
+    next.setEffectiveWeight(1);
+    next.play();
+    if (curAction && curAction !== next && fade > 0) curAction.crossFadeTo(next, fade, false);
+    else if (curAction && curAction !== next) curAction.stop();
+    curAction = next;
+  }
+
+  function calibrateHead(scene) {
+    scene.updateMatrixWorld(true);
+    var upWorld = new T.Vector3(0, 1, 0);
+    var qW = new T.Quaternion();
+    if (bones.Head) {
+      bones.Head.getWorldQuaternion(qW);
+      headAxis = upWorld.clone().applyQuaternion(qW.clone().invert()).normalize();
+    }
+    neckBone = bones.Neck2 || bones.Neck1 || null;
+    if (neckBone) {
+      neckBone.getWorldQuaternion(qW);
+      neckAxis = upWorld.clone().applyQuaternion(qW.clone().invert()).normalize();
+    }
+  }
+
+  function onBundleReady() {
+    if (disposed || ready || loadRequested) return;
+    tryLoad();
+  }
+
+  function tryLoad() {
+    if (disposed || ready || loadRequested) return;
+    if (!window.DOG_GLB_URL || !T.GLTFLoader) return;
+    loadRequested = true;
+    window.removeEventListener('dog-bundle-ready', onBundleReady);
+    loadBuffer(function (buf) {
+      if (disposed) return;
+      try {
+        new T.GLTFLoader().parse(buf, '', function (gltf) {
+          if (disposed) return;
+          var scene = gltf.scene;
+          scene.traverse(function (o) {
+            o.userData.noHouse = true;
+            if (o.isMesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+              o.frustumCulled = false;
+              if (o.geometry) ownedGeos.push(o.geometry);
+              if (o.material) {
+                var ms = Array.isArray(o.material) ? o.material : [o.material];
+                ms.forEach(function (mm) {
+                  mm.skinning = true;
+                  if (Tr && Tr.toon && mm.roughness !== undefined) {
+                    mm.roughness = Math.min(1, (mm.roughness || 0.7) + 0.12);
+                  }
+                  ownedMats.push(mm);
+                  ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'].forEach(function (k) {
+                    if (mm[k]) ownedTex.push(mm[k]);
+                  });
+                });
+              }
+            }
+            if (o.isBone) bones[o.name] = o;
+          });
+          holder.add(scene);
+          calibrateHead(scene);
+          mixer = new T.AnimationMixer(scene);
+          mixer.timeScale = rate;
+          (gltf.animations || []).forEach(function (clip) {
+            var act = mixer.clipAction(clip);
+            if (ONE_SHOT_CLIPS[clip.name]) {
+              act.setLoop(T.LoopOnce, 1);
+              act.clampWhenFinished = true;
+            } else {
+              act.setLoop(T.LoopRepeat, Infinity);
+            }
+            actions[clip.name] = act;
+          });
+          ready = true;
+          fallback.visible = false;
+          play(curMode, 0);
+          window.dispatchEvent(new Event('dog-ready'));
+        }, function (err) {
+          console.error('dog.glb parse failed', err);
+          loadRequested = false;
+        });
+      } catch (e) {
+        console.error('dog.glb parse exception', e);
+        loadRequested = false;
+      }
+    });
+  }
+
+  window.addEventListener('dog-bundle-ready', onBundleReady);
+  tryLoad();
+
+  var qLook = new T.Quaternion();
+
+  function updateFallback(dt, mode) {
+    var moving = mode === 'walk' || mode === 'trot' || mode === 'wade';
+    var freq = mode === 'trot' ? 11 : mode === 'wade' ? 6.5 : 7.5;
+    var amp = mode === 'trot' ? 0.55 : mode === 'wade' ? 0.42 : moving ? 0.34 : 0;
+    var sw = moving ? Math.sin(time * freq) * amp : 0;
+    fbLegs[0].rotation.x = sw;
+    fbLegs[3].rotation.x = sw;
+    fbLegs[1].rotation.x = -sw;
+    fbLegs[2].rotation.x = -sw;
+    fbBody.position.y = mode === 'sit' ? 0.32 : mode === 'sniff' ? 0.38 : 0.44 + Math.abs(sw) * 0.04;
+    fbBody.rotation.x = mode === 'sit' ? -0.35 : mode === 'sniff' ? 0.28 : mode === 'alert_growl' ? 0.08 : 0;
+    fbHeadG.rotation.y = lookCur * 0.75;
+    fbHeadG.rotation.x = mode === 'sniff' ? 0.55 : mode === 'alert_growl' ? 0.14 : 0;
+    fbTail.rotation.y = mode === 'alert_growl' ? 0 : Math.sin(time * (moving ? 9 : 4.2)) * (mode === 'sit' ? 0.25 : 0.35);
+  }
+
+  function update(dt, mode) {
+    dt = Math.min(Math.max(dt || 0.016, 1e-4), 0.1);
+    time += dt;
+    mode = mode || 'idle';
+
+    lookCur += (lookTarget - lookCur) * Math.min(1, dt * 7);
+
+    if (mode !== curMode) {
+      curMode = mode;
+      if (ready) {
+        var fade = (mode === 'jump' || mode === 'alert_growl') ? 0.14 : 0.24;
+        play(mode, fade);
+      }
+    }
+
+    if (!ready) {
+      updateFallback(dt, mode);
+      return;
+    }
+
+    if (mixer) {
+      mixer.timeScale = rate;
+      mixer.update(dt);
+    }
+
+    // Roll-independent subtle head & neck turn toward nearby ghost, clue, or hero
+    if (Math.abs(lookCur) > 0.002) {
+      var headWeight = neckBone ? 0.62 : 1.0;
+      if (bones.Head && headAxis) {
+        bones.Head.quaternion.multiply(qLook.setFromAxisAngle(headAxis, lookCur * headWeight));
+      }
+      if (neckBone && neckAxis) {
+        neckBone.quaternion.multiply(qLook.setFromAxisAngle(neckAxis, lookCur * (1 - headWeight)));
+      }
+    }
+  }
+
+  function dispose() {
+    disposed = true;
+    window.removeEventListener('dog-bundle-ready', onBundleReady);
+    if (mixer) mixer.stopAllAction();
+    fbGeos.forEach(function (g) { g.dispose(); });
+    fbMats.forEach(function (m) { m.dispose(); });
+    ownedGeos.forEach(function (g) { g.dispose(); });
+    ownedMats.forEach(function (m) { m.dispose(); });
+    ownedTex.forEach(function (tx) { tx.dispose(); });
+  }
+
+  return {
+    group: root,
+    update: update,
+    setRate: function (r) { rate = Math.max(0.25, Math.min(2.5, r || 1)); if (mixer) mixer.timeScale = rate; },
+    setLookAt: function (yawOffset) { lookTarget = Math.max(-0.85, Math.min(0.85, yawOffset || 0)); },
+    ready: function () { return ready; },
+    hasClip: function (name) { return !!actions[name]; },
+    dispose: dispose
+  };
+}
+
+S.Dog = { build: build };
+})();
+</script>
+<script>/* Stillwater House: Mansion Ghost Staff 3D loader & controller.
+   Supports all 5 staff kinds: 'housekeeper', 'butler', 'cook', 'maid', 'groundskeeper'.
+   Decodes each kind's global GLB URL once into a per-kind cached ArrayBuffer and calls GLTFLoader.parse()
+   per instance so every ghost has its own independent Skeleton, AnimationMixer, and materials
+   without needing THREE.SkeletonUtils (three.js r128 global build).
+   Listens for window 'ghost-bundle-ready' events so lazy-loaded extra staff bundles hot-swap seamlessly. */
+(function () {
+'use strict';
+var T = THREE;
+var S = window.Stillwater = window.Stillwater || {};
+
+var PROFILES = {
+  housekeeper: {
+    urlVar: 'HOUSEKEEPER_GLB_URL',
+    wisps: 12, upperWisps: 5,
+    wispColorUpper: 0x091014, wispColorLower: 0x05090b,
+    wispRiseUpper: 0.34, wispRiseLower: 0.28, wispOpScale: 1.0,
+    hoverBase: 0.07, hoverAmp: 0.055, hoverFreq: 1.55,
+    swayAmp: 0.008, swayFreq: 1.05,
+    tiltScale: 1.0, timeScaleMul: 1.0,
+    sheenHex: null, sheenBlend: 0, emissiveMul: 1.0,
+    auraY: 1.15, auraScale: [1.45, 1.9], auraOpMul: 1.0
+  },
+  butler: {
+    urlVar: 'BUTLER_GLB_URL',
+    wisps: 10, upperWisps: 4,
+    wispColorUpper: 0x0c1920, wispColorLower: 0x071116,
+    wispRiseUpper: 0.30, wispRiseLower: 0.24, wispOpScale: 0.90,
+    hoverBase: 0.08, hoverAmp: 0.030, hoverFreq: 1.12,
+    swayAmp: 0.006, swayFreq: 0.85,
+    tiltScale: 0.55, timeScaleMul: 0.94,
+    sheenHex: 0xaad8e6, sheenBlend: 0.45, emissiveMul: 1.15,
+    auraY: 1.28, auraScale: [1.42, 2.12], auraOpMul: 1.05
+  },
+  cook: {
+    urlVar: 'COOK_GLB_URL',
+    wisps: 14, upperWisps: 6,
+    wispColorUpper: 0x111517, wispColorLower: 0x080b0d,
+    wispRiseUpper: 0.52, wispRiseLower: 0.42, wispOpScale: 1.18,
+    hoverBase: 0.05, hoverAmp: 0.040, hoverFreq: 1.02,
+    swayAmp: 0.014, swayFreq: 0.78,
+    tiltScale: 0.85, timeScaleMul: 0.88,
+    sheenHex: 0x9bb2ba, sheenBlend: 0.28, emissiveMul: 0.96,
+    auraY: 1.14, auraScale: [1.66, 1.96], auraOpMul: 1.05
+  },
+  maid: {
+    urlVar: 'MAID_GLB_URL',
+    wisps: 10, upperWisps: 4,
+    wispColorUpper: 0x0e181d, wispColorLower: 0x070f13,
+    wispRiseUpper: 0.38, wispRiseLower: 0.30, wispOpScale: 0.86,
+    hoverBase: 0.11, hoverAmp: 0.072, hoverFreq: 2.15,
+    swayAmp: 0.044, swayFreq: 1.75,
+    tiltScale: 1.15, timeScaleMul: 1.14,
+    sheenHex: 0xdaf4f8, sheenBlend: 0.35, emissiveMul: 1.12,
+    auraY: 1.05, auraScale: [1.30, 1.74], auraOpMul: 1.0
+  },
+  groundskeeper: {
+    urlVar: 'GROUNDSKEEPER_GLB_URL',
+    wisps: 13, upperWisps: 5,
+    wispColorUpper: 0x061414, wispColorLower: 0x030c0c,
+    wispRiseUpper: 0.26, wispRiseLower: 0.22, wispOpScale: 1.15,
+    hoverBase: 0.03, hoverAmp: 0.026, hoverFreq: 0.90,
+    swayAmp: 0.011, swayFreq: 0.68,
+    tiltScale: 0.95, timeScaleMul: 0.90,
+    sheenHex: 0x2f7d78, sheenBlend: 0.55, emissiveMul: 0.92,
+    auraY: 1.18, auraScale: [1.55, 2.02], auraOpMul: 0.92
+  }
+};
+
+var bufCaches = {}; // kind -> { buf: ArrayBuffer } | { wait: [] } | { fail: true }
 var wispTex = null;
 
 function decodeDataUrl(url) {
@@ -3211,27 +4066,33 @@ function decodeDataUrl(url) {
   return bytes.buffer;
 }
 
-function loadBuffer(cb) {
-  var url = window.HOUSEKEEPER_GLB_URL;
-  if (!url || !T.GLTFLoader) return;
-  if (bufCache && bufCache.buf) return cb(bufCache.buf);
-  if (bufCache && bufCache.fail) return;
-  if (bufCache) { bufCache.wait.push(cb); return; }
-  bufCache = { wait: [cb] };
+function getKindUrl(kind) {
+  var prof = PROFILES[kind] || PROFILES.housekeeper;
+  return window[prof.urlVar] || null;
+}
+
+function loadBuffer(kind, cb) {
+  var url = getKindUrl(kind);
+  if (!url || !T.GLTFLoader) return false;
+  var entry = bufCaches[kind];
+  if (entry && entry.buf) { cb(entry.buf); return true; }
+  if (entry && entry.fail) return false;
+  if (entry) { entry.wait.push(cb); return true; }
+  bufCaches[kind] = entry = { wait: [cb] };
   function finish(buf) {
-    var w = bufCache.wait; bufCache = { buf: buf };
+    var w = entry.wait; bufCaches[kind] = { buf: buf };
     for (var i = 0; i < w.length; i++) w[i](buf);
   }
   function fail(e) {
-    console.error('housekeeper.glb failed to load', e);
-    bufCache = { fail: true };
+    console.error(kind + '.glb failed to load', e);
+    bufCaches[kind] = { fail: true };
   }
   if (url.indexOf('data:') === 0) {
     try {
       var buf = decodeDataUrl(url);
       if (buf) finish(buf); else fail(new Error('invalid data URL'));
     } catch (e) { fail(e); }
-    return;
+    return true;
   }
   try {
     var xhr = new XMLHttpRequest();
@@ -3244,6 +4105,7 @@ function loadBuffer(cb) {
     xhr.onerror = fail;
     xhr.send();
   } catch (e) { fail(e); }
+  return true;
 }
 
 function getWispTexture() {
@@ -3257,6 +4119,7 @@ function getWispTexture() {
   r.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   wispTex = new T.CanvasTexture(c);
+  wispTex.userData = { shared: true };
   return wispTex;
 }
 
@@ -3268,53 +4131,66 @@ var STATE_TO_CLIP = {
   recoil: 'lantern_recoil'
 };
 
-function build(Tr) {
+function build(Tr, kind) {
+  kind = (kind && PROFILES[kind]) ? kind : 'housekeeper';
+  var prof = PROFILES[kind];
   Tr = Tr || { ghost: 0xcfeee8, moon: [0x9fc2ea, 0.6] };
-  var root = new T.Group(); root.name = 'ghost-housekeeper';
+  var root = new T.Group(); root.name = 'ghost-' + kind;
   var holder = new T.Group(); root.add(holder);
   var ghostCol = new T.Color(Tr.ghost || 0xcfeee8);
   var moonCol = new T.Color(Array.isArray(Tr.moon) ? Tr.moon[0] : (Tr.moon || 0x9fc2ea));
+  var sheenCol = ghostCol.clone().lerp(moonCol, 0.35);
+  if (prof.sheenHex != null && prof.sheenBlend > 0) {
+    sheenCol.lerp(new T.Color(prof.sheenHex), prof.sheenBlend);
+  }
 
-  var mixer = null, actions = {}, curAction = null, curState = 'idle', ready = false, disposed = false;
+  var mixer = null, actions = {}, curAction = null, curState = 'idle';
+  var ready = false, disposed = false, loadRequested = false;
   var tunedMats = [], ownedGeos = [], ownedTex = [], phase = Math.random() * 6.283;
-  var tiltX = 0, hoverY = 0;
+  var tiltX = 0, hoverY = prof.hoverBase;
 
-  // subtle dark shadow-wisp particles trailing off shoulders & skirt hem
+  // subtle dark shadow-wisp particles trailing off shoulders & hem
   var wTex = getWispTexture();
   var wisps = [];
   var wispGroup = new T.Group(); root.add(wispGroup);
-  for (var wi = 0; wi < 12; wi++) {
-    var upper = wi < 5;
+  var wispCount = prof.wisps;
+  var upperCount = prof.upperWisps;
+  var lowerCount = Math.max(1, wispCount - upperCount);
+  for (var wi = 0; wi < wispCount; wi++) {
+    var upper = wi < upperCount;
     var wm = new T.SpriteMaterial({
       map: wTex,
-      color: upper ? 0x091014 : 0x05090b,
+      color: upper ? prof.wispColorUpper : prof.wispColorLower,
       transparent: true,
       opacity: 0,
       depthWrite: false
     });
     var sp = new T.Sprite(wm);
     var sc = upper ? (0.32 + (wi % 3) * 0.08) : (0.42 + (wi % 4) * 0.11);
+    if (kind === 'cook') sc *= 1.15;
+    else if (kind === 'maid') sc *= 0.88;
     sp.scale.set(sc, sc * 1.25, 1);
     sp.userData.noHouse = true;
     wispGroup.add(sp);
     wisps.push({
       s: sp, m: wm, upper: upper,
-      baseY: upper ? (1.18 + (wi % 3) * 0.12) : (0.14 + (wi % 4) * 0.12),
+      baseY: upper ? (1.16 + (wi % 3) * 0.12) : (0.14 + (wi % 4) * 0.12),
       rad: upper ? (0.20 + (wi % 2) * 0.08) : (0.28 + (wi % 3) * 0.09),
-      ang: (wi / (upper ? 5 : 7)) * 6.283 + Math.random() * 0.6,
-      spd: (upper ? 0.55 : 0.38) * (wi % 2 ? 1 : -1),
+      ang: ((upper ? wi : (wi - upperCount)) / (upper ? upperCount : lowerCount)) * 6.283 + Math.random() * 0.6,
+      spd: (upper ? 0.55 : 0.38) * (wi % 2 ? 1 : -1) * prof.timeScaleMul,
       ph: Math.random() * 6.283,
-      op: upper ? 0.30 : 0.36
+      op: (upper ? 0.30 : 0.36) * prof.wispOpScale
     });
   }
 
-  // soft moonlit silhouette halo behind torso so she reads gently in dark rooms
+  // soft moonlit silhouette halo behind torso so staff read gently in dark rooms
   var auraMat = new T.SpriteMaterial({
-    map: wTex, color: ghostCol, transparent: true, opacity: 0,
+    map: wTex, color: sheenCol, transparent: true, opacity: 0,
     blending: T.AdditiveBlending, depthWrite: false
   });
   var aura = new T.Sprite(auraMat);
-  aura.position.set(0, 1.15, -0.05); aura.scale.set(1.45, 1.9, 1);
+  aura.position.set(0, prof.auraY, -0.05);
+  aura.scale.set(prof.auraScale[0], prof.auraScale[1], 1);
   aura.userData.noHouse = true;
   holder.add(aura);
 
@@ -3345,9 +4221,9 @@ function build(Tr) {
     m.side = m.side === undefined ? T.FrontSide : m.side;
     var baseOp = m.opacity == null ? 1 : m.opacity;
     var isMetal = (m.metalness || 0) > 0.45;
-    var emissiveBase = isMetal ? 0.08 : 0.14;
+    var emissiveBase = (isMetal ? 0.08 : 0.14) * prof.emissiveMul;
     if (m.emissive) {
-      m.emissive.copy(ghostCol).lerp(moonCol, 0.35);
+      m.emissive.copy(sheenCol);
       m.emissiveIntensity = emissiveBase;
     }
     if (Tr.toon && m.roughness !== undefined) m.roughness = Math.min(1, (m.roughness || 0.7) + 0.15);
@@ -3356,50 +4232,66 @@ function build(Tr) {
     return m;
   }
 
-  loadBuffer(function (buf) {
-    if (disposed) return;
-    try {
-      new T.GLTFLoader().parse(buf, '', function (gltf) {
-        if (disposed) return;
-        var scene = gltf.scene;
-        scene.traverse(function (o) {
-          o.userData.noHouse = true;
-          if (o.isMesh) {
-            o.castShadow = false;
-            o.receiveShadow = true;
-            o.frustumCulled = false;
-            if (o.geometry) ownedGeos.push(o.geometry);
-            if (o.material) {
-              if (Array.isArray(o.material)) {
-                o.material = o.material.map(tuneMaterial);
-              } else {
-                o.material = tuneMaterial(o.material);
-              }
-              var ms = Array.isArray(o.material) ? o.material : [o.material];
-              ms.forEach(function (mm) {
-                ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'].forEach(function (k) {
-                  if (mm[k]) ownedTex.push(mm[k]);
+  function onBundleReady() {
+    if (disposed || ready || loadRequested) return;
+    tryLoad();
+  }
+
+  function tryLoad() {
+    if (disposed || ready || loadRequested) return;
+    if (!getKindUrl(kind) || !T.GLTFLoader) return;
+    loadRequested = true;
+    window.removeEventListener('ghost-bundle-ready', onBundleReady);
+    loadBuffer(kind, function (buf) {
+      if (disposed) return;
+      try {
+        new T.GLTFLoader().parse(buf, '', function (gltf) {
+          if (disposed) return;
+          var scene = gltf.scene;
+          scene.traverse(function (o) {
+            o.userData.noHouse = true;
+            if (o.isMesh) {
+              o.castShadow = false;
+              o.receiveShadow = true;
+              o.frustumCulled = false;
+              if (o.geometry) ownedGeos.push(o.geometry);
+              if (o.material) {
+                if (Array.isArray(o.material)) {
+                  o.material = o.material.map(tuneMaterial);
+                } else {
+                  o.material = tuneMaterial(o.material);
+                }
+                var ms = Array.isArray(o.material) ? o.material : [o.material];
+                ms.forEach(function (mm) {
+                  ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap'].forEach(function (k) {
+                    if (mm[k]) ownedTex.push(mm[k]);
+                  });
                 });
-              });
+              }
             }
-          }
+          });
+          holder.add(scene);
+          mixer = new T.AnimationMixer(scene);
+          (gltf.animations || []).forEach(function (clip) {
+            var act = mixer.clipAction(clip);
+            act.setLoop(T.LoopRepeat, Infinity);
+            actions[clip.name] = act;
+          });
+          ready = true;
+          playState(curState, 0);
+        }, function (err) {
+          console.error(kind + '.glb parse error', err);
+          loadRequested = false;
         });
-        holder.add(scene);
-        mixer = new T.AnimationMixer(scene);
-        (gltf.animations || []).forEach(function (clip) {
-          var act = mixer.clipAction(clip);
-          act.setLoop(T.LoopRepeat, Infinity);
-          actions[clip.name] = act;
-        });
-        ready = true;
-        playState(curState, 0);
-      }, function (err) {
-        console.error('housekeeper.glb parse error', err);
-      });
-    } catch (e) {
-      console.error('housekeeper.glb parse exception', e);
-    }
-  });
+      } catch (e) {
+        console.error(kind + '.glb parse exception', e);
+        loadRequested = false;
+      }
+    });
+  }
+
+  window.addEventListener('ghost-bundle-ready', onBundleReady);
+  tryLoad();
 
   function update(dt, t, state, vis, danger) {
     dt = Math.min(Math.max(dt || 0.016, 1e-4), 0.1);
@@ -3416,17 +4308,21 @@ function build(Tr) {
     }
 
     if (ready && mixer) {
-      mixer.timeScale = state === 'recoil' ? 1.25 : state === 'reach' ? 1.15 : state === 'creep' ? 0.92 : 1.0;
+      var baseScale = state === 'recoil' ? 1.25 : state === 'reach' ? 1.15 : state === 'creep' ? 0.92 : 1.0;
+      mixer.timeScale = baseScale * prof.timeScaleMul;
       mixer.update(dt);
     }
 
-    // gentle spectral hover & posture tilt
-    var targetHover = 0.07 + 0.055 * Math.sin(t * 1.55 + phase) + (state === 'recoil' ? 0.04 : 0);
+    // per-kind spectral hover, delicate lateral drift & posture tilt
+    var targetHover = prof.hoverBase + prof.hoverAmp * Math.sin(t * prof.hoverFreq + phase) + (state === 'recoil' ? 0.04 : 0);
     hoverY += (targetHover - hoverY) * Math.min(1, dt * 6);
-    var targetTilt = state === 'recoil' ? -0.14 : state === 'reach' ? 0.12 : state === 'creep' ? 0.08 : state === 'glide' ? 0.05 : 0;
+    var rawTilt = state === 'recoil' ? -0.14 : state === 'reach' ? 0.12 : state === 'creep' ? 0.08 : state === 'glide' ? 0.05 : 0;
+    var targetTilt = rawTilt * prof.tiltScale;
     tiltX += (targetTilt - tiltX) * Math.min(1, dt * 5);
-    holder.position.y = hoverY;
+    var sway = Math.sin(t * prof.swayFreq + phase);
+    holder.position.set(sway * prof.swayAmp, hoverY, 0);
     holder.rotation.x = tiltX;
+    holder.rotation.z = sway * prof.swayAmp * 1.1;
 
     // translucent dissolve when caught in lantern/flashlight light
     var dissolvePulse = state === 'recoil' ? (0.55 + 0.45 * Math.sin(t * 28 + phase)) : 0;
@@ -3440,14 +4336,14 @@ function build(Tr) {
         mm.emissiveIntensity = (tm.emissiveBase + boost) * (0.35 + 0.65 * vis);
       }
     }
-    auraMat.opacity = (0.07 + 0.05 * danger + 0.06 * dissolvePulse) * vis;
+    auraMat.opacity = (0.07 + 0.05 * danger + 0.06 * dissolvePulse) * vis * prof.auraOpMul;
 
     // shadow-wisps drifting off shoulders and hem
     for (var wi = 0; wi < wisps.length; wi++) {
       var wp = wisps[wi];
       var a = wp.ang + t * wp.spd;
-      var drift = (t * 0.28 + wp.ph) % 1;
-      var rise = wp.upper ? drift * 0.34 : drift * 0.28;
+      var drift = (t * (kind === 'cook' ? 0.24 : 0.28) + wp.ph) % 1;
+      var rise = wp.upper ? drift * prof.wispRiseUpper : drift * prof.wispRiseLower;
       var spread = wp.rad + drift * (wp.upper ? 0.16 : 0.22);
       var trailZ = (state === 'glide' || state === 'creep') ? -drift * 0.35 : -drift * 0.12;
       wp.s.position.set(
@@ -3462,6 +4358,7 @@ function build(Tr) {
 
   function dispose() {
     disposed = true;
+    window.removeEventListener('ghost-bundle-ready', onBundleReady);
     if (mixer) mixer.stopAllAction();
     tunedMats.forEach(function (tm) { tm.m.dispose(); });
     ownedGeos.forEach(function (g) { g.dispose(); });
@@ -3471,6 +4368,7 @@ function build(Tr) {
   }
 
   return {
+    kind: kind,
     group: root,
     update: update,
     ready: function () { return ready; },
@@ -3478,7 +4376,7 @@ function build(Tr) {
   };
 }
 
-S.Ghost = { build: build };
+S.Ghost = { build: build, PROFILES: PROFILES };
 })();
 </script>
 <script>/* Stillwater House: swaps the game's block-built rooms for the detailed Blender model.
@@ -3659,7 +4557,7 @@ S.Ghost = { build: build };
     say:function(t,d){ var el=$('say'); el.textContent=t; el.style.opacity=1; clearTimeout(sayT); sayT=setTimeout(function(){el.style.opacity=0},d*1000); },
     look:function(n,L){ $('lookname').textContent=L.label; },
     room:function(name){ var el=$('room'); el.textContent=name; el.style.opacity=.9; clearTimeout(roomT); roomT=setTimeout(function(){el.style.opacity=0},2600); },
-    frame:function(f){ var p=$('prompt'); if(f.prompt){ p.hidden=false; promptKey=f.key||(f.climbOnly?'Space':'E'); p.innerHTML='<b>'+promptKey+'</b> '+f.prompt+(f.climb?' &nbsp; <b>Space</b> '+f.climb:'')+(f.paddle?' &nbsp; <b>W A S D</b> paddle':''); } else if(f.paddle){ p.hidden=false; p.innerHTML='<b>W A S D</b> paddle'; } else p.hidden=true; $('dread').style.opacity=Math.min(1,f.danger*0.9); var tw=$('tWater'); if(tw.dataset.d!==String(!!f.dry)){ tw.dataset.d=String(!!f.dry); tw.textContent=f.dry?'Water off (T)':'Water on (T)'; tw.setAttribute('aria-pressed',f.dry?'true':'false'); } var td=$('tDrop'); var held=f.held||'empty'; td.hidden=(held==='empty'||f.hidden); if(!td.hidden&&td.dataset.h!==held){ td.dataset.h=held; td.textContent=held==='lantern'?'Set lantern down (G)':held==='flashlight'?'Drop flashlight (G)':'Drop hammer (G)'; } var tu=$('tUse'); tu.hidden=(held!=='hammer'||f.hidden); var tl=$('tLie'); tl.hidden=!!f.hidden; if(tl.dataset.l!==String(!!f.lying)){ tl.dataset.l=String(!!f.lying); tl.textContent=f.lying?'Get up (X)':'Lie down (X)'; tl.setAttribute('aria-pressed',f.lying?'true':'false'); } var tli=$('tLight'); if(tli){ var lon=held==='flashlight'?!!f.flashlightOn:!!f.lanternOn; tli.hidden=!!f.hidden||(held!=='lantern'&&held!=='flashlight'); if(tli.dataset.on!==String(lon)){ tli.dataset.on=String(lon); tli.textContent=lon?'Light on (L)':'Light off (L)'; tli.setAttribute('aria-pressed',lon?'true':'false'); } } $('tDown').hidden=!f.perched; $('fade').style.opacity=f.fade; $('safe').style.opacity=f.safe?1:0; var wm=$('warm'), show=f.cold||f.warm<0.995; wm.style.opacity=show?1:0; wm.querySelector('b').style.width=Math.round((f.warm||0)*100)+'%'; wm.setAttribute('aria-valuenow',Math.round((f.warm||0)*100)); wm.classList.toggle('low',f.cold&&f.warm<0.3); $('frost').style.opacity=f.cold?Math.min(1,(1-f.warm)*1.2):Math.max(0,(1-f.warm)*0.6); $('slats').style.opacity=f.hidden?1:0; },
+    frame:function(f){ var p=$('prompt'); if(f.prompt){ p.hidden=false; promptKey=f.key||(f.climbOnly?'Space':'E'); p.innerHTML='<b>'+promptKey+'</b> '+f.prompt+(f.climb?' &nbsp; <b>Space</b> '+f.climb:'')+(f.paddle?' &nbsp; <b>W A S D</b> paddle':''); } else if(f.paddle){ p.hidden=false; p.innerHTML='<b>W A S D</b> paddle'; } else p.hidden=true; $('dread').style.opacity=Math.min(1,f.danger*0.9); var tw=$('tWater'); if(tw.dataset.d!==String(!!f.dry)){ tw.dataset.d=String(!!f.dry); tw.textContent=f.dry?'Water off (T)':'Water on (T)'; tw.setAttribute('aria-pressed',f.dry?'true':'false'); } var td=$('tDrop'); var held=f.held||'empty'; td.hidden=(held==='empty'||f.hidden); if(!td.hidden&&td.dataset.h!==held){ td.dataset.h=held; td.textContent=held==='lantern'?'Set lantern down (G)':held==='flashlight'?'Drop flashlight (G)':'Drop hammer (G)'; } var tu=$('tUse'); tu.hidden=(held!=='hammer'||f.hidden); var tl=$('tLie'); tl.hidden=!!f.hidden; if(tl.dataset.l!==String(!!f.lying)){ tl.dataset.l=String(!!f.lying); tl.textContent=f.lying?'Get up (X)':'Lie down (X)'; tl.setAttribute('aria-pressed',f.lying?'true':'false'); } var tdg=$('tDog'); if(tdg&&tdg.dataset.s!==String(!!f.dogStay)){ tdg.dataset.s=String(!!f.dogStay); tdg.textContent=f.dogStay?'Dog: Stay (V)':'Dog: Follow (V)'; tdg.setAttribute('aria-pressed',f.dogStay?'true':'false'); } var tli=$('tLight'); if(tli){ var lon=held==='flashlight'?!!f.flashlightOn:!!f.lanternOn; tli.hidden=!!f.hidden||(held!=='lantern'&&held!=='flashlight'); if(tli.dataset.on!==String(lon)){ tli.dataset.on=String(lon); tli.textContent=lon?'Light on (L)':'Light off (L)'; tli.setAttribute('aria-pressed',lon?'true':'false'); } } $('tDown').hidden=!f.perched; $('fade').style.opacity=f.fade; $('safe').style.opacity=f.safe?1:0; var wm=$('warm'), show=f.cold||f.warm<0.995; wm.style.opacity=show?1:0; wm.querySelector('b').style.width=Math.round((f.warm||0)*100)+'%'; wm.setAttribute('aria-valuenow',Math.round((f.warm||0)*100)); wm.classList.toggle('low',f.cold&&f.warm<0.3); $('frost').style.opacity=f.cold?Math.min(1,(1-f.warm)*1.2):Math.max(0,(1-f.warm)*0.6); $('slats').style.opacity=f.hidden?1:0; },
     win:function(s){ setTimeout(function(){ $('stats').textContent='Caught '+s.caught+' time'+(s.caught===1?'':'s')+'. Wrong pulls on the bell cord: '+s.wrong+'.'; $('wincard').hidden=false; },1200); }
   };
   var promptKey='E';
@@ -3670,19 +4568,36 @@ S.Ghost = { build: build };
   $('tDrop').addEventListener('click',function(e){ e.currentTarget.blur(); if(game) game.dropItem(); });
   $('tUse').addEventListener('click',function(e){ e.currentTarget.blur(); if(game) game.useTool(); });
   $('tLie').addEventListener('click',function(e){ e.currentTarget.blur(); if(game) game.toggleLie(); });
+  $('tDog').addEventListener('click',function(e){ e.currentTarget.blur(); if(game&&game.toggleDogStay) game.toggleDogStay(); });
 
   var BUNDLES=[
     ['ph-assets.js','Textures'],
     ['hero-glb.js','Hero 3D model'],
+    ['dog-glb.js','German Shepherd'],
     ['housekeeper-glb.js','Ghost Housekeeper'],
     ['house-assets.js','House geometry'],
     ['furniture-assets.js','Furniture']
+  ];
+  var EXTRA_BUNDLES=[
+    ['butler-glb.js','Ghost Butler'],
+    ['cook-glb.js','Ghost Cook'],
+    ['maid-glb.js','Ghost Parlour Maid'],
+    ['groundskeeper-glb.js','Ghost Groundskeeper']
   ];
   function loadScript(src, tries, done){
     var s=document.createElement('script'); s.src=src;
     s.onload=function(){ done(true); };
     s.onerror=function(){ s.remove(); if(tries>1) setTimeout(function(){ loadScript(src, tries-1, done); }, 700); else done(false); };
     document.body.appendChild(s);
+  }
+  var extraIdx=0;
+  function loadExtraBundles(){
+    if(extraIdx>=EXTRA_BUNDLES.length) return;
+    var item=EXTRA_BUNDLES[extraIdx++];
+    loadScript(item[0], 2, function(ok){
+      if(ok) window.dispatchEvent(new Event('ghost-bundle-ready'));
+      loadExtraBundles();
+    });
   }
   function boot(){
     $('loadstatus').textContent='Starting 3D engine...';
@@ -3692,6 +4607,7 @@ S.Ghost = { build: build };
     $('lookname').textContent=game.looks.miniature.label;
     game.run();
     $('go').disabled=false; $('go').textContent='Go in'; $('loadstatus').textContent='';
+    loadExtraBundles();
   }
   var idx=0;
   function nextBundle(){
@@ -3699,7 +4615,11 @@ S.Ghost = { build: build };
     var item=BUNDLES[idx++];
     $('go').textContent='Loading '+idx+'/'+BUNDLES.length+'...';
     $('loadstatus').textContent='Downloading '+item[1]+' ('+idx+' of '+BUNDLES.length+')...';
-    loadScript(item[0], 3, function(){ nextBundle(); });
+    loadScript(item[0], 3, function(ok){
+      if(ok&&item[0]==='dog-glb.js') window.dispatchEvent(new Event('dog-bundle-ready'));
+      if(ok&&item[0]==='housekeeper-glb.js') window.dispatchEvent(new Event('ghost-bundle-ready'));
+      nextBundle();
+    });
   }
   nextBundle();
 
