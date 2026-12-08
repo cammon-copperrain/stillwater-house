@@ -1138,7 +1138,12 @@ function createGame(opts) {
       var dr = dog.face - dogG.rotation.y; while (dr > Math.PI) dr -= 6.283; while (dr < -Math.PI) dr += 6.283;
       dogG.rotation.y += dr * Math.min(1, dt * 9.5);
       if (dog3d) {
-        var dRate = DOG_CLIP_SPEED[dog.mode] ? Math.max(0.55, Math.min(1.85, dog.speed / DOG_CLIP_SPEED[dog.mode])) : 1.0;
+        var dRate = 1.0;
+        if (dog.jump && (dog.mode === 'jump' || dog.mode === 'jump_down')) {
+          dRate = Math.max(0.75, Math.min(1.85, 0.667 / (dog.jump.dur || 0.5)));
+        } else if (DOG_CLIP_SPEED[dog.mode]) {
+          dRate = Math.max(0.55, Math.min(1.85, dog.speed / DOG_CLIP_SPEED[dog.mode]));
+        }
         dog3d.setRate(dRate);
         dog3d.setLookAt(dog.lookYaw);
         dog3d.update(dt, dog.mode);
@@ -1716,19 +1721,29 @@ function createGame(opts) {
     return dog.stay;
   }
   function startDogJump(tx, tz, targetPerch) {
+    if (!isFinite(tx) || !isFinite(tz)) return;
     var y1 = targetPerch ? targetPerch.top : 0;
     var rise = y1 - dog.y;
+    var isDown = rise < -0.15;
     var dist = Math.hypot(tx - dog.x, tz - dog.z);
+    var dur = isDown
+      ? Math.max(0.40, Math.min(0.62, 0.38 + dist * 0.09 + Math.abs(rise) * 0.14))
+      : Math.max(0.36, Math.min(0.58, 0.34 + dist * 0.08 + Math.max(0, rise) * 0.12));
+    var peak = isDown
+      ? (0.08 + dist * 0.03)
+      : (0.20 + Math.max(0, rise) * 0.32 + dist * 0.05);
+    var modeName = isDown ? 'jump_down' : 'jump';
     dog.jump = {
       t: 0,
-      dur: Math.max(0.32, Math.min(0.55, 0.34 + dist * 0.08 + Math.max(0, rise) * 0.12)),
-      x0: dog.x, y0: dog.y, z0: dog.z, x1: tx, y1: y1,
+      dur: dur,
+      x0: dog.x, y0: dog.y, z0: dog.z, x1: tx, y1: y1, z1: tz,
       p: targetPerch || null,
-      peak: 0.24 + Math.max(0, rise) * 0.35 + dist * 0.05
+      peak: peak,
+      mode: modeName
     };
     dog.face = Math.atan2(tx - dog.x, tz - dog.z);
     dog.vx = dog.vz = dog.speed = 0;
-    dog.mode = 'jump';
+    dog.mode = modeName;
     dog.idleT = 0;
   }
   function findPerchSpotForDog(p, avoidX, avoidZ, minClear) {
@@ -1753,14 +1768,35 @@ function createGame(opts) {
     }
     return best;
   }
-  function findFloorExitForDog(prefAng) {
-    for (var a = 0; a < 12; a++) {
-      var ang = prefAng + (a % 2 ? 1 : -1) * Math.ceil(a / 2) * 0.52;
+  function findFloorExitForDog(prefAng, curPerch) {
+    for (var a = 0; a < 16; a++) {
+      var ang = prefAng + (a % 2 ? 1 : -1) * Math.ceil(a / 2) * 0.39;
       var fx = Math.sin(ang), fz = Math.cos(ang);
-      for (var d = 0.45; d <= 1.35; d += 0.15) {
+      for (var d = 0.42; d <= 1.75; d += 0.14) {
         var cx = dog.x + fx * d, cz = dog.z + fz * d;
         if (!perchAt(cx, cz, -0.02) && !dogBlocked(cx, cz)) return { x: cx, z: cz };
       }
+    }
+    // Perimeter fallback for wide desks, tables, or landings
+    if (curPerch) {
+      var best = null, bd = 1e9;
+      var clampX = Math.max(curPerch.x0 + 0.15, Math.min(curPerch.x1 - 0.15, dog.x));
+      var clampZ = Math.max(curPerch.z0 + 0.15, Math.min(curPerch.z1 - 0.15, dog.z));
+      var mx = (curPerch.x0 + curPerch.x1) * 0.5, mz = (curPerch.z0 + curPerch.z1) * 0.5;
+      var pts = [
+        [clampX, curPerch.z0 - 0.48], [clampX, curPerch.z1 + 0.48],
+        [curPerch.x0 - 0.48, clampZ], [curPerch.x1 + 0.48, clampZ],
+        [mx, curPerch.z0 - 0.52], [mx, curPerch.z1 + 0.52],
+        [curPerch.x0 - 0.52, mz], [curPerch.x1 + 0.52, mz]
+      ];
+      for (var i = 0; i < pts.length; i++) {
+        var px = pts[i][0], pz = pts[i][1];
+        if (!perchAt(px, pz, -0.02) && !dogBlocked(px, pz)) {
+          var dd = Math.hypot(px - dog.x, pz - dog.z);
+          if (dd < bd && dd <= 2.1) { bd = dd; best = { x: px, z: pz }; }
+        }
+      }
+      if (best) return best;
     }
     return null;
   }
@@ -1803,10 +1839,11 @@ function createGame(opts) {
     return best;
   }
   function updateDog(dt) {
+    if (!isFinite(dog.x) || !isFinite(dog.y) || !isFinite(dog.z)) placeDogNearHero();
     dog.growlCD = Math.max(0, dog.growlCD - dt);
     dog.ringClock = Math.max(0, dog.ringClock - dt);
 
-    // 1. Parabolic hop / jump in progress
+    // 1. Parabolic hop / jump in progress (up/across -> 'jump', down from perch -> 'jump_down')
     if (dog.jump) {
       var j = dog.jump;
       j.t += dt / j.dur;
@@ -1815,7 +1852,7 @@ function createGame(opts) {
       dog.z = j.z0 + (j.z1 - j.z0) * k;
       dog.y = j.y0 + (j.y1 - j.y0) * k + Math.sin(k * Math.PI) * j.peak;
       dog.vx = dog.vz = dog.speed = 0;
-      dog.mode = 'jump';
+      dog.mode = j.mode || 'jump';
       dog.lookYaw = 0;
       if (k >= 1) {
         dog.x = j.x1; dog.z = j.z1; dog.y = j.y1; dog.perch = j.p; dog.jump = null;
@@ -1830,8 +1867,9 @@ function createGame(opts) {
     var nearGhost = findNearestGhostForDog(8.5);
     var ghostClose = nearGhost && !hero.hidden;
 
-    // 2. Ghost Early-Warning: rigid alert stance, faces ghost, growls on cooldown!
-    if (ghostClose && (dog.stay || heroDist < 4.2 || (dog.room !== hero.room && heroDist < 5.0))) {
+    // 2. Ghost Early-Warning: rigid alert stance when beside Hero (or Staying); still warns while following if Hero moves away or drops off a perch
+    var onSameSurface = (!dog.perch && !hero.perch) || (dog.perch && hero.perch === dog.perch);
+    if (ghostClose && (dog.stay || (heroDist < 2.6 && onSameSurface))) {
       var ga = Math.atan2(nearGhost.d.x - dog.x, nearGhost.d.z - dog.z);
       var gd = angleDiff(ga, dog.face);
       dog.face += gd * Math.min(1, dt * 8);
@@ -1912,13 +1950,14 @@ function createGame(opts) {
     var tdist = Math.hypot(tx - dog.x, tz - dog.z);
     if (dog.perch) {
       var onSamePerch = hero.perch && (hero.perch === dog.perch || (dog.perch.stair && hero.perch.stair));
-      if (!onSamePerch && (heroDist > 1.75 || dog.room !== hero.room || clueTarget)) {
+      var heroDroppedOff = !hero.perch && !hero.climb && heroDist > 1.05;
+      if (!onSamePerch && (heroDroppedOff || heroDist > 1.55 || dog.room !== hero.room || clueTarget)) {
         // Jump directly to Hero's perch if close & reachable, otherwise hop down to floor
         if (!clueTarget && hero.perch && !hero.perch.raft && hero.perch.top <= dog.y + 0.95 && heroDist < 2.2) {
           var directP = findPerchSpotForDog(hero.perch, hero.x, hero.z, 0.5);
           if (directP && directP.d < 2.0) { startDogJump(directP.x, directP.z, directP.p); return; }
         }
-        var exitPt = findFloorExitForDog(Math.atan2(tx - dog.x, tz - dog.z));
+        var exitPt = findFloorExitForDog(Math.atan2(tx - dog.x, tz - dog.z), dog.perch);
         if (exitPt) { startDogJump(exitPt.x, exitPt.z, null); return; }
       }
     } else {
@@ -2038,10 +2077,10 @@ function createGame(opts) {
       dog.ringClock = 0.34;
     }
 
-    // Unstuck catch-up safety net if dog falls way behind in another room
-    if (dog.room !== hero.room && heroDist > 11.5) {
+    // Unstuck catch-up safety net if dog falls behind in another room
+    if (dog.room !== hero.room && heroDist > 9.5) {
       dog.stuckT += dt;
-      if (dog.stuckT > 4.0) {
+      if (dog.stuckT > 2.8) {
         var catchDoor = doorToward(hero.room, dog.room, { x: dog.x, z: dog.z }, hero.x, hero.z);
         if (catchDoor && !dogBlocked(catchDoor.x, catchDoor.z)) {
           dog.x = catchDoor.x; dog.z = catchDoor.z; dog.y = 0; dog.visualY = 0; dog.perch = null;
@@ -3690,13 +3729,15 @@ var FALLBACK_CLIP = {
   trot: 'walk',
   wade: 'walk',
   jump: 'trot',
+  jump_down: 'jump',
   sniff: 'idle',
   sit: 'idle',
   alert_growl: 'idle'
 };
 
 var ONE_SHOT_CLIPS = {
-  jump: true
+  jump: true,
+  jump_down: true
 };
 
 function decodeDataUrl(url) {
@@ -3931,7 +3972,7 @@ function build(Tr) {
     if (mode !== curMode) {
       curMode = mode;
       if (ready) {
-        var fade = (mode === 'jump' || mode === 'alert_growl') ? 0.14 : 0.24;
+        var fade = (mode === 'jump' || mode === 'jump_down' || mode === 'alert_growl') ? 0.12 : 0.22;
         play(mode, fade);
       }
     }
@@ -3972,8 +4013,8 @@ function build(Tr) {
   return {
     group: root,
     update: update,
-    setRate: function (r) { rate = Math.max(0.25, Math.min(2.5, r || 1)); if (mixer) mixer.timeScale = rate; },
-    setLookAt: function (yawOffset) { lookTarget = Math.max(-0.85, Math.min(0.85, yawOffset || 0)); },
+    setRate: function (r) { rate = isFinite(r) ? Math.max(0.25, Math.min(2.5, r || 1)) : 1; if (mixer) mixer.timeScale = rate; },
+    setLookAt: function (yawOffset) { lookTarget = isFinite(yawOffset) ? Math.max(-0.85, Math.min(0.85, yawOffset || 0)) : 0; },
     ready: function () { return ready; },
     hasClip: function (name) { return !!actions[name]; },
     dispose: dispose
