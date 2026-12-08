@@ -2839,9 +2839,9 @@ function createGame(opts) {
     if (w.aiHero && w.aiHero.dispose) try { w.aiHero.dispose(); } catch (e) {}
     if (w.dog3d && w.dog3d.dispose) try { w.dog3d.dispose(); } catch (e) {}
     if (w.ghosts) w.ghosts.forEach(function (g) { try { g.dispose(); } catch (e) {} });
-    w.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); var m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(function (x) { if (x.map && x.map !== glowTex && !(x.map.userData && x.map.userData.shared)) x.map.dispose(); if (x.gradientMap) x.gradientMap.dispose(); x.dispose(); }); if (o.shadow && o.shadow.map) o.shadow.map.dispose(); });
+    w.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); var m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(function (x) { ['map', 'normalMap', 'roughnessMap', 'aoMap', 'emissiveMap'].forEach(function (tk) { if (x[tk] && x[tk] !== glowTex && !(x[tk].userData && x[tk].userData.shared)) x[tk].dispose(); }); if (x.gradientMap) x.gradientMap.dispose(); x.dispose(); }); if (o.shadow && o.shadow.map) o.shadow.map.dispose(); });
   }
-  function setLook(n) { if (!TREATMENTS[n]) return; state.look = n; dispose(W); W = build(); if (hero.perch) hero.perch = hero.perch.raft ? W.raft.perch : perchAt(hero.x, hero.z, 0); if (dog.perch) dog.perch = dog.perch.raft ? W.raft.perch : perchAt(dog.x, dog.z, 0); if (ui.look) ui.look(n, TREATMENTS[n]); }
+  function setLook(n) { if (!TREATMENTS[n]) return; state.look = n; dispose(W); W = build(); if (state.dry && W.setDry) W.setDry(true); if (hero.perch) hero.perch = hero.perch.raft ? W.raft.perch : perchAt(hero.x, hero.z, 0); if (dog.perch) dog.perch = dog.perch.raft ? W.raft.perch : perchAt(dog.x, dog.z, 0); if (window.StillwaterLookDev) { StillwaterLookDev.setMainDry(state.dry); StillwaterLookDev.applyToScene(api, renderer); } if (ui.look) ui.look(n, TREATMENTS[n]); }
   /* ---------- timed one-shot actions, held items (lantern / flashlight / hammer), lying down ---------- */
   function startAction(name, dur, onDone) {
     var hasAI = !!(W && W.aiHero && W.aiHero.ready() && W.aiHero.playOnce);
@@ -3082,7 +3082,7 @@ function createGame(opts) {
         if (!q && !blocked(dx, dz)) { hero.face = ang; startClimb(dx, dz, null); return true; } } }
     return false; }
   function climbDown() { if (hero.frozen > 0 || hero.climb || hero.hidden || !hero.perch) return false; goal = null; return hopDown(); }
-  function setDry(d) { state.dry = !!d; if (W.setDry) W.setDry(state.dry); hero.warm = 1; say(state.dry ? 'Test mode: the water is drained. Press T to flood it again.' : 'The water is back.', 3); }
+  function setDry(d) { state.dry = !!d; if (W.setDry) W.setDry(state.dry); if (window.StillwaterLookDev && window.StillwaterLookDev.setMainDry) window.StillwaterLookDev.setMainDry(state.dry); hero.warm = 1; say(state.dry ? 'Test mode: the water is drained. Press T to flood it again.' : 'The water is back.', 3); }
   /* ---------- click (or tap) to go somewhere: walk, climb, jump and climb down along the way, never fall ---------- */
   function pickPoint(cx, cy) {
     var r = cv.getBoundingClientRect(), nd = new T.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1); pickRay.setFromCamera(nd, camera);
@@ -4008,6 +4008,7 @@ function createGame(opts) {
       if (e.code === 'KeyR' && !e.repeat) cycleCameraMode();
       if (e.code === 'KeyL' && !e.repeat) toggleLight();
       if (e.code === 'KeyB' && window.Stillwater.House) { var hon = Stillwater.House.toggle(); say(hon ? 'Blender house on.' : 'Blender house off. These are the original blocks.', 3); }
+      if (e.code === 'KeyK' && !e.repeat && window.StillwaterLookDev) { var lon = StillwaterLookDev.toggle(); say(lon ? 'Look-Dev V2 PBR, Oil Art & 3D Props on.' : 'Look-Dev V2 off (original Phong).', 3); }
       if (e.code === 'KeyP' && post) { post.on = !post.on; say(post.on ? 'Finishing pass on.' : 'Finishing pass off. This is the raw render.', 3); }
       if (e.code === 'KeyM' && audio) audio.master.gain.value = audio.master.gain.value > 0 ? 0 : 0.7;
       if (e.code.indexOf('Arrow') === 0) e.preventDefault();
@@ -4079,7 +4080,7 @@ function createGame(opts) {
   }
 
   W = build(); hero.perch = perchAt(hero.x, hero.z, 0); dog.perch = perchAt(dog.x, dog.z, 0); if (state.dry && W.setDry) W.setDry(true); try { initPost(); } catch (e) { post = null; }
-  return {
+  var api = {
     setPost: function (on) { if (post) post.on = !!on; }, setHeadless: function (h) { headless = !!h; }, hasPost: function () { return !!post; },
     state: state, hero: hero, dog: dog, looks: TREATMENTS, order: ORDER, keys: keys, views: VIEWS,
     start: function () { if (started) return; started = true; if (mode === 'play' && !audio) { try { audio = makeAudio(); } catch (e) {} } var sr = ROOMS[hero.room] || ROOMS.mudroom || ROOMS.foyer; if (ui.room) ui.room(sr.name, hero.room); },
@@ -4098,10 +4099,12 @@ function createGame(opts) {
       itemStates = makeDefaultItems(); cluesSeen = {}; Object.assign(dog, makeDefaultDog());
       danger = 0; pullRatio = 0; fadeTarget = 0; camInit = false; view = startInMudroom ? 'mudroom' : 'foyer'; setCameraMode('auto');
       dispose(W); W = build(); if (state.dry && W.setDry) W.setDry(true); hero.perch = perchAt(hero.x, hero.z, 0); dog.perch = perchAt(dog.x, dog.z, 0);
+      if (window.StillwaterLookDev) { StillwaterLookDev.setMainDry(state.dry); StillwaterLookDev.applyToScene(api, renderer); }
     },
     renderStill: function (t) { time = t || 0; camInit = false; step(0.4); step(0.016); }, advance: function (dt) { time += dt; step(dt); },
-    camera: function () { return camera; }, cycleCameraMode: cycleCameraMode, setCameraMode: setCameraMode, cameraState: function () { return camCtrl; }, interact: interact, climb: climb, climbDown: climbDown, dropItem: dropItem, pickupItem: pickupItem, useTool: useTool, toggleLie: toggleLie, toggleDogStay: toggleDogStay, toggleLight: toggleLight, setDry: setDry, moveTo: moveTo, goal: function () { return goal; }, world: function () { return W; }
+    renderer: function () { return renderer; }, camera: function () { return camera; }, cycleCameraMode: cycleCameraMode, setCameraMode: setCameraMode, cameraState: function () { return camCtrl; }, interact: interact, climb: climb, climbDown: climbDown, dropItem: dropItem, pickupItem: pickupItem, useTool: useTool, toggleLie: toggleLie, toggleDogStay: toggleDogStay, toggleLight: toggleLight, setDry: setDry, moveTo: moveTo, goal: function () { return goal; }, world: function () { return W; }
   };
+  return api;
 }
 window.Stillwater = Object.assign(window.Stillwater || {}, { createGame: createGame, LOOKS: TREATMENTS, ORDER: ORDER, BASE: BASE, grade: grade });
 })();
