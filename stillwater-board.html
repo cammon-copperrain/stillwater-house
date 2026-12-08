@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}</style>
+<title>Build Board Stillwater Mansion Game</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a moonlit pinboard. Sticky top bar (breadcrumb + tools), free-placed cards on a dotted canvas; stacks to one column on phones. Single dark look by choice. */
+:root{
+  --night:#0d141d; --board:#121b26; --card:#1a2533; --card2:#202d3d;
+  --ink:#e8e2d4; --mute:#8d9bab; --line:#2a3a4d;
+  --lamp:#e9a748; --lamp-dim:#7a5626; --moon:#9cc3e2;
+  --ok:#86c493; --warn:#e0b25a; --bad:#de7462;
+  --f-display:"IM Fell English", "Iowan Old Style", Georgia, serif;
+  --f-body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--night);color:var(--ink);font:14px/1.5 var(--f-body);display:flex;flex-direction:column}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--night)}
+a{color:var(--moon)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:linear-gradient(var(--night),rgba(13,20,29,.94));border-bottom:1px solid var(--line);
+  padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:baseline;min-width:0;flex:1 1 280px}
+.crumbs a{color:var(--mute);text-decoration:none;font-size:13px}
+.crumbs a:hover{color:var(--ink)}
+.crumbs .sep{color:var(--line)}
+.crumbs h1{font:400 26px/1.1 var(--f-display);margin:0;letter-spacing:.01em;text-wrap:balance}
+.tools{display:flex;flex-wrap:wrap;gap:6px}
+.btn{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 11px;font-size:13px;font-weight:500}
+.btn:hover{border-color:var(--mute)}
+.btn.lamp{background:var(--lamp);color:#1b1206;border-color:var(--lamp);font-weight:600}
+.btn.lamp:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+
+.groupinfo{padding-block:10px 0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;color:var(--mute);font-size:13px}
+.groupinfo .blurb{color:var(--ink);max-width:70ch}
+.mono{font-family:var(--f-mono);font-size:12px}
+.dbx{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.dbxfiles{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
+.dbxfiles a{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:2px 7px;text-decoration:none;font-size:12px}
+
+#stage{flex:1;overflow:hidden;position:relative;touch-action:none;
+  background-color:var(--board);background-image:radial-gradient(circle,rgba(156,195,226,.09) 1px,transparent 1.2px);background-size:24px 24px;background-position:-12px -12px}
+#stage.flow{overflow:auto;touch-action:auto}
+.snapping #stage{background-image:radial-gradient(circle,rgba(233,167,72,.35) 1.3px,transparent 1.6px)}
+.panning #stage,.panning #stage *{cursor:grabbing!important}
+.hint{color:var(--mute);font-size:12px;align-self:center}
+#canvas{position:absolute;left:0;top:0;width:1px;height:1px;transform-origin:0 0}
+#canvas.flow{position:relative;width:auto;height:auto;min-height:100%;transform:none!important}
+#wires{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none;z-index:0}
+#wires .wire{fill:none;stroke:var(--lamp-dim);stroke-width:2.5;stroke-linecap:round}
+#wires .wire.sel{stroke:var(--lamp)}
+#wires .wire.temp{stroke:var(--lamp);stroke-dasharray:6 6}
+#wires .hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
+#wires .end{fill:var(--lamp)}
+#canvas.flow #wires,#canvas.flow .port{display:none}
+.item{z-index:1}
+.port{position:absolute;right:5px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--night);border:2px solid var(--lamp);opacity:0;cursor:crosshair;z-index:3;transition:opacity .12s}
+.item:hover .port,.linking .port{opacity:1}
+.item.link-target{border-color:var(--lamp);box-shadow:0 0 0 2px var(--lamp)}
+.wiredel{position:absolute;z-index:5;transform:translate(-50%,-50%);font-size:12px;background:var(--card2);border:1px solid var(--bad);color:var(--bad);border-radius:4px;padding:3px 8px}
+.zoom{display:flex;gap:2px;align-items:center}
+.zoom .btn{padding:6px 9px;min-width:34px}
+#zlabel{font:500 12px var(--f-mono);min-width:52px}
+.status{position:absolute;z-index:2;inset:40px 16px auto;text-align:center;color:var(--mute);max-width:52ch;margin:auto}
+.status h2{font:400 24px var(--f-display);color:var(--ink);margin:0 0 6px}
+.dropping #stage{outline:2px dashed var(--lamp);outline-offset:-8px}
+
+.item{position:absolute;width:260px;background:var(--card);border:1px solid var(--line);border-radius:4px;box-shadow:0 10px 24px -14px rgba(0,0,0,.8);
+  touch-action:none;user-select:none;display:flex;flex-direction:column;overflow:hidden}
+.item.dragging{box-shadow:0 22px 40px -14px rgba(0,0,0,.9);z-index:10;cursor:grabbing}
+.item:hover{border-color:#3c5068}
+.item .body{padding:11px 13px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.kicker{display:flex;justify-content:space-between;gap:8px;font:500 10.5px/1 var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+.item h3{font:400 20px/1.15 var(--f-display);margin:0;text-wrap:balance;overflow-wrap:anywhere}
+.item p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#cfc9bb;font-size:13px;max-height:15em;overflow:auto}
+.item .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.item .acts a,.item .acts button{font-size:12px;background:var(--card2);border:1px solid var(--line);border-radius:4px;padding:3px 8px;text-decoration:none;color:var(--ink)}
+.item .thumb{display:block;width:100%;max-height:300px;object-fit:cover;background:#000;pointer-events:none}
+.item video.thumb{pointer-events:auto}
+.pill{display:inline-block;border-radius:999px;padding:2px 8px;font:600 10.5px/1.4 var(--f-body);letter-spacing:.04em;text-transform:uppercase;border:1px solid currentColor}
+.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.mute{color:var(--mute)}
+
+.t-note{border-top:3px solid var(--moon)}
+.t-note.tag-lore,.t-note.tag-world{border-top-color:#b8a2d8}
+.t-note.tag-open{border-top-color:var(--warn)}
+.t-link{border-top:3px solid var(--moon)}
+.t-thread{border-left:3px solid var(--ok);background:linear-gradient(90deg,rgba(134,196,147,.06),transparent 40%) var(--card)}
+.t-image{padding:0}
+.t-gen{border-top:3px solid var(--lamp)}
+.t-group{width:300px;background:var(--card2);border:1px solid var(--lamp-dim);border-radius:6px}
+.t-group::after{content:"";position:absolute;inset:auto 10px -7px 10px;height:7px;background:#16202c;border:1px solid var(--line);border-top:0;border-radius:0 0 5px 5px;z-index:-1}
+.t-group .cover{height:120px;background:radial-gradient(120% 90% at 30% 20%,rgba(233,167,72,.22),transparent 60%),#0f1823;display:flex;align-items:flex-end;padding:10px 13px}
+.t-group .cover img{position:absolute;inset:0;width:100%;height:120px;object-fit:cover;opacity:.7;pointer-events:none}
+.t-group .count{position:relative;font:500 11px var(--f-mono);color:var(--lamp)}
+.t-group h3{font-size:24px}
+
+/* flow mode for phones */
+#canvas.flow{display:flex;flex-direction:column;gap:14px;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#canvas.flow .item{position:relative;left:auto!important;top:auto!important;width:100%!important}
+
+/* drawer + panels */
+.panel{position:fixed;z-index:40;top:0;right:0;bottom:0;width:min(420px,100%);background:#111a25;border-left:1px solid var(--line);
+  padding-block:calc(env(safe-area-inset-top,0px) + 16px) calc(env(safe-area-inset-bottom,0px) + 16px);padding-left:20px;padding-right:max(20px,env(safe-area-inset-right,0px));
+  overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:-20px 0 40px -20px #000}
+.panel h2{font:400 26px var(--f-display);margin:0}
+.panel label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);font-weight:500}
+.panel input,.panel textarea,.panel select{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:8px 10px;font-size:14px;color:var(--ink)}
+.panel textarea{min-height:120px;resize:vertical}
+.panel .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.panel .note{font-size:12px;color:var(--mute)}
+.panel .spacer{flex:1}
+.quote{background:var(--card);border:1px solid var(--lamp-dim);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.quote b{font:500 22px var(--f-mono);color:var(--lamp)}
+#toast{position:fixed;z-index:50;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:8px 14px;max-width:min(90vw,520px)}
+@media (max-width:720px){.crumbs h1{font-size:22px}.hint,.zoom{display:none}}
+@media (prefers-reduced-motion:no-preference){.item{transition:box-shadow .15s,border-color .15s}}
+</style>
+
+<header class="bar">
+  <nav class="crumbs" id="crumbs" aria-label="Board path"><h1>Build Board Stillwater Mansion Game</h1></nav>
+  <div class="tools" id="tools">
+    <button class="btn" id="addNote">+ Note</button>
+    <button class="btn" id="addLink">+ Link</button>
+    <button class="btn" id="addImage">+ Image</button>
+    <button class="btn" id="addGroup">+ Group</button>
+    <button class="btn lamp" id="openGen">Generate</button>
+    <span class="zoom" id="zoomctl"><button class="btn" id="zOut" aria-label="Zoom out">−</button><button class="btn" id="zlabel" title="Reset to 100%">100%</button><button class="btn" id="zIn" aria-label="Zoom in">+</button><button class="btn" id="zFit">Fit</button></span>
+    <span class="hint" id="hint">Wheel zooms · middle-drag pans · Shift snaps · drag a card's amber dot to another card to connect</span>
+  </div>
+</header>
+<div class="groupinfo" id="groupinfo" hidden></div>
+<main id="stage"><div id="canvas"></div><div class="status" id="empty"><h2>Opening the board</h2>Loading cards from the board's database.</div></main>
+
+<aside class="panel" id="editor" hidden aria-label="Edit card"></aside>
+<aside class="panel" id="gen" hidden aria-label="Generate reference image">
+  <div class="row"><h2>Generate</h2><span class="spacer"></span><button class="btn ghost" id="genClose">Close</button></div>
+  <p class="note" id="genWhere"></p>
+  <label>Prompt<textarea id="gPrompt" placeholder="Foyer master shot from 3/4 above: moonlight through tall windows, one lit lamp pooling amber on the checkered floor, dust in the air"></textarea></label>
+  <label class="row" style="flex-direction:row;gap:8px"><input type="checkbox" id="gStyle" checked> Add the Moonlit Miniature style notes to the prompt</label>
+  <div class="row">
+    <label style="flex:1">Aspect<select id="gAspect"><option>16:9</option><option>1:1</option><option>3:4</option><option>4:3</option><option>9:16</option></select></label>
+    <label style="flex:1">Model<select id="gModel"><option value="gpt_image_2_6">GPT Image 2</option><option value="custom">Other model id…</option></select></label>
+  </div>
+  <label id="gCustomWrap" hidden>Model id<input id="gCustom" placeholder="model id from Higgsfield"></label>
+  <div class="row"><button class="btn" id="gQuote">Get quote</button><span class="note" id="gQuoteNote">Nothing is spent until you confirm.</span></div>
+  <div class="quote" id="gQuoteBox" hidden></div>
+  <div class="row"><button class="btn lamp" id="gGo" disabled>Confirm and generate</button></div>
+  <p class="note">Results stay on Higgsfield's servers, and the board can't display images from there. A generated card links to the result. Save the image and drop it on the card to show it here.</p>
+</aside>
+<input type="file" id="file" accept="image/*,video/*,application/pdf" multiple hidden>
+<div id="toast" hidden role="status"></div>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const canvas=$("#canvas"), stage=$("#stage");
+const STYLE="Style: Moonlit Miniature. Stylized but finely detailed miniature diorama look, cool blue moonlight key from high windows, warm amber practical lamps making small pools of light, low ground haze, soft bloom, shallow depth of field like a tilt-shift miniature, eerie and mysterious but never gory, family-friendly. Original design.";
+const HF="Higgsfield", DBX="Dropbox";
+let db=null, assets=null, mcp=null;
+let groups=new Map(), cards=new Map();
+let gotGroups=false, gotCards=false, gotLinks=false;
+let links=new Map(), selLink=null;
+let cur="root";
+let pendingImageFor=null;
+let quote=null;
+
+/* ---------- helpers ---------- */
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function safeUrl(u){u=String(u||"").trim();if(/^https:\/\//i.test(u))return u;if(/^\/_blob\/[A-Za-z0-9_-]+$/.test(u))return u;return null}
+function toast(msg,ms){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms||3200)}
+function now(){return new Date().toISOString()}
+function uid(p){return p+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function isFlow(){return window.matchMedia("(max-width:720px)").matches}
+function host(u){try{return new URL(u).host}catch(e){return ""}}
+function walk(o,fn,k){if(o&&typeof o==="object"){if(Array.isArray(o))o.forEach(v=>walk(v,fn,k));else for(const kk in o){fn(kk,o[kk]);walk(o[kk],fn,kk)}}}
+function payloadOf(res){
+  if(!res)return null;
+  if(res.payload!==undefined&&res.payload!==null)return res.payload;
+  if(res.structuredContent)return res.structuredContent;
+  const txt=(res.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n");
+  try{return JSON.parse(txt)}catch(e){return {text:txt}}
+}
+function errMsg(e){if(!e)return "Unknown error";return (e.code?e.code+": ":"")+(e.message||String(e))}
+
+/* ---------- data ---------- */
+function boardOf(c){return c.board||"root"}
+function childrenGroups(id){return [...groups.values()].filter(g=>(g.parent||"root")===id).sort((a,b)=>(a.order||0)-(b.order||0))}
+function boardCards(id){return [...cards.values()].filter(c=>boardOf(c)===id).sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||"")))}
+function countIn(id){let n=boardCards(id).length;for(const g of childrenGroups(id))n+=1+countIn(g.id);return n}
+function coverFor(id){
+  const g=groups.get(id);if(g&&g.coverAsset)return g.coverAsset;
+  const img=boardCards(id).find(c=>c.assetId&&(!c.mediaType||c.mediaType.startsWith("image")));
+  if(img)return img.assetId;
+  for(const sg of childrenGroups(id)){const a=coverFor(sg.id);if(a)return a}
+  return null;
+}
+async function saveCard(id,patch){try{await db.collection("cards").doc(id).update(patch)}catch(e){toast("Could not save: "+errMsg(e))}}
+async function saveGroup(id,patch){try{await db.collection("groups").doc(id).update(patch)}catch(e){toast("Could not save: "+errMsg(e))}}
+
+/* ---------- routing ---------- */
+function readHash(){const h=location.hash.replace(/^#/,"");cur=(h.startsWith("g-")&&groups.has(h.slice(2)))?h.slice(2):"root"}
+window.addEventListener("hashchange",()=>{readHash();render()});
+function go(id){location.hash=id==="root"?"":"g-"+id;if(id==="root"){cur="root";render()}}
+
+/* ---------- render ---------- */
+function renderCrumbs(){
+  const c=$("#crumbs");c.textContent="";
+  const chain=[];let g=groups.get(cur);while(g){chain.unshift(g);g=groups.get(g.parent)}
+  if(cur!=="root"){
+    const a=el("a",null,"Build Board");a.href="#";a.onclick=e=>{e.preventDefault();go("root")};c.append(a);
+    chain.slice(0,-1).forEach(x=>{c.append(el("span","sep","/"));const l=el("a",null,x.title||x.id);l.href="#g-"+x.id;c.append(l)});
+    c.append(el("span","sep","/"));
+  }
+  c.append(el("h1",null,cur==="root"?"Build Board Stillwater Mansion Game":(groups.get(cur).title||cur)));
+  document.title=cur==="root"?"Build Board Stillwater Mansion Game":(groups.get(cur).title+" · Build Board Stillwater Mansion Game");
+}
+function renderGroupInfo(){
+  const gi=$("#groupinfo");gi.textContent="";
+  if(cur==="root"){gi.hidden=true;return}
+  const g=groups.get(cur);gi.hidden=false;
+  if(g.blurb)gi.append(el("span","blurb",g.blurb));
+  const d=el("div","dbx");
+  if(g.dropbox){
+    d.append(el("span",null,"Dropbox"),el("span","mono",g.dropbox));
+    const open=el("a","btn ghost","Open in Dropbox");open.href="https://www.dropbox.com/home"+g.dropbox.split("/").map(encodeURIComponent).join("/");open.target="_blank";open.rel="noopener";
+    const list=el("button","btn ghost","Show files");list.onclick=()=>listDropbox(g,files);
+    const edit=el("button","btn ghost","Edit group");edit.onclick=()=>editGroup(g);
+    const files=el("div","dbxfiles");
+    d.append(open,list,edit,files);
+  }else{
+    d.append(el("span",null,"Dropbox folder not linked yet"));
+    const edit=el("button","btn ghost","Edit group");edit.onclick=()=>editGroup(g);d.append(edit);
+  }
+  gi.append(d);
+}
+function autoPos(i){const cols=Math.max(2,Math.floor((stage.clientWidth-40)/300));return {x:24+(i%cols)*300,y:24+Math.floor(i/cols)*300}}
+
+/* ---------- view (pan + zoom) ---------- */
+const GRID=24;
+function snap(v){return Math.round(v/GRID)*GRID}
+const views={};
+function view(){return views[cur]||(views[cur]=loadView(cur))}
+function loadView(id){try{const v=JSON.parse(localStorage.getItem("sw-view-"+id)||"null");if(v&&isFinite(v.x)&&isFinite(v.y)&&v.z>0)return v}catch(e){}return {x:0,y:0,z:1}}
+let saveViewT;
+function applyView(){
+  if(isFlow()){canvas.style.transform="";stage.style.backgroundSize="";stage.style.backgroundPosition="";return}
+  const v=view();canvas.style.transform="translate("+v.x+"px,"+v.y+"px) scale("+v.z+")";
+  const g=GRID*v.z;stage.style.backgroundSize=g+"px "+g+"px";stage.style.backgroundPosition=(v.x-g/2)+"px "+(v.y-g/2)+"px";
+  $("#zlabel").textContent=Math.round(v.z*100)+"%";
+  const id=cur;clearTimeout(saveViewT);saveViewT=setTimeout(()=>{try{localStorage.setItem("sw-view-"+id,JSON.stringify(v))}catch(e){}},300);
+}
+function zoomAt(nz,cx,cy){const v=view();nz=Math.min(2.5,Math.max(0.15,nz));v.x=cx-(cx-v.x)*(nz/v.z);v.y=cy-(cy-v.y)*(nz/v.z);v.z=nz;applyView()}
+function toWorld(clientX,clientY){const r=stage.getBoundingClientRect(),v=view();return {x:(clientX-r.left-v.x)/v.z,y:(clientY-r.top-v.y)/v.z}}
+stage.addEventListener("wheel",e=>{if(isFlow())return;e.preventDefault();const r=stage.getBoundingClientRect();const d=e.deltaMode===1?e.deltaY*16:e.deltaY;zoomAt(view().z*Math.exp(-d*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+$("#zIn").onclick=()=>zoomAt(view().z*1.2,stage.clientWidth/2,stage.clientHeight/2);
+$("#zOut").onclick=()=>zoomAt(view().z/1.2,stage.clientWidth/2,stage.clientHeight/2);
+$("#zlabel").onclick=()=>zoomAt(1,stage.clientWidth/2,stage.clientHeight/2);
+$("#zFit").onclick=()=>fitView();
+function fitView(){
+  const nodes=[...canvas.querySelectorAll(".item")];if(!nodes.length||isFlow())return;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;nodes.forEach(n=>{const x=n.offsetLeft,y=n.offsetTop;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+n.offsetWidth);y1=Math.max(y1,y+n.offsetHeight)});
+  const pad=40,W=stage.clientWidth,H=stage.clientHeight;const z=Math.min(1.25,Math.max(0.15,Math.min((W-pad*2)/(x1-x0),(H-pad*2)/(y1-y0))));
+  const v=view();v.z=z;v.x=(W-(x1-x0)*z)/2-x0*z;v.y=(H-(y1-y0)*z)/2-y0*z;applyView();
+}
+
+/* ---------- wires between cards ---------- */
+const SVGNS="http://www.w3.org/2000/svg";
+function svg(tag,attrs){const e=document.createElementNS(SVGNS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);return e}
+function nodeEl(id){return [...canvas.querySelectorAll(".item")].find(n=>n.dataset.id===id)||null}
+function nodeRect(id){const n=nodeEl(id);if(!n)return null;return {x:n.offsetLeft,y:n.offsetTop,w:n.offsetWidth,h:n.offsetHeight}}
+function edgePt(r,tx,ty){const cx=r.x+r.w/2,cy=r.y+r.h/2,dx=tx-cx,dy=ty-cy;if(!dx&&!dy)return {x:cx,y:cy};const s=Math.min(dx?(r.w/2)/Math.abs(dx):Infinity,dy?(r.h/2)/Math.abs(dy):Infinity);return {x:cx+dx*s,y:cy+dy*s}}
+function drawWires(){
+  const w=$("#wires");if(!w)return;w.textContent="";
+  if(isFlow())return;
+  for(const l of links.values()){
+    if((l.board||"root")!==cur)continue;
+    const a=nodeRect(l.from),b=nodeRect(l.to);if(!a||!b){l._mid=null;continue}
+    const p=edgePt(a,b.x+b.w/2,b.y+b.h/2),q=edgePt(b,a.x+a.w/2,a.y+a.h/2);
+    const d="M"+p.x+","+p.y+" L"+q.x+","+q.y;
+    w.append(svg("path",{d,class:"wire"+(selLink===l.id?" sel":"")}));
+    const hit=svg("path",{d,class:"hit"});hit.addEventListener("pointerdown",e=>{if(e.button!==0)return;e.stopPropagation();e.preventDefault();selLink=l.id;drawWires()});w.append(hit);
+    w.append(svg("circle",{cx:p.x,cy:p.y,r:4,class:"end"}),svg("circle",{cx:q.x,cy:q.y,r:4,class:"end"}));
+    l._mid={x:(p.x+q.x)/2,y:(p.y+q.y)/2};
+  }
+  const old=$("#wiredel");if(old)old.remove();
+  const l=selLink&&links.get(selLink);
+  if(l&&l._mid){const b=el("button","wiredel","Delete line");b.id="wiredel";b.style.left=l._mid.x+"px";b.style.top=l._mid.y+"px";
+    b.addEventListener("pointerdown",e=>e.stopPropagation());b.onclick=()=>deleteLink(l.id);canvas.append(b)}
+}
+async function createLink(from,to){
+  for(const l of links.values())if((l.from===from&&l.to===to)||(l.from===to&&l.to===from)){toast("Those two are already connected");return}
+  try{await db.collection("links").doc(uid("l")).set({board:cur,from,to,createdAt:now()})}catch(e){toast("Could not connect: "+errMsg(e))}
+}
+async function deleteLink(id){selLink=null;try{await db.collection("links").doc(id).delete()}catch(e){toast("Could not delete line: "+errMsg(e))}drawWires()}
+function addPort(node,it){
+  const port=el("div","port");port.title="Drag to another card to connect them";node.append(port);
+  port.addEventListener("pointerdown",ev=>{
+    if(ev.button!==0||isFlow())return;ev.stopPropagation();ev.preventDefault();
+    const fromId=it.d.id,a=nodeRect(fromId);port.setPointerCapture(ev.pointerId);document.body.classList.add("linking");
+    const temp=svg("path",{class:"wire temp"});$("#wires").append(temp);let target=null;
+    const clear=()=>canvas.querySelectorAll(".link-target").forEach(x=>x.classList.remove("link-target"));
+    const mv=e=>{const p=toWorld(e.clientX,e.clientY),s0=edgePt(a,p.x,p.y);temp.setAttribute("d","M"+s0.x+","+s0.y+" L"+p.x+","+p.y);
+      const under=document.elementFromPoint(e.clientX,e.clientY),t=under&&under.closest?under.closest(".item"):null,tid=t&&t.dataset.id!==fromId?t.dataset.id:null;
+      if(tid!==target){clear();target=tid;if(tid)t.classList.add("link-target")}};
+    const up=()=>{port.removeEventListener("pointermove",mv);port.removeEventListener("pointerup",up);port.removeEventListener("pointercancel",up);document.body.classList.remove("linking");temp.remove();clear();if(target)createLink(fromId,target)};
+    port.addEventListener("pointermove",mv);port.addEventListener("pointerup",up);port.addEventListener("pointercancel",up);
+  });
+}
+
+function showEmpty(h,msg){const e=$("#empty");e.textContent="";if(!h){e.hidden=true;return}e.hidden=false;e.append(el("h2",null,h),document.createTextNode(msg))}
+function render(){
+  if(!db)return;
+  renderCrumbs();renderGroupInfo();
+  canvas.textContent="";
+  const flow=isFlow();canvas.classList.toggle("flow",flow);stage.classList.toggle("flow",flow);
+  const items=[...childrenGroups(cur).map(g=>({kind:"group",d:g})),...boardCards(cur).map(c=>({kind:"card",d:c}))];
+  if(selLink&&!links.has(selLink))selLink=null;
+  canvas.append(svg("svg",{id:"wires"}));
+  if(!items.length)showEmpty(cur==="root"?"The board is empty":"Nothing in this group yet","Add a note, a link or an image with the buttons above, drop image files here, or generate a reference.");
+  else showEmpty(null);
+  let auto=0;
+  for(const it of items){
+    const node=it.kind==="group"?groupTile(it.d):cardNode(it.d);
+    let x=it.d.x,y=it.d.y;
+    if(typeof x!=="number"||typeof y!=="number"){const p=autoPos(auto++);x=p.x;y=p.y}
+    node.style.left=x+"px";node.style.top=y+"px";
+    if(it.d.w)node.style.width=it.d.w+"px";
+    canvas.append(node);
+    addPort(node,it);
+    makeDraggable(node,it);
+  }
+  applyView();drawWires();
+}
+
+function groupTile(g){
+  const n=el("div","item t-group");n.dataset.id=g.id;
+  const cov=el("div","cover");cov.style.position="relative";
+  const a=coverFor(g.id);if(a){const im=el("img");im.alt="";im.src="/_blob/"+a;cov.append(im)}
+  const subs=childrenGroups(g.id).length, total=countIn(g.id);
+  cov.append(el("span","count",total+" item"+(total===1?"":"s")+(subs?" · "+subs+" sub-group"+(subs===1?"":"s"):"")));
+  n.append(cov);
+  const b=el("div","body");
+  b.append(el("div","kicker",null));b.firstChild.append(el("span",null,"Group"),el("span",null,g.dropbox?"Dropbox linked":""));
+  b.append(el("h3",null,g.title||g.id));
+  if(g.blurb)b.append(el("p",null,g.blurb));
+  const acts=el("div","acts");const o=el("button",null,"Open group");o.onclick=e=>{e.stopPropagation();go(g.id)};acts.append(o);b.append(acts);
+  n.append(b);
+  n._click=()=>go(g.id);
+  return n;
+}
+const STATUS_PILL={done:"ok",working:"warn",running:"warn",submitting:"warn",queued:"warn",blocked:"bad",failed:"bad",idea:"mute","needs choice":"warn"};
+function cardNode(c){
+  const t=c.type||"note";
+  const n=el("div","item t-"+t+(c.tag?" tag-"+String(c.tag).toLowerCase().replace(/[^a-z]/g,""):""));n.dataset.id=c.id;
+  if(c.assetId){
+    const mt=c.mediaType||"image/";
+    if(mt.startsWith("video")){const v=el("video","thumb");v.src="/_blob/"+c.assetId;v.muted=true;v.loop=true;v.playsInline=true;v.controls=true;n.append(v)}
+    else if(mt.startsWith("image")){const im=el("img","thumb");im.alt=c.title||"";im.src="/_blob/"+c.assetId;im.loading="lazy";n.append(im)}
+  }
+  const b=el("div","body");
+  const k=el("div","kicker");
+  const label={note:c.tag||"Note",link:"Link",thread:"Thread",image:c.tag||"Image",gen:"Generated"}[t]||t;
+  k.append(el("span",null,label));
+  const st=c.status;if(st&&(t==="thread"||t==="gen"))k.append(el("span","pill "+(STATUS_PILL[st]||"mute"),st));
+  else if(t==="link"&&c.url)k.append(el("span",null,host(safeUrl(c.url)||"")||"file"));
+  b.append(k);
+  if(c.title)b.append(el("h3",null,c.title));
+  if(t==="gen"&&c.prompt)b.append(el("p",null,c.prompt));
+  if(c.body)b.append(el("p",null,c.body));
+  if(t==="gen"){
+    const meta=[];if(c.credits!=null)meta.push(c.credits+" credits");if(c.model)meta.push(c.model);if(c.aspect)meta.push(c.aspect);
+    if(meta.length)b.append(el("div","mono",meta.join(" · ")));
+    if(c.error)b.append(el("p",null,c.error));
+  }
+  const acts=el("div","acts");
+  const u=safeUrl(c.url);
+  if(u){const a=el("a",null,t==="thread"?"Open thread":"Open");a.href=u;a.target="_blank";a.rel="noopener";acts.append(a)}
+  if(t==="gen"){
+    (c.results||[]).forEach((r,i)=>{const s=safeUrl(r);if(s){const a=el("a",null,"Result "+(i+1));a.href=s;a.target="_blank";a.rel="noopener";acts.append(a)}});
+    if(["running","queued","submitting"].includes(c.status)&&c.jobIds&&c.jobIds.length){const r=el("button",null,"Check status");r.onclick=e=>{e.stopPropagation();pollJobs(c.id,true)};acts.append(r)}
+    if(c.status==="needs choice"){
+      const a1=el("button",null,"Use free allowance");a1.onclick=e=>{e.stopPropagation();submitGen(c.id,true)};
+      const a2=el("button",null,"Use credits");a2.onclick=e=>{e.stopPropagation();submitGen(c.id,false)};acts.append(a1,a2);
+    }
+  }
+  if(t==="gen"||t==="image"||t==="link"){const at=el("button",null,c.assetId?"Replace image":"Attach image");at.onclick=e=>{e.stopPropagation();pendingImageFor=c.id;$("#file").multiple=false;$("#file").click()};acts.append(at)}
+  if(acts.childNodes.length)b.append(acts);
+  n.append(b);
+  n._click=()=>editCard(c);
+  return n;
+}
+
+/* ---------- drag ---------- */
+/* middle-drag anywhere, or left-drag on empty board, pans */
+stage.addEventListener("pointerdown",ev=>{
+  if(isFlow())return;
+  if(ev.button===0&&ev.target.closest(".item,.wiredel,.hit,.status"))return;
+  if(ev.button!==1&&ev.button!==0)return;
+  ev.preventDefault();
+  if(ev.button===0&&selLink){selLink=null;drawWires()}
+  const v=view(),sx=ev.clientX,sy=ev.clientY,ox=v.x,oy=v.y;
+  stage.setPointerCapture(ev.pointerId);document.body.classList.add("panning");
+  const mv=e=>{v.x=ox+(e.clientX-sx);v.y=oy+(e.clientY-sy);applyView()};
+  const up=()=>{stage.removeEventListener("pointermove",mv);stage.removeEventListener("pointerup",up);stage.removeEventListener("pointercancel",up);document.body.classList.remove("panning")};
+  stage.addEventListener("pointermove",mv);stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);
+});
+stage.addEventListener("mousedown",e=>{if(e.button===1)e.preventDefault()});
+stage.addEventListener("auxclick",e=>{if(e.button===1)e.preventDefault()});
+document.addEventListener("keydown",e=>{if(e.key==="Shift")document.body.classList.add("snapping");
+  if((e.key==="Delete"||e.key==="Backspace")&&selLink&&!e.target.closest("input,textarea,select,[contenteditable]")){e.preventDefault();deleteLink(selLink)}});
+document.addEventListener("keyup",e=>{if(e.key==="Shift")document.body.classList.remove("snapping")});
+window.addEventListener("blur",()=>document.body.classList.remove("snapping"));
+function makeDraggable(node,it){
+  node.addEventListener("pointerdown",ev=>{
+    if(ev.button!==0)return;
+    if(ev.target.closest("a,button,video,input,textarea,select,.port"))return;
+    if(isFlow()){return}
+    const sx=ev.clientX,sy=ev.clientY,ox=parseFloat(node.style.left),oy=parseFloat(node.style.top),z=view().z;let moved=false;
+    node.setPointerCapture(ev.pointerId);
+    const mv=e=>{const dx=e.clientX-sx,dy=e.clientY-sy;if(!moved&&Math.hypot(dx,dy)>4){moved=true;node.classList.add("dragging")}
+      if(moved){let nx=ox+dx/z,ny=oy+dy/z;if(e.shiftKey){nx=snap(nx);ny=snap(ny)}node.style.left=nx+"px";node.style.top=ny+"px";node._snap=e.shiftKey;drawWires()}};
+    const up=e=>{node.removeEventListener("pointermove",mv);node.removeEventListener("pointerup",up);node.removeEventListener("pointercancel",up);node.classList.remove("dragging");
+      if(moved){const sn=e.shiftKey||node._snap,px=parseFloat(node.style.left),py=parseFloat(node.style.top);const x=sn?snap(px):Math.round(px),y=sn?snap(py):Math.round(py);node.style.left=x+"px";node.style.top=y+"px";it.d.x=x;it.d.y=y;drawWires();
+        (it.kind==="group"?saveGroup:saveCard)(it.d.id,{x,y})}
+      else if(e.type==="pointerup"&&node._click)node._click()};
+    node.addEventListener("pointermove",mv);node.addEventListener("pointerup",up);node.addEventListener("pointercancel",up);
+  });
+  node.addEventListener("click",ev=>{if(isFlow()&&!ev.target.closest("a,button,video")&&node._click)node._click()});
+  node.tabIndex=0;node.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target===node&&node._click)node._click()});
+}
+
+/* ---------- create ---------- */
+function freeSpot(){
+  if(isFlow())return {};
+  const r=stage.getBoundingClientRect(),p=toWorld(r.left+r.width/2,r.top+r.height/2);return {x:Math.round(p.x-130+Math.random()*60),y:Math.round(p.y-120+Math.random()*60)};
+}
+async function createCard(data){
+  const id=uid("c");const doc=Object.assign({board:cur,createdAt:now()},freeSpot(),data);
+  try{await db.collection("cards").doc(id).set(doc);return id}catch(e){toast("Could not add: "+errMsg(e));return null}
+}
+$("#addNote").onclick=async()=>{const id=await createCard({type:"note",title:"New note",body:"",tag:"Note"});if(id)editCard(Object.assign({id},cards.get(id)||{type:"note",title:"New note"}))};
+$("#addLink").onclick=async()=>{const id=await createCard({type:"link",title:"New link",url:"https://"});if(id)editCard(Object.assign({id},cards.get(id)||{type:"link",title:"New link",url:"https://"}))};
+$("#addImage").onclick=()=>{if(!assets){toast("Image upload needs edit access to this board.");return}pendingImageFor=null;$("#file").multiple=true;$("#file").click()};
+$("#addGroup").onclick=async()=>{
+  const id=uid("g");const parent=groups.get(cur);
+  const doc=Object.assign({title:"New group",blurb:"",parent:cur,order:Date.now(),dropbox:parent&&parent.dropbox?parent.dropbox+"/New group":""},freeSpot());
+  try{await db.collection("groups").doc(id).set(doc);editGroup(Object.assign({id},doc))}catch(e){toast("Could not add group: "+errMsg(e))}
+};
+$("#file").onchange=async e=>{const fs=[...e.target.files];e.target.value="";await uploadFiles(fs,null)};
+async function uploadFiles(fs,pos){
+  if(!assets){toast("Image upload needs edit access to this board.");return}
+  let i=0;
+  for(const f of fs){
+    toast("Uploading "+f.name+"…",20000);
+    try{
+      const r=await assets.upload(f);
+      if(pendingImageFor){await saveCard(pendingImageFor,{assetId:r.id,mediaType:r.contentType});pendingImageFor=null}
+      else{
+        const p=pos?{x:Math.round(pos.x+i*24),y:Math.round(pos.y+i*24)}:{};
+        if(r.contentType==="application/pdf")await createCard(Object.assign({type:"link",title:f.name.replace(/\.[^.]+$/,""),url:"/_blob/"+r.id,body:"PDF"},p));
+        else await createCard(Object.assign({type:"image",title:f.name.replace(/\.[^.]+$/,""),assetId:r.id,mediaType:r.contentType},p));
+      }
+      i++;
+    }catch(err){toast("Upload failed for "+f.name+": "+errMsg(err),6000);return}
+  }
+  toast(i+" file"+(i===1?"":"s")+" added");
+}
+document.addEventListener("dragover",e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();document.body.classList.add("dropping")}});
+document.addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("dropping")});
+document.addEventListener("drop",e=>{
+  if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();document.body.classList.remove("dropping");
+  const onCard=e.target.closest&&e.target.closest(".item:not(.t-group)");
+  if(onCard&&e.dataTransfer.files.length===1){pendingImageFor=onCard.dataset.id;uploadFiles([...e.dataTransfer.files],null);return}
+  uploadFiles([...e.dataTransfer.files],isFlow()?null:toWorld(e.clientX,e.clientY));
+});
+
+/* ---------- editors ---------- */
+function field(label,node){const l=el("label",null,label);l.append(node);return l}
+function inp(v,ph){const i=el("input");i.value=v||"";if(ph)i.placeholder=ph;return i}
+function sel(opts,v){const s=el("select");opts.forEach(o=>{const op=el("option",null,o[1]);op.value=o[0];if(o[0]===v)op.selected=true;s.append(op)});return s}
+function boardOptions(){const out=[["root","Main board"]];const add=(id,d)=>childrenGroups(id).forEach(g=>{out.push([g.id,"  ".repeat(d)+"› "+(g.title||g.id)]);add(g.id,d+1)});add("root",1);return out}
+function closeEditor(){$("#editor").hidden=true}
+function editCard(c){
+  c=cards.get(c.id)||c;
+  const p=$("#editor");p.textContent="";p.hidden=false;
+  const head=el("div","row");head.append(el("h2",null,"Edit card"),el("span","spacer"));const x=el("button","btn ghost","Close");x.onclick=closeEditor;head.append(x);p.append(head);
+  const t=c.type||"note";
+  const title=inp(c.title);p.append(field("Title",title));
+  let tag=null,url=null,status=null;
+  if(t==="note"){tag=sel([["Note","Note"],["Lore","Lore"],["World","World"],["Rule","Game rule"],["Open","Open question"],["Decision","Decision"],["Spec","Spec"]],c.tag||"Note");p.append(field("Kind",tag))}
+  if(t==="image"){tag=inp(c.tag,"e.g. Option A, Turnaround, Reference");p.append(field("Label",tag))}
+  if(t==="link"||t==="thread"){url=inp(c.url,"https://…");p.append(field("Link",url))}
+  if(t==="thread"){status=sel([["working","Working"],["blocked","Waiting on Cam"],["done","Done"],["idea","Idea"]],c.status||"working");p.append(field("Status",status))}
+  const body=el("textarea");body.value=c.body||"";p.append(field(t==="thread"?"What this thread is building":"Text",body));
+  const where=sel(boardOptions(),boardOf(c));p.append(field("Board",where));
+  const row=el("div","row");
+  const save=el("button","btn lamp","Save");
+  save.onclick=async()=>{
+    const patch={title:title.value.trim(),body:body.value,board:where.value};
+    if(tag)patch.tag=tag.value.trim();if(url){const u=url.value.trim();if(u&&!safeUrl(u)){toast("Links must start with https://");return}patch.url=u}
+    if(status)patch.status=status.value;
+    if(where.value!==boardOf(c)){patch.x=null;patch.y=null}
+    await saveCard(c.id,patch);closeEditor();toast("Saved");
+  };
+  const del=el("button","btn danger","Delete");let armed=false;
+  del.onclick=async()=>{if(!armed){armed=true;del.textContent="Confirm delete";return}try{await db.collection("cards").doc(c.id).delete();for(const l of [...links.values()])if(l.from===c.id||l.to===c.id)db.collection("links").doc(l.id).delete().catch(()=>{});closeEditor();toast("Deleted")}catch(e){toast("Could not delete: "+errMsg(e))}};
+  row.append(save,el("span","spacer"),del);p.append(row);
+  if(c.assetId)p.append(el("p","note","The image stays in the board's file store after the card is deleted."));
+  title.focus();
+}
+function editGroup(g){
+  g=groups.get(g.id)||g;
+  const p=$("#editor");p.textContent="";p.hidden=false;
+  const head=el("div","row");head.append(el("h2",null,"Edit group"),el("span","spacer"));const x=el("button","btn ghost","Close");x.onclick=closeEditor;head.append(x);p.append(head);
+  const title=inp(g.title);p.append(field("Name",title));
+  const blurb=el("textarea");blurb.value=g.blurb||"";blurb.style.minHeight="80px";p.append(field("Description",blurb));
+  const opts=boardOptions().filter(o=>o[0]!==g.id);const parent=sel(opts,g.parent||"root");p.append(field("Sits inside",parent));
+  const dbx=inp(g.dropbox,"/2026 CopperRain Projects/Stillwater Game/…");dbx.classList.add("mono");p.append(field("Dropbox folder path",dbx));
+  p.append(el("p","note","The path is a pointer. Use Create folder to make it in Dropbox; the parent folder must already exist."));
+  const row=el("div","row");
+  const save=el("button","btn lamp","Save");
+  save.onclick=async()=>{let d=dbx.value.trim();if(d&&!d.startsWith("/"))d="/"+d;await saveGroup(g.id,{title:title.value.trim(),blurb:blurb.value,parent:parent.value,dropbox:d});closeEditor();toast("Saved")};
+  const mk=el("button","btn","Create folder in Dropbox");
+  mk.onclick=async()=>{let d=dbx.value.trim();if(!d){toast("Set a path first");return}if(!d.startsWith("/"))d="/"+d;await createDropbox(d)};
+  const del=el("button","btn danger","Delete group");let armed=false;
+  del.onclick=async()=>{if(countIn(g.id)>0){toast("Move or delete what's inside first.");return}if(!armed){armed=true;del.textContent="Confirm delete";return}
+    try{await db.collection("groups").doc(g.id).delete();closeEditor();if(cur===g.id)go(g.parent||"root");toast("Group deleted")}catch(e){toast("Could not delete: "+errMsg(e))}};
+  row.append(save,mk,el("span","spacer"),del);p.append(row);
+}
+
+/* ---------- Dropbox ---------- */
+async function listDropbox(g,box){
+  if(!mcp){toast("Connectors aren't available in this view.");return}
+  box.textContent="Loading…";
+  try{
+    const res=await mcp.callTool(DBX,"list_folder",{path:g.dropbox,recursive:false},{cache:false});
+    const p=payloadOf(res);box.textContent="";
+    const ents=(p&&p.entries)||[];
+    if(!ents.length){box.textContent="Folder is empty.";return}
+    ents.forEach(en=>{const path=en.path_display||"";const a=el("a",null,(en.object_type==="file"?"":"▸ ")+(en.name||path));
+      a.href="https://www.dropbox.com/home"+(en.object_type==="file"?path.split("/").slice(0,-1):path.split("/")).map(encodeURIComponent).join("/");a.target="_blank";a.rel="noopener";box.append(a)});
+    if(p.has_more)box.append(el("span","note","More files in Dropbox"));
+  }catch(e){
+    box.textContent="";const m=el("span",null,"Couldn't list the folder ("+errMsg(e)+"). ");box.append(m);
+    const mk=el("button","btn ghost","Create it");mk.onclick=()=>createDropbox(g.dropbox).then(()=>listDropbox(g,box));box.append(mk);
+  }
+}
+async function createDropbox(path){
+  if(!mcp){toast("Connectors aren't available in this view.");return}
+  try{const res=await mcp.callTool(DBX,"create_folder",{path},{cache:false});const p=payloadOf(res);toast("Created "+((p&&p.folder&&p.folder.path_display)||path),5000)}
+  catch(e){toast("Dropbox: "+errMsg(e),7000)}
+}
+
+/* ---------- Generate ---------- */
+function genModel(){const v=$("#gModel").value;return v==="custom"?$("#gCustom").value.trim():v}
+function genPrompt(){let p=$("#gPrompt").value.trim();if(p&&$("#gStyle").checked)p+="\n\n"+STYLE;return p}
+$("#gModel").onchange=()=>{$("#gCustomWrap").hidden=$("#gModel").value!=="custom";resetQuote()};
+["gPrompt","gAspect","gStyle","gCustom"].forEach(i=>$("#"+i).addEventListener("input",resetQuote));
+function resetQuote(){quote=null;$("#gGo").disabled=true;$("#gGo").textContent="Confirm and generate";$("#gQuoteBox").hidden=true}
+$("#openGen").onclick=()=>{$("#gen").hidden=false;closeEditor();$("#genWhere").textContent="The result card lands on: "+(cur==="root"?"Main board":groups.get(cur).title);$("#gPrompt").focus()};
+$("#genClose").onclick=()=>{$("#gen").hidden=true};
+$("#gQuote").onclick=async()=>{
+  if(!mcp){toast("Connectors aren't available in this view.");return}
+  const prompt=genPrompt(),model=genModel();if(!prompt){toast("Write a prompt first");return}if(!model){toast("Pick a model");return}
+  $("#gQuote").disabled=true;$("#gQuoteNote").textContent="Asking Higgsfield for a price…";
+  try{
+    const res=await mcp.callTool(HF,"estimate_image_cost",{params:{model,prompt,aspect_ratio:$("#gAspect").value}},{cache:false});
+    const p=payloadOf(res);
+    const credits=p&&p.cost?(p.cost.credits_exact??p.cost.credits):null;
+    if(credits==null||!p.quote_ref)throw {message:"No price came back. "+(p&&p.text?p.text.slice(0,200):"")};
+    quote={ref:p.quote_ref,credits,model,prompt,aspect:$("#gAspect").value};
+    const box=$("#gQuoteBox");box.textContent="";box.hidden=false;
+    box.append(el("span","note","Higgsfield quote"),el("b",null,credits+" credits"));
+    const bal=el("span","note","Checking balance…");box.append(bal);
+    mcp.callTool(HF,"balance",{},{cache:false}).then(r=>{const bp=payloadOf(r);let found=null;walk(bp,(k,v)=>{if(found==null&&typeof v==="number"&&/credit|balance/i.test(k))found=v});bal.textContent=found!=null?"Balance before this job: "+found+" credits":"Balance not shown by Higgsfield"}).catch(()=>{bal.textContent="Balance not available"});
+    $("#gGo").disabled=false;$("#gGo").textContent="Confirm and generate for "+credits+" credits";
+    $("#gQuoteNote").textContent="Price is per Higgsfield's quote.";
+  }catch(e){$("#gQuoteNote").textContent="Quote failed: "+errMsg(e)}
+  finally{$("#gQuote").disabled=false}
+};
+$("#gGo").onclick=async()=>{
+  if(!quote)return;const q=quote;resetQuote();
+  const id=await createCard({type:"gen",title:"Reference",prompt:$("#gPrompt").value.trim(),fullPrompt:q.prompt,model:q.model,aspect:q.aspect,credits:q.credits,quoteRef:q.ref,status:"submitting"});
+  if(!id)return;
+  $("#gen").hidden=true;
+  submitGen(id,undefined);
+};
+async function submitGen(id,useUnlim){
+  const c=cards.get(id)||{};const ref=c.quoteRef;
+  const params=ref?{ref}:{model:c.model,prompt:c.fullPrompt,aspect_ratio:c.aspect};
+  if(useUnlim!==undefined)params.use_unlim=useUnlim;
+  await saveCard(id,{status:"submitting"});
+  try{
+    const res=await mcp.callTool(HF,"generate_image",{params,context:"Reference art for a family game's visual board"},{cache:false});
+    const p=payloadOf(res);
+    let unlim=null,jobs=[];
+    walk(p,(k,v)=>{if(/unlim_choice/i.test(k))unlim=v;if(/^(job_id|job_ids|jobs|id)$/i.test(k)){[].concat(v).forEach(x=>{const s=typeof x==="string"?x:(x&&(x.job_id||x.id));if(typeof s==="string"&&/^[0-9a-f-]{36}$/i.test(s)&&!jobs.includes(s))jobs.push(s)})}});
+    if(unlim){await saveCard(id,{status:"needs choice",body:"Higgsfield asks which balance pays: your free allowance or credits. Nothing has been spent yet."});return}
+    if(!jobs.length)throw {message:"Higgsfield didn't return a job id. "+(p&&p.text?p.text.slice(0,240):"")};
+    await saveCard(id,{status:"running",jobIds:jobs,body:"",submittedAt:now()});
+    pollJobs(id,false);
+  }catch(e){await saveCard(id,{status:"failed",error:errMsg(e)})}
+}
+const polling=new Set();
+async function pollJobs(id,manual){
+  if(polling.has(id)&&!manual)return;polling.add(id);
+  try{
+    for(let round=0;round<(manual?1:16);round++){
+      const c=cards.get(id);if(!c||!c.jobIds)break;
+      const res=await mcp.callTool(HF,"jobs_wait",{jobs:c.jobIds.map((j,i)=>({index:i,job_id:j})),timeout_seconds:15},{cache:false});
+      const p=payloadOf(res);
+      if(p&&p.all_terminal){
+        const urls=[],errs=[];let bad=false;
+        walk(p,(k,v)=>{if(typeof v==="string"&&/^https:\/\//.test(v)&&!urls.includes(v)&&/url|result|image|media|output/i.test(k))urls.push(v);if(k==="status"&&/fail|nsfw|ip_detected|cancel/i.test(String(v)))bad=true;if(k==="error"&&v)errs.push(String(v))});
+        await saveCard(id,{status:bad&&!urls.length?"failed":"done",results:urls.slice(0,8),error:errs.join("; ")||null});
+        break;
+      }
+      if(manual){toast("Still rendering on Higgsfield");break}
+      await new Promise(r=>setTimeout(r,((p&&p.poll_after_seconds)||5)*1000));
+    }
+  }catch(e){toast("Status check failed: "+errMsg(e))}
+  finally{polling.delete(id)}
+}
+
+/* ---------- boot ---------- */
+function showStatus(h,msg){canvas.textContent="";showEmpty(h,msg)}
+async function boot(){
+  if(!window.claude||!window.claude.use){showStatus("Board data unavailable","Open this board on claude.ai while signed in to load its cards.");return}
+  const timer=setTimeout(()=>{if(!gotGroups||!gotCards)showStatus("Still loading","The board's database hasn't answered yet. Check your connection and reopen the page.")},10000);
+  db=await claude.use("db");
+  if(!db){clearTimeout(timer);showStatus("Board data unavailable","Open this board on claude.ai while signed in to load its cards.");["addNote","addLink","addImage","addGroup","openGen"].forEach(i=>$("#"+i).disabled=true);return}
+  claude.use("assets").then(a=>{assets=a;if(!a)$("#addImage").disabled=true});
+  claude.use("mcp").then(m=>{mcp=m;if(m&&gotCards)resumePolls();if(!m){$("#openGen").disabled=true;$("#openGen").title="Connectors aren't available in this view"}});
+  db.collection("groups").onSnapshot(s=>{groups=new Map(s.docs.map(d=>[d.id,Object.assign({id:d.id},d.data())]));gotGroups=true;if(gotCards){clearTimeout(timer);readHash();render()}},e=>showStatus("Couldn't load groups",errMsg(e)));
+  db.collection("links").onSnapshot(s=>{links=new Map(s.docs.map(d=>[d.id,Object.assign({id:d.id},d.data())]));gotLinks=true;if(gotGroups&&gotCards)drawWires()},e=>toast("Couldn't load lines: "+errMsg(e)));
+  db.collection("cards").onSnapshot(s=>{cards=new Map(s.docs.map(d=>[d.id,Object.assign({id:d.id},d.data())]));gotCards=true;if(gotGroups){clearTimeout(timer);readHash();render();resumePolls()}},e=>showStatus("Couldn't load cards",errMsg(e)));
+}
+let resumed=false;
+function resumePolls(){if(resumed||!mcp)return;resumed=true;for(const c of cards.values())if(c.type==="gen"&&c.status==="running"&&c.jobIds)pollJobs(c.id,false)}
+let rz;window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(render,150)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeEditor();$("#gen").hidden=true}});
+boot();
+})();
+</script>
+
+</body>
+</html>
