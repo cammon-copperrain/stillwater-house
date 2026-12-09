@@ -1272,8 +1272,8 @@ S.GhostAI = {
   };
 
   var VIEWS_EXTRA = {
-    mudroom: { room: 'mudroom', pos: [21.6, 12.6, -19.6], target: [21.6, 0.7, -28.0], fov: 38, focus: [21.6, -28.0], track: 0.22, hide: ['M_S'] },
-    basement: { room: 'basement', pos: [0.4, 14.4, -16.8], target: [0.2, 0.55, -26.3], fov: 40, focus: [0.2, -26.3], track: 0.22, hide: ['B_S'] }
+    mudroom: { room: 'mudroom', pos: [23.8, 8.6, -18.0], target: [21.5, 1.0, -28.0], fov: 35, focus: [21.6, -28.0], track: 0.22, hide: ['M_S'] },
+    basement: { room: 'basement', pos: [2.8, 9.4, -14.8], target: [0.2, 0.9, -26.3], fov: 37, focus: [0.2, -26.3], track: 0.22, hide: ['B_S'] }
   };
 
   var WALK_EXTRA = [
@@ -2222,12 +2222,12 @@ S.GhostAI = {
 
       // Permanent Black Cellar Water (WATER_Y = 0.58) — drains smoothly when state.cellarDrained === true
       var cellarWaterObj = ctx.waterMat ? { mat: ctx.waterMat, normalMap: null } : makeCellarWaterMat(Three);
-      var cellWater = new Three.Mesh(new Three.PlaneGeometry(9.6, 8.4), cellarWaterObj.mat);
+      var cellWater = new Three.Mesh(new Three.PlaneGeometry(9.4, 8.4), cellarWaterObj.mat);
       cellWater.rotation.x = -Math.PI / 2;
-      cellWater.position.set(-1.2, state.cellarDrained ? -0.12 : WATER_Y, -26.3);
+      cellWater.position.set(-1.1, state.cellarDrained ? -0.12 : WATER_Y, -26.3);
       cellWater.visible = !state.cellarDrained;
       cellWater.renderOrder = 2;
-      cellWater.receiveShadow = true;
+      cellWater.receiveShadow = false;
       cellWater.castShadow = false;
       addToRoot(cellWater, ['basement']);
 
@@ -2582,10 +2582,10 @@ S.GhostAI = {
   };
 
   var VIEWS_EXTRA = {
-    wine_cellar: { room: 'wine_cellar', pos: [-10.0, 13.6, -17.4], target: [-10.3, 0.55, -26.3], fov: 40, focus: [-10.3, -26.3], track: 0.22, hide: ['WC_S'] },
-    cellar_storage: { room: 'cellar_storage', pos: [-10.2, 13.4, -8.8], target: [-10.4, 0.55, -17.7], fov: 40, focus: [-10.4, -17.7], track: 0.22, hide: ['CS_S'] },
-    boiler_room: { room: 'boiler_room', pos: [-18.4, 13.4, -17.4], target: [-18.6, 0.6, -26.3], fov: 40, focus: [-18.6, -26.3], track: 0.22, hide: ['BR_S'] },
-    power_vault: { room: 'power_vault', pos: [-18.4, 12.6, -10.8], target: [-18.6, 0.9, -18.7], fov: 38, focus: [-18.6, -18.7], track: 0.22, hide: ['PV_S'] }
+    wine_cellar: { room: 'wine_cellar', pos: [-7.8, 9.0, -15.4], target: [-10.3, 0.9, -26.3], fov: 37, focus: [-10.3, -26.3], track: 0.22, hide: ['WC_S', 'CS_S'] },
+    cellar_storage: { room: 'cellar_storage', pos: [-7.8, 9.0, -6.8], target: [-10.4, 0.9, -17.7], fov: 37, focus: [-10.4, -17.7], track: 0.22, hide: ['CS_S'] },
+    boiler_room: { room: 'boiler_room', pos: [-16.0, 9.0, -15.4], target: [-18.6, 0.9, -26.3], fov: 37, focus: [-18.6, -26.3], track: 0.22, hide: ['BR_S', 'PV_S'] },
+    power_vault: { room: 'power_vault', pos: [-16.2, 8.6, -8.8], target: [-18.6, 1.1, -18.7], fov: 36, focus: [-18.6, -18.7], track: 0.22, hide: ['PV_S'] }
   };
 
   var WALK_EXTRA = [
@@ -3025,14 +3025,14 @@ S.GhostAI = {
       m.position.set(cx, state.cellarDrained ? -0.12 : WATER_Y, cz);
       m.visible = !state.cellarDrained;
       m.renderOrder = 2;
-      m.receiveShadow = true;
+      m.receiveShadow = false;
       addToRoot(m, [roomId]);
       waterPlanes.push(m);
       return m;
     }
-    addWaterPlane(8.6, 8.6, -10.2, -26.3, 'wine_cellar');
-    addWaterPlane(8.4, 8.6, -10.4, -17.7, 'cellar_storage');
-    addWaterPlane(8.0, 8.6, -18.6, -26.3, 'boiler_room');
+    addWaterPlane(8.8, 8.4, -10.2, -26.2, 'wine_cellar');
+    addWaterPlane(8.4, 8.4, -10.4, -17.8, 'cellar_storage');
+    addWaterPlane(8.0, 8.4, -18.6, -26.2, 'boiler_room');
 
     // Ensure w.isCellarWater covers all flooded cellar rooms even if BasementWing builds standalone
     if (!w.isCellarWater) {
@@ -3054,21 +3054,19 @@ S.GhostAI = {
     addCeilMask(8.8, 8.8, -10.2, -26.3, ['wine_cellar']);
 
     rWall('x', -14.8, -5.8, -30.6, [], [], mKit, 'WC_N', ['wine_cellar']);
-    rWall('x', -14.8, -6.0, -22.0, [{ c: -10.3, w: 1.8, y0: 0, y1: 2.8 }], [], mKit, 'WC_S', ['wine_cellar', 'cellar_storage']);
-    rWall('z', -30.8, -21.8, -14.6, [{ c: -26.3, w: 2.0, y0: 0, y1: 2.8 }], [], mKit, 'WC_W', ['wine_cellar', 'boiler_room']);
+    var wcSWall = rWall('x', -14.8, -6.0, -22.0, [{ c: -10.3, w: 1.8, y0: 0, y1: 2.8 }], [], mKit, 'WC_S', ['wine_cellar', 'cellar_storage']);
+    var wcWWall = rWall('z', -30.8, -21.8, -14.6, [{ c: -26.3, w: 2.0, y0: 0, y1: 2.8 }], [], mKit, 'WC_W', ['wine_cellar', 'boiler_room']);
 
-    // Timber doorway frames for WC_S and WC_W
-    var wcSFrame = group(0, 0, 0, 0);
-    box(0.14, 2.95, 0.56, -11.27, 0, -22.0, 'woodDark', { parent: wcSFrame, cast: false });
-    box(0.14, 2.95, 0.56, -9.33, 0, -22.0, 'woodDark', { parent: wcSFrame, cast: false });
-    box(2.08, 0.16, 0.58, -10.3, 2.78, -22.0, 'woodDark', { parent: wcSFrame, cast: false });
-    queueStaticTree(wcSFrame, 'wine_cellar|cellar_storage', ['wine_cellar', 'cellar_storage'], false);
+    // Timber doorway frames attached directly to wall upperGroups so they cut cleanly with the walls
+    var wcSFrameParent = (wcSWall && wcSWall.userData && wcSWall.userData.upperGroup) || wcSWall || root;
+    box(0.14, 2.77, 0.56, -11.27, 0.18, -22.0, 'woodDark', { parent: wcSFrameParent, cast: false });
+    box(0.14, 2.77, 0.56, -9.33, 0.18, -22.0, 'woodDark', { parent: wcSFrameParent, cast: false });
+    box(2.08, 0.16, 0.58, -10.3, 2.78, -22.0, 'woodDark', { parent: wcSFrameParent, cast: false });
 
-    var wcWFrame = group(0, 0, 0, 0);
-    box(0.56, 2.95, 0.14, -14.6, 0, -27.37, 'woodDark', { parent: wcWFrame, cast: false });
-    box(0.56, 2.95, 0.14, -14.6, 0, -25.23, 'woodDark', { parent: wcWFrame, cast: false });
-    box(0.58, 0.16, 2.28, -14.6, 2.78, -26.3, 'woodDark', { parent: wcWFrame, cast: false });
-    queueStaticTree(wcWFrame, 'wine_cellar|boiler_room', ['wine_cellar', 'boiler_room'], false);
+    var wcWFrameParent = (wcWWall && wcWWall.userData && wcWWall.userData.upperGroup) || wcWWall || root;
+    box(0.56, 2.77, 0.14, -14.6, 0.18, -27.37, 'woodDark', { parent: wcWFrameParent, cast: false });
+    box(0.56, 2.77, 0.14, -14.6, 0.18, -25.23, 'woodDark', { parent: wcWFrameParent, cast: false });
+    box(0.58, 0.16, 2.28, -14.6, 2.78, -26.3, 'woodDark', { parent: wcWFrameParent, cast: false });
 
     // North Oak Wine Cask Rack Platform (x: [-13.2, -8.2], z: [-30.1, -28.3], top: 0.68)
     var caskDeck = group(-10.7, 0, -29.2, 0);
@@ -4003,11 +4001,11 @@ var VIEWS = Object.assign({
   door: { room: 'foyer', pos: [5.6, 6.2, 5.4], target: [-0.3, 1.7, -6.4], fov: 36, focus: [0, -5], track: 0.25 },
   gallery: { room: 'gallery', pos: [-7.6, 10.4, 17], target: [-12.2, 1.5, -1.8], fov: 33, focus: [-11.7, 0], track: 0.3 },
   library: { room: 'library', pos: [21.5, 11.6, 16.5], target: [12, 1.3, -1.2], fov: 33, focus: [12.4, 0], track: 0.3, hide: ['L_E'] },
-  rearhall: { room: 'rearhall', pos: [3.0, 14.5, -4.6], target: [0, 0.8, -16.8], fov: 38, focus: [0, -16.4], track: 0.25, hide: ['RH_S', 'PASS', 'FD1', 'FD2'] },
+  rearhall: { room: 'rearhall', pos: [3.0, 11.4, -3.0], target: [0, 1.1, -16.8], fov: 36, focus: [0, -16.4], track: 0.25, hide: ['RH_S', 'PASS', 'FD1', 'FD2'] },
   dining: { room: 'dining', pos: [21.7, 11.6, 0.1], target: [12.2, 1.3, -17.6], fov: 33, focus: [12.4, -16.4], track: 0.3, hide: ['D_S', 'D_E'] },
   solarium: { room: 'solarium', pos: [28.6, 10.8, -5.6], target: [20.4, 0.6, -16.6], fov: 34, focus: [20.6, -16.5], track: 0.2 },
-  pantry: { room: 'pantry', pos: [12.6, 16.0, -18.4], target: [12.6, 0.3, -23.8], fov: 42, focus: [12.6, -23.5], track: 0.3, hide: ['D_N'] },
-  kitchen: { room: 'kitchen', pos: [12.6, 16.5, -23.0], target: [12.6, 0.3, -28.3], fov: 42, focus: [12.6, -28.0], track: 0.3, hide: ['D_N', 'P_N'] },
+  pantry: { room: 'pantry', pos: [14.8, 9.2, -13.2], target: [12.5, 1.0, -23.6], fov: 35, focus: [12.6, -23.5], track: 0.25, hide: ['D_N'] },
+  kitchen: { room: 'kitchen', pos: [15.0, 9.2, -17.4], target: [12.5, 1.0, -28.0], fov: 36, focus: [12.6, -28.0], track: 0.25, hide: ['D_N', 'P_N'] },
   // detail plates for the art board (never picked during play)
   mirror: { room: 'foyer', pos: [2.4, 2.5, -1.0], target: [5.95, 2.75, -3.1], fov: 34, focus: [0, 0], track: 0 },
   hero: { room: 'foyer', pos: [2.3, 2.2, 8.6], target: [0.1, 0.95, 5.2], fov: 26, focus: [0, 0], track: 0 },
@@ -4475,29 +4473,43 @@ function createGame(opts) {
     }
   }
   function makeWallCutawayFn(mesh, clipPlane) {
+    var lastCut = null, lastMat = null, lastAlpha = null;
     return function (isCut, alpha) {
+      var wantCut = !!isCut;
+      var wantAlpha = wantCut && alpha != null && alpha < 0.99 ? alpha : 1.0;
+      if (lastCut === wantCut && lastMat === mesh.material && lastAlpha !== null && Math.abs(lastAlpha - wantAlpha) < 0.002) return;
+      lastCut = wantCut;
+      lastMat = mesh.material;
+      lastAlpha = wantAlpha;
       var mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       mats.forEach(function (m) {
         if (!m) return;
-        if (isCut) {
+        var prevClip = !!(m.clippingPlanes && m.clippingPlanes.length);
+        var prevTrans = !!m.transparent;
+        if (wantCut) {
           m.clippingPlanes = clipPlane ? [clipPlane] : null;
           m.clipShadows = !!clipPlane;
-          if (alpha != null && alpha < 0.99) {
+          if (wantAlpha < 0.99) {
             m.transparent = true;
-            m.opacity = alpha;
+            m.opacity = wantAlpha;
             m.depthWrite = false;
-          }
-        } else {
-          m.clippingPlanes = null;
-          m.clipShadows = false;
-          if (alpha == null || alpha >= 0.99) {
+          } else {
             if (m.userData._origTransparent !== undefined) m.transparent = m.userData._origTransparent;
             else m.transparent = false;
             m.opacity = 1.0;
             m.depthWrite = true;
           }
+        } else {
+          m.clippingPlanes = null;
+          m.clipShadows = false;
+          if (m.userData._origTransparent !== undefined) m.transparent = m.userData._origTransparent;
+          else m.transparent = false;
+          m.opacity = 1.0;
+          m.depthWrite = true;
         }
-        m.needsUpdate = true;
+        if (prevClip !== !!(m.clippingPlanes && m.clippingPlanes.length) || prevTrans !== !!m.transparent) {
+          m.needsUpdate = true;
+        }
       });
     };
   }
@@ -5515,8 +5527,8 @@ function createGame(opts) {
     }
     var bulbMat = basic(0x3a3026, { fog: false }); w.bulbMat = bulbMat;
 
-    /* walls (dollhouse knee-wall split at KNEE_H = 0.45 m) */
-    var KNEE_H = 0.45;
+    /* walls (clean dollhouse architectural floor sill at KNEE_H = 0.18 m) */
+    var KNEE_H = 0.18;
     var ceilMat = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     ownedMats.push(ceilMat);
     var winGlassMat = buildMainUpper ? basic(Tr.moon[0], { transparent: true, opacity: 0.10, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }) : null;
@@ -5543,6 +5555,9 @@ function createGame(opts) {
           putSeg(s0, s1, y0, y1, m, th, off, upperGroup, { isWallUpper: true }, cast);
         } else {
           putSeg(s0, s1, y0, KNEE_H, m, th, off, baseGroup, { isWallBase: true }, false);
+          if ((th || 0.4) >= 0.35 && m !== P('cap')) {
+            putSeg(s0, s1, KNEE_H, KNEE_H + 0.025, P('cap'), (th || 0.4) + 0.04, off, baseGroup, { isWallBase: true }, false);
+          }
           putSeg(s0, s1, KNEE_H, y1, m, th, off, upperGroup, { isWallUpper: true }, cast);
         }
       }
@@ -5610,7 +5625,7 @@ function createGame(opts) {
       wg.putImageData(wimg, 0, 0);
     })();
     var wn = tex(wc, true); wn.repeat.set(9, 4);
-    var waterMat = new T.MeshStandardMaterial({ color: 0x0c171c, roughness: 0.16, metalness: 0.0, transparent: true, opacity: 0.84, normalMap: wn, normalScale: new T.Vector2(0.18, 0.18), depthWrite: false });
+    var waterMat = new T.MeshStandardMaterial({ color: 0x081016, roughness: 0.30, metalness: 0.0, transparent: true, opacity: 0.84, normalMap: wn, normalScale: new T.Vector2(0.045, 0.045), depthWrite: false });
     ownedMats.push(waterMat);
     w.dry = false;
     w.matKey = new Map([[mPlank, 'SWM_planks']]);
@@ -5859,13 +5874,13 @@ function createGame(opts) {
     rug(-11.7, 0.4, 7.6, 3.0, 0, ['gallery']);
     var pX = [-15.3, -12.9, -10.5, -8.1];
     pX.forEach(function (px, i) {
-      var pm = painting(px, 3.75, -4.96, 0, 1.3, 1.75, texPortrait(i, Tr), 0x39424a, ['gallery']); pMeshes.push(pm);
-      box(0.04, 0.04, 0.2, px, 4.02, -4.88, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true; box(0.7, 0.06, 0.08, px, 4.0, -4.8, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true;
-      var lens = new T.Mesh(new T.PlaneGeometry(0.6, 0.06), bulbMat.clone()); lens.rotation.x = Math.PI / 2; lens.position.set(px, 3.995, -4.8); lens.userData.noMerge = true; zoneRoot.add(lens); tagRooms(lens, ['gallery']);
-      box(0.012, 0.9, 0.012, px + 0.45, 3.0, -4.6, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true; cyl(0.03, 0.03, 0.07, px + 0.45, 2.95, -4.6, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true;
-      var pl = new T.PointLight(Tr.warm, 0, 7.5, 1.5); pl.position.set(px, 2.9, -3.7); zoneRoot.add(pl); tagRooms(pl, ['gallery']); w.lights.push(pl); var gl = glow(px, 4.02, -4.78, Tr.warm, 0.7, 0, zoneRoot); gl.visible = false; tagRooms(gl, ['gallery']);
+      var pm = painting(px, 3.55, -4.96, 0, 1.3, 1.75, texPortrait(i, Tr), 0x39424a, ['gallery']); pMeshes.push(pm);
+      box(0.04, 0.04, 0.2, px, 4.56, -4.88, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true; box(0.7, 0.06, 0.08, px, 4.54, -4.8, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true;
+      var lens = new T.Mesh(new T.PlaneGeometry(0.6, 0.06), bulbMat.clone()); lens.rotation.x = Math.PI / 2; lens.position.set(px, 4.535, -4.8); lens.userData.noMerge = true; zoneRoot.add(lens); tagRooms(lens, ['gallery']);
+      box(0.012, 0.9, 0.012, px + 0.45, 2.8, -4.6, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true; cyl(0.03, 0.03, 0.07, px + 0.45, 2.75, -4.6, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true;
+      var pl = new T.PointLight(Tr.warm, 0, 7.5, 1.5); pl.position.set(px, 2.9, -3.7); zoneRoot.add(pl); tagRooms(pl, ['gallery']); w.lights.push(pl); var gl = glow(px, 4.50, -4.78, Tr.warm, 0.7, 0, zoneRoot); gl.visible = false; tagRooms(gl, ['gallery']);
       pLights.push({ pl: pl, gl: gl, lens: lens });
-      box(0.5, 0.05, 0.14, px, 1.55, -4.9, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true;
+      box(0.45, 0.08, 0.02, px, 1.55, -4.98, 'brass', { cast: false, rooms: ['gallery'] }).userData._manorStaticCandidate = true;
       w.pools.push({ x: px, z: -3.5, r: 2.0, on: function () { return state.lights[i]; } });
       w.interact.push({ x: px + 0.2, z: -4.2, r: 1.25, label: function () { return (state.lights[i] ? 'Switch off' : 'Switch on') + ' the picture light'; }, act: function () {
         if (state.doorOpen) return; if (!isWingPowered('main') && !isWingPowered('west')) { sfx('click'); say('The chain clicks. Nothing. West & Main wing power is out.', 4); return; } state.lights[i] = !state.lights[i]; sfx('click'); w.applyPower(); } });
@@ -5907,8 +5922,8 @@ function createGame(opts) {
     /* the hearth is under the flood line, so it stays dark */ var ember = new T.PointLight(Tr.ember, 0, 7, 1.6); ember.position.set(12.35, 0.6, -5.0); zoneRoot.add(ember); tagRooms(ember, ['library']); w.lights.push(ember); var emberGlow = glow(12.35, 0.4, -5.3, Tr.ember, 2.2, 0.5, zoneRoot); emberGlow.visible = false; tagRooms(emberGlow, ['library']);
     w.update.push(function (dt, t) { var f = 0.75 + 0.25 * Math.sin(t * 7.3) * Math.sin(t * 3.1); ember.intensity = 0; emberGlow.material.opacity = 0; emberGlow.visible = false; });
     collide(12.35, -5.6, 2.8, 1.0); perch(12.35, -5.5, 2.9, 0.7, 1.66, 0); // the mantel shelf
-    famMesh = painting(12.35, 4.55, -5.66, 0, 2.3, 1.45, texFamily(Tr), 0x20262a, ['library']);
-    box(1.3, 0.06, 0.08, 12.35, 4.78, -5.56, 'brass', { cast: false }).userData._manorStaticCandidate = true; var famLight = powerLight(12.35, 3.4, -4.6, 1.1, 9, 2.0, 'east');
+    famMesh = painting(12.35, 3.85, -5.66, 0, 2.3, 1.45, texFamily(Tr), 0x20262a, ['library']);
+    box(1.3, 0.06, 0.08, 12.35, 4.70, -5.56, 'brass', { cast: false }).userData._manorStaticCandidate = true; var famLight = powerLight(12.35, 3.4, -4.6, 1.1, 9, 2.0, 'east');
     [11.4, 13.3].forEach(function (cx) { cyl(0.03, 0.05, 0.3, cx, 1.66, -5.6, 'brass', { cast: false }).userData._manorStaticCandidate = true; cyl(0.02, 0.02, 0.16, cx, 1.96, -5.6, 'paper', { cast: false }).userData._manorStaticCandidate = true; });
     armchair(10.6, -2.6, 0.5); armchair(14.0, -2.7, -0.5); table(12.3, -2.3, 0.7, 0.7, 0.5); box(0.3, 0.05, 0.22, 12.3, 0.5, -2.3, 'curtain', { ry: 0.3, cast: false }).userData._manorStaticCandidate = true;
     // desk with lamp
@@ -6063,7 +6078,10 @@ function createGame(opts) {
     collide(6.9, -28.4, 0.5, 1.8);
     w.interact.push({ x: 12.8, z: -29.0, r: 1.3, clue: 'range', label: function () { return 'Look at the range'; }, act: function () { triggerMemory('stopped_clocks'); say('A cast-iron range, stone cold. A kettle still on the plate. The clock over it stopped at twenty past four, the same as the clock in the hall.', 7); } });
     powerLight(12.6, 4.0, -23.5, 0.7, 9, 1.4, 'service', ['pantry']); powerLight(12.8, 4.0, -28.0, 0.8, 10, 1.6, 'service', ['kitchen']);
-    cyl(0.01, 0.01, 1.0, 12.6, 4.2, -23.5, 'iron', { cast: false, rooms: ['pantry'] }); cyl(0.01, 0.01, 1.0, 12.8, 4.2, -28.0, 'iron', { cast: false, rooms: ['kitchen'] });
+    cyl(0.01, 0.01, 1.1, 12.6, 3.72, -23.5, 'iron', { cast: false, rooms: ['pantry'] }).userData._manorStaticCandidate = true;
+    cyl(0.06, 0.16, 0.09, 12.6, 3.66, -23.5, 'iron', { cast: false, rooms: ['pantry'] }).userData._manorStaticCandidate = true;
+    cyl(0.01, 0.01, 1.1, 12.8, 3.72, -28.0, 'iron', { cast: false, rooms: ['kitchen'] }).userData._manorStaticCandidate = true;
+    cyl(0.06, 0.16, 0.09, 12.8, 3.66, -28.0, 'iron', { cast: false, rooms: ['kitchen'] }).userData._manorStaticCandidate = true;
     // solarium: apse-shaped, cast-iron frame, glass on every side and a glass roof, tile floor (HABS data pages and plan)
     var SOL = { x: 19.8, z: -16.5, r: 3.5, x0: 18.6 };
     var solFloor = new T.Shape(); solFloor.moveTo(SOL.x0, SOL.r); solFloor.lineTo(SOL.x, SOL.r); solFloor.absarc(SOL.x, 0, SOL.r, Math.PI / 2, -Math.PI / 2, true); solFloor.lineTo(SOL.x0, -SOL.r); solFloor.lineTo(SOL.x0, SOL.r);
@@ -6117,9 +6135,9 @@ function createGame(opts) {
 
     /* main-floor flood planes & floating debris */
     var water = new T.Mesh(new T.PlaneGeometry(36, 15), waterMat); water.rotation.x = -Math.PI / 2; water.position.set(0.7, WATER_Y, 0); water.renderOrder = 2; zoneRoot.add(water); tagRooms(water, ['foyer', 'gallery', 'library']);
-    var water2 = new T.Mesh(new T.PlaneGeometry(25.2, 10.4), waterMat); water2.rotation.x = -Math.PI / 2; water2.position.set(6.2, WATER_Y, -16.5); water2.renderOrder = 2; water2.receiveShadow = true; zoneRoot.add(water2); tagRooms(water2, ['rearhall', 'dining']);
+    var water2 = new T.Mesh(new T.PlaneGeometry(25.2, 10.4), waterMat); water2.rotation.x = -Math.PI / 2; water2.position.set(6.2, WATER_Y, -16.5); water2.renderOrder = 2; water2.receiveShadow = false; zoneRoot.add(water2); tagRooms(water2, ['rearhall', 'dining']);
     var water3 = new T.Mesh(new T.PlaneGeometry(3.0, 4.6), waterMat); water3.rotation.x = -Math.PI / 2; water3.position.set(0, WATER_Y, -9.5); water3.renderOrder = 2; zoneRoot.add(water3); tagRooms(water3, ['foyer', 'rearhall']);
-    var water4 = new T.Mesh(new T.PlaneGeometry(12.4, 9.1), waterMat); water4.rotation.x = -Math.PI / 2; water4.position.set(12.6, WATER_Y, -26.25); water4.renderOrder = 2; water4.receiveShadow = true; zoneRoot.add(water4); tagRooms(water4, ['pantry', 'kitchen']);
+    var water4 = new T.Mesh(new T.PlaneGeometry(12.4, 9.1), waterMat); water4.rotation.x = -Math.PI / 2; water4.position.set(12.6, WATER_Y, -26.25); water4.renderOrder = 2; water4.receiveShadow = false; zoneRoot.add(water4); tagRooms(water4, ['pantry', 'kitchen']);
     var wsh = new T.Shape(); wsh.moveTo(18.8, 3.4); wsh.lineTo(19.8, 3.4); wsh.absarc(19.8, 0, 3.4, Math.PI / 2, -Math.PI / 2, true); wsh.lineTo(18.8, -3.4); wsh.lineTo(18.8, 3.4);
     var water5 = new T.Mesh(new T.ShapeGeometry(wsh, 24), waterMat); water5.rotation.x = -Math.PI / 2; water5.position.set(0, WATER_Y, -16.5); water5.renderOrder = 2; zoneRoot.add(water5); tagRooms(water5, ['solarium']);
 
@@ -7941,25 +7959,17 @@ function createGame(opts) {
     if (!wnObj) return;
     var ud = wnObj.userData || (wnObj.userData = {});
     if (ud.baseGroup || ud.upperGroup || ud.blenderWallMeshes) {
-      var targetA = shouldCut ? 0.14 : 1;
-      var curA = ud._cutA != null ? ud._cutA : 1;
-      if (snapCut) curA = targetA;
-      else curA += (targetA - curA) * Math.min(1, dt * 10);
-      if (Math.abs(curA - targetA) < 0.005) curA = targetA;
-      ud._cutA = curA;
-      var isCut = curA < 0.985;
+      ud._cutA = shouldCut ? 0 : 1;
       wnObj.visible = true;
-      if (ud.baseGroup) {
-        var h0 = W && W.house && W.house.hidden && W.house.hidden[0];
-        var h0Vis = h0 ? (h0.userData && h0.userData._roomCulled ? h0.userData._roomPreCullVis !== false : h0.visible) : true;
-        var hasBlender = !!(ud.blenderWallMeshes && ud.blenderWallMeshes.length && !h0Vis);
-        ud.baseGroup.visible = !hasBlender || isCut;
-      }
-      if (ud.upperGroup) occApply(ud.upperGroup, isCut ? curA : 1);
+      var h0 = W && W.house && W.house.hidden && W.house.hidden[0];
+      var h0Vis = h0 ? (h0.userData && h0.userData._roomCulled ? h0.userData._roomPreCullVis !== false : h0.visible) : true;
+      var hasBlender = !!(ud.blenderWallMeshes && ud.blenderWallMeshes.length && !h0Vis);
+      if (ud.baseGroup) ud.baseGroup.visible = !hasBlender;
+      if (ud.upperGroup) ud.upperGroup.visible = !shouldCut;
       if (ud.blenderWallMeshes) {
         for (var bi = 0; bi < ud.blenderWallMeshes.length; bi++) {
           var bm = ud.blenderWallMeshes[bi];
-          if (bm && bm.userData && bm.userData.setCutaway) bm.userData.setCutaway(isCut, curA);
+          if (bm && bm.userData && bm.userData.setCutaway) bm.userData.setCutaway(shouldCut, 1.0);
         }
       }
     } else {
@@ -7998,21 +8008,7 @@ function createGame(opts) {
       var baseElev = Math.atan2(offY, horiz);
 
       var targetAutoPitch = 0;
-      if (camCtrl.mode === 'auto') {
-        var rCur = ROOMS[v.room] || ROOMS[hero.room];
-        if (rCur) {
-          var rArea = (rCur.x1 - rCur.x0) * (rCur.z1 - rCur.z0);
-          var compactK = rArea < 72 ? Math.max(0, Math.min(1, (72 - rArea) / 42)) : 0;
-          var frontZ = (basePos.z >= baseTgt.z) ? rCur.z1 : rCur.z0;
-          var distFront = Math.abs(frontZ - hero.z);
-          var nearWallK = Math.max(0, Math.min(1, (2.6 - distFront) / 2.2));
-          if (rArea < 72) targetAutoPitch = 0.12 + 0.10 * compactK + 0.02 * nearWallK;
-          else if (nearWallK > 0.02) targetAutoPitch = 0.14 * nearWallK;
-          targetAutoPitch = Math.max(0, Math.min(0.24, targetAutoPitch));
-        }
-      }
-      if (!camInit) autoPitch = targetAutoPitch;
-      else autoPitch += (targetAutoPitch - autoPitch) * Math.min(1, dt * 4.5);
+      autoPitch = 0;
 
       var orbAmt = Math.min(1, Math.abs(angleDiff(camCtrl.yaw, 0)) / 0.8 + Math.abs(camCtrl.pitch) * 1.2 + Math.abs(camCtrl.zoom - 1.0) * 1.5);
       var focusW = camCtrl.mode === 'top' ? 0.85 : camCtrl.mode === 'reverse' ? 0.55 : (camCtrl.mode === 'free' ? orbAmt * 0.85 : 0);
