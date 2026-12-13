@@ -59,6 +59,7 @@ dt{color:var(--paper)} dd{margin:0}
 <div id="tools" hidden>
   <button id="tLight" type="button" hidden aria-pressed="false">Lantern: Off (L)</button>
   <button id="tCrouch" type="button" aria-pressed="false">Sneak (C)</button>
+  <button id="tBark" type="button">Dog Bark (B)</button>
   <button id="tFlash" type="button" hidden>Flash Camera (F)</button>
   <button id="tPower" type="button" aria-pressed="false">Power: Off (P)</button>
   <button id="tMute" type="button" aria-pressed="false">Audio: On (M)</button>
@@ -73,6 +74,7 @@ dt{color:var(--paper)} dd{margin:0}
   </div>
   <div class="tgroup">
     <button class="tbtn" id="touchCrouch" type="button">Sneak</button>
+    <button class="tbtn" id="touchBark" type="button">Bark</button>
     <button class="tbtn" id="touchLight" type="button" hidden>Light</button>
     <button class="tbtn" id="touchFlash" type="button" hidden>Flash</button>
     <button class="tbtn amber" id="touchInteract" type="button">Use</button>
@@ -87,6 +89,7 @@ dt{color:var(--paper)} dd{margin:0}
     <dt>C or Ctrl</dt><dd>Sneak &amp; Hide behind furniture (silent footsteps; cut lantern to vanish from ghosts)</dd>
     <dt>Space</dt><dd>Climb onto / drop off the Kitchen Island &amp; Boot Bench</dd>
     <dt>E</dt><dd>Interact &middot; take lantern, unlock stair gate, push &amp; board 2D raft, throw breaker</dd>
+    <dt>B</dt><dd>Command German Shepherd to bark (startles &amp; pushes nearby ghosts back briefly)</dd>
     <dt>L / F</dt><dd>Toggle oil lantern (L) &middot; Fire press camera flash to scatter ghosts (F)</dd>
     <dt>P / M</dt><dd>Preview mansion power (P) &middot; Mute bone-conduction audio (M)</dd>
   </dl>
@@ -2395,6 +2398,7 @@ var musicBus = null;
 var lowpass = null;
 var bodyPeak = null;
 var rainGain = null;
+var barkBuf = null;
 var musicReady = false;
 var powerLevel = 0;
 
@@ -2503,6 +2507,12 @@ function loadAllTracks() {
         // Silent graceful fallback if opened via restricted file:// URI
       });
   });
+  // Preload studio-recorded interior German Shepherd bark SFX
+  fetch('assets/audio/dog_bark.mp3')
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .then(function (ab) { return ctx.decodeAudioData(ab); })
+    .then(function (buf) { barkBuf = buf; })
+    .catch(function () {});
 }
 
 function unlock() {
@@ -2689,6 +2699,39 @@ function playTone(kind) {
   }
 }
 
+function playDogBark() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  if (barkBuf) {
+    var src = ctx.createBufferSource();
+    src.buffer = barkBuf;
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    var g = ctx.createGain();
+    g.gain.value = 0.72;
+    src.connect(g);
+    g.connect(masterGain);
+    src.start(now);
+    return;
+  }
+  // Warm procedural double-bark fallback if opened offline without fetch
+  [0.0, 0.34].forEach(function (off) {
+    var osc = ctx.createOscillator();
+    var bp = ctx.createBiquadFilter();
+    var g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(215, now + off);
+    osc.frequency.exponentialRampToValueAtTime(105, now + off + 0.16);
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(520, now + off);
+    bp.Q.value = 1.8;
+    g.gain.setValueAtTime(0.001, now + off);
+    g.gain.linearRampToValueAtTime(0.24, now + off + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.19);
+    osc.connect(bp); bp.connect(g); g.connect(masterGain);
+    osc.start(now + off); osc.stop(now + off + 0.21);
+  });
+}
+
 window.StillwaterAudio = {
   unlock: unlock,
   setMuted: setMuted,
@@ -2698,6 +2741,7 @@ window.StillwaterAudio = {
   playThunder: playThunder,
   playFlashBurst: playFlashBurst,
   playSplash: playSplash,
+  playDogBark: playDogBark,
   playTone: playTone
 };
 })();
@@ -2965,7 +3009,9 @@ function build(scene) {
   mudPlane.receiveShadow = true;
   root.add(mudPlane);
 
-  // Abandoned Kitchen: x = 16.0 .. 36.8 (20.8 x 11.7), z_plate = -3.0, floor y = 0.0 aligned to v = 0.225 .. 0.10
+  // Abandoned Kitchen (1:1 Metric Blender-to-Nano-Banana-3 Frustum-Locked Plate!):
+  // Camera C=(26.0, 3.45, 15.37) -> LookAt L=(26.0, 2.15, -0.51), pitch=-0.08169 rad, FOV=32 deg.
+  // Placing kitPlane perpendicular to camera at D=19.6 aligns EVERY painted wall, counter, 0.88m sink & island to 0.001 px!
   var kitMat = makeRoomMaterial(
     'assets/rooms/kitchen_dark.webp',
     'assets/rooms/kitchen_lit.webp',
@@ -2974,23 +3020,25 @@ function build(scene) {
     shared
   );
   extraDisposables.push(kitMat);
-  var kitPlane = new T.Mesh(new T.PlaneGeometry(20.8, 11.7), kitMat);
-  kitPlane.position.set(26.4, 3.10, -3.00);
+  var kitPlane = new T.Mesh(new T.PlaneGeometry(19.983, 11.240), kitMat);
+  kitPlane.position.set(26.0, 1.851, -4.165);
+  kitPlane.rotation.x = -0.08169;
   kitPlane.receiveShadow = true;
   root.add(kitPlane);
 
-  // Depth-Sorted Kitchen Island Cutout (projected cleanly to z = -0.55 so Hero/Dog/Cook sort in front & behind!)
+  // Exact Blender-Masked Kitchen Island Cutout projected at D=15.37 (z=0.0 center of the 0.88m waist-high island!)
   var islandMat = makeRoomMaterial(
     'assets/rooms/kitchen_island_dark.webp',
     'assets/rooms/kitchen_island_lit.webp',
     'assets/rooms/kitchen_island_normal.webp',
     'assets/rooms/kitchen_island_rough.webp',
     shared,
-    { transparent: true, alphaTest: 0.38 }
+    { transparent: true, alphaTest: 0.35 }
   );
   extraDisposables.push(islandMat);
-  var islandPlane = new T.Mesh(new T.PlaneGeometry(4.688, 2.038), islandMat);
-  islandPlane.position.set(26.41, 0.786, -0.55);
+  var islandPlane = new T.Mesh(new T.PlaneGeometry(3.918, 1.665), islandMat);
+  islandPlane.position.set(26.0, 0.722, 0.172);
+  islandPlane.rotation.x = -0.08169;
   islandPlane.receiveShadow = true;
   root.add(islandPlane);
 
@@ -3017,10 +3065,10 @@ function build(scene) {
   mainShadowFloor.receiveShadow = true;
   root.add(mainShadowFloor);
 
-  // Shadow catcher on top of the climbable Kitchen Island perch
-  var islandTopShadow = new T.Mesh(new T.PlaneGeometry(4.6, 1.1), shadowFloorMat);
+  // Shadow catcher on top of the 1:1 climbable Kitchen Island perch (0.89m * 1.45 = 1.29)
+  var islandTopShadow = new T.Mesh(new T.PlaneGeometry(3.8, 1.45), shadowFloorMat);
   islandTopShadow.rotation.x = -Math.PI / 2;
-  islandTopShadow.position.set(26.4, 1.185, -0.58);
+  islandTopShadow.position.set(26.0, 1.295, 0.0);
   islandTopShadow.receiveShadow = true;
   root.add(islandTopShadow);
 
@@ -3252,9 +3300,9 @@ function build(scene) {
   camProp.add(camBody, camReflector);
   root.add(camProp);
 
-  // Tarnished Brass Cellar Key on Kitchen Stove Brick Hook (Back Aisle behind Kitchen Island: x = 22.3, z = -2.05)
+  // Tarnished Brass Cellar Key on Kitchen Stove Brick Hook (Back Aisle behind Kitchen Island: x = 22.16, z = -1.95)
   var keyProp = new T.Group();
-  keyProp.position.set(22.3, 1.38, -2.05);
+  keyProp.position.set(22.16, 1.58, -1.95);
   var keyRing = new T.Mesh(new T.TorusGeometry(0.065, 0.016, 8, 16), brassMat);
   var keyShaft = new T.Mesh(new T.BoxGeometry(0.022, 0.16, 0.022), brassMat);
   keyShaft.position.y = -0.10;
@@ -3355,7 +3403,7 @@ function build(scene) {
   // ---- 9. Spatial Layout: Solid Obstacles, Climbable Perches, Hiding Cover & Rooms ----
   var OBSTACLES = {
     bench:  { id: 'bench',  x0: 4.58,  x1: 6.22,  z0: -1.78, z1: -1.12, topY: 0.68, blocksLOS: false, label: 'Boot Bench' },
-    island: { id: 'island', x0: 23.95, x1: 28.85, z0: -1.02, z1: -0.06, topY: 1.18, blocksLOS: true,  label: 'Kitchen Island' }
+    island: { id: 'island', x0: 24.12, x1: 27.88, z0: -0.75, z1:  0.75, topY: 1.29, blocksLOS: true,  label: 'Kitchen Island' }
   };
 
   var PERCHES = [OBSTACLES.bench, OBSTACLES.island];
@@ -3364,7 +3412,7 @@ function build(scene) {
   var HIDE_SPOTS = [
     { id: 'coat_alcove', x0: 7.4,  x1: 9.8,  z0: -2.35, z1: -1.45, floorY: 0.0,  label: 'Coat Rack Shadow' },
     { id: 'storm_door',  x0: 1.4,  x1: 3.4,  z0: -2.25, z1: -1.25, floorY: 0.0,  label: 'Behind Storm Door' },
-    { id: 'island_back', x0: 23.8, x1: 29.0, z0: -2.38, z1: -1.10, floorY: 0.0,  label: 'Behind Kitchen Island' },
+    { id: 'island_back', x0: 23.6, x1: 28.4, z0: -2.30, z1: -0.82, floorY: 0.0,  label: 'Behind Kitchen Island' },
     { id: 'cellar_arch', x0: 43.2, x1: 45.6, z0: -2.25, z1: -1.35, floorY: -5.2, label: 'Cellar Arch Shadow' }
   ];
 
@@ -3372,27 +3420,27 @@ function build(scene) {
     if (x < 15.85) {
       return {
         id: 'mudroom', name: 'The Mudroom',
-        camCenterX: 8.0, camPan: 1.35, camZ: 14.2, camY: 3.45, lookY: 2.48,
+        camCenterX: 8.0, camPan: 1.35, camZ: 14.2, camY: 3.45, lookY: 2.48, lookZ: -0.80,
         zMin: -2.22, zMax: 1.88, floorY: 0.0
       };
     }
     if (x < 36.15) {
       return {
         id: 'kitchen', name: 'The Abandoned Kitchen',
-        camCenterX: 26.4, camPan: 1.85, camZ: 16.0, camY: 3.60, lookY: 2.52,
-        zMin: -2.32, zMax: 2.15, floorY: 0.0
+        camCenterX: 26.0, camPan: 1.35, camZ: 15.37, camY: 3.45, lookY: 2.15, lookZ: -0.51,
+        zMin: -2.25, zMax: 2.65, floorY: 0.0
       };
     }
     if (x < 43.2) {
       return {
         id: 'stairs', name: 'Cellar Stairway',
-        camCenterX: x, camPan: 0.0, camZ: 14.5, camY: getFloorY(x) + 3.4, lookY: getFloorY(x) + 1.8,
+        camCenterX: x, camPan: 0.0, camZ: 14.5, camY: getFloorY(x) + 3.4, lookY: getFloorY(x) + 1.8, lookZ: -0.60,
         zMin: -1.05, zMax: 0.85, floorY: getFloorY(x)
       };
     }
     return {
       id: 'cellar', name: 'The Flooded Cellar',
-      camCenterX: 55.2, camPan: 2.45, camZ: 18.2, camY: -1.20, lookY: -2.55,
+      camCenterX: 55.2, camPan: 2.45, camZ: 18.2, camY: -1.20, lookY: -2.55, lookZ: -0.80,
       zMin: -2.15, zMax: 1.55, floorY: -5.2
     };
   }
@@ -3762,6 +3810,8 @@ function startPrototype(opts) {
     onRaft: false,
     powered: false,
     dogFollow: true,
+    barkCooldown: 0,
+    barkTimer: 0,
     flashCooldown: 0,
     flashBurst: 0,
     grazeCooldown: 0,
@@ -3806,15 +3856,16 @@ function startPrototype(opts) {
       aiMode: 'patrol',        // 'patrol' | 'investigate' | 'chase' | 'recoil'
       investX: 26.4, investZ: 0.5, investTimer: 0,
       waypoints: [
-        { x: 20.6, z: -1.65 }, // Stove & back aisle
-        { x: 31.6, z: -1.65 }, // Pantry back aisle
-        { x: 31.6, z:  1.30 }, // Front-right Persian rug
-        { x: 20.6, z:  1.30 }  // Front-left rug
+        { x: 21.2, z: -1.65 }, // Stove & back aisle
+        { x: 30.8, z: -1.65 }, // Pantry back aisle
+        { x: 30.8, z:  1.85 }, // Front-right Persian rug
+        { x: 21.2, z:  1.85 }  // Front-left rug
       ],
       wpIdx: 0,
       pauseTimer: 0,
+      barkStunTimer: 0,
       dissolvedTimer: 0,
-      minX: 17.6, maxX: 34.4, minZ: -2.15, maxZ: 1.95,
+      minX: 18.2, maxX: 33.8, minZ: -2.15, maxZ: 2.45,
       inCellar: false
     },
     {
@@ -3833,6 +3884,7 @@ function startPrototype(opts) {
       ],
       wpIdx: 0,
       pauseTimer: 0,
+      barkStunTimer: 0,
       dissolvedTimer: 0,
       minX: 49.8, maxX: 60.8, minZ: -2.05, maxZ: 1.45,
       inCellar: true
@@ -3870,6 +3922,7 @@ function startPrototype(opts) {
   var $flash = document.getElementById('flash');
   var $btnLight = document.getElementById('tLight');
   var $btnCrouch = document.getElementById('tCrouch');
+  var $btnBark = document.getElementById('tBark');
   var $btnFlash = document.getElementById('tFlash');
   var $btnPower = document.getElementById('tPower');
   var $btnMute = document.getElementById('tMute');
@@ -3901,6 +3954,11 @@ function startPrototype(opts) {
     if ($btnCrouch) {
       $btnCrouch.setAttribute('aria-pressed', state.crouching ? 'true' : 'false');
       $btnCrouch.textContent = state.crouching ? 'Sneak: On (C)' : 'Sneak (C)';
+    }
+    if ($btnBark) {
+      $btnBark.textContent = state.barkCooldown > 0
+        ? ('Bark ' + Math.ceil(state.barkCooldown) + 's')
+        : 'Dog Bark (B)';
     }
     if ($btnFlash) {
       $btnFlash.hidden = !state.hasCamera;
@@ -3957,6 +4015,7 @@ function startPrototype(opts) {
       }
     }
     else if (c === 'KeyL') toggleLight();
+    else if (c === 'KeyB') { if (state.started) triggerDogBark(); }
     else if (c === 'KeyF') triggerFlash();
     else if (c === 'KeyV') toggleDog();
     else if (c === 'KeyM') { if (audio) { audio.setMuted(!audio.isMuted()); refreshToolUI(); } }
@@ -4012,6 +4071,8 @@ function startPrototype(opts) {
   if (tAct) tAct.addEventListener('click', function () { unlockAudio(); doInteract(); });
   var tCr = document.getElementById('touchCrouch');
   if (tCr) tCr.addEventListener('click', function () { unlockAudio(); toggleCrouch(); });
+  var tBk = document.getElementById('touchBark');
+  if (tBk) tBk.addEventListener('click', function () { unlockAudio(); triggerDogBark(); });
   var tFl = document.getElementById('touchFlash');
   if (tFl) tFl.addEventListener('click', function () { unlockAudio(); triggerFlash(); });
   var tLt = document.getElementById('touchLight');
@@ -4062,6 +4123,39 @@ function startPrototype(opts) {
         g.aiMode = 'patrol';
       }
     });
+    refreshToolUI();
+  }
+
+  function triggerDogBark() {
+    if (state.barkCooldown > 0) return;
+    state.barkCooldown = 6.5;
+    state.barkTimer = 0.90;
+    shakeAmt = Math.max(shakeAmt, 0.06);
+    if (audio) audio.playDogBark();
+
+    var startled = 0;
+    var nearestG = null, bestD = 999;
+    ghosts.forEach(function (g) {
+      if (state.powered || g.dissolvedTimer > 0) return;
+      var sameFloor = g.inCellar ? (dy < -3.0) : (dy > -1.5 && dx > 15.0 && dx < 36.8);
+      if (!sameFloor) return;
+      var d = Math.hypot(g.x - dx, g.z - dz);
+      if (d < bestD) { bestD = d; nearestG = g; }
+      if (d < 9.5) {
+        g.barkStunTimer = 3.8;
+        g.aiMode = 'recoil';
+        g.state = 'retreat';
+        startled++;
+      }
+    });
+    if (nearestG) {
+      dyaw = Math.atan2(nearestG.x - dx, nearestG.z - dz);
+    }
+    if (startled > 0) {
+      say('Your shepherd erupts with a fierce warning bark—startling the apparition back for a few precious seconds!', 4.2);
+    } else {
+      say('A sharp bark echoes off the dark wood paneling.', 3.2);
+    }
     refreshToolUI();
   }
 
@@ -4155,7 +4249,7 @@ function startPrototype(opts) {
     if (!state.hasCamera && Math.hypot(hx - 12.4, hz - 1.15) < 1.35 && hy > -1.0) {
       return { id: 'camera', label: 'E · Take Press Flash Camera' };
     }
-    if (!state.hasKey && Math.hypot(hx - 22.3, hz - (-2.05)) < 1.45 && hy > -1.0) {
+    if (!state.hasKey && Math.hypot(hx - 22.16, hz - (-1.95)) < 1.55 && hy > -1.0) {
       return { id: 'key', label: 'E · Take Tarnished Cellar Key' };
     }
     if (!state.gateOpen && Math.abs(hx - 35.1) < 1.55 && Math.abs(hz) < 1.65 && hy > -1.0) {
@@ -4297,6 +4391,7 @@ function startPrototype(opts) {
   }
   if ($btnLight) $btnLight.addEventListener('click', function () { unlockAudio(); toggleLight(); });
   if ($btnCrouch) $btnCrouch.addEventListener('click', function () { unlockAudio(); toggleCrouch(); });
+  if ($btnBark) $btnBark.addEventListener('click', function () { unlockAudio(); triggerDogBark(); });
   if ($btnFlash) $btnFlash.addEventListener('click', function () { unlockAudio(); triggerFlash(); });
   if ($btnPower) $btnPower.addEventListener('click', function () { unlockAudio(); togglePowerPreview(); });
   if ($btnMute) $btnMute.addEventListener('click', function () { unlockAudio(); if (audio) { audio.setMuted(!audio.isMuted()); refreshToolUI(); } });
@@ -4475,15 +4570,21 @@ function startPrototype(opts) {
       if (targetDX > 49.0 && targetDX < 61.5) targetDX = hx < 55.2 ? 48.2 : 62.2;
       var ddx = targetDX - dx, ddz = targetDZ - dz;
       var dDist = Math.hypot(ddx, ddz);
-      if (state.dogFollow && dDist > 0.24) {
+      var dogOnStairs = dx > 36.25 && dx < 43.15;
+      if (state.barkTimer > 0) {
+        dogMode = 'bark';
+        dy = stage.getFloorY(dx);
+      } else if (state.dogFollow && dDist > 0.24) {
         var dSpd = dDist > 2.6 ? 3.8 : 1.85;
         var stepD = Math.min(dDist, dSpd * dt);
+        var prevDX = dx;
         var dogRes = stage.resolveWalkPos(dx, dz, dx + (ddx / dDist) * stepD, dz + (ddz / dDist) * stepD, { gateOpen: state.gateOpen, perchId: null }, 0.30);
         dx = dogRes.x;
         dz = dogRes.z;
         dy = stage.getFloorY(dx);
         dyaw = lerpAngle(dyaw, Math.atan2(ddx, ddz), Math.min(1, dt * 9.0));
-        dogMode = dDist > 2.6 ? 'trot' : 'walk';
+        if (dogOnStairs) dogMode = (dx - prevDX) >= 0 ? 'stairs_down' : 'stairs_up';
+        else dogMode = dDist > 2.6 ? 'trot' : 'walk';
       } else {
         dogMode = state.dogFollow ? 'idle' : 'sit';
         dy = stage.getFloorY(dx);
@@ -4491,16 +4592,25 @@ function startPrototype(opts) {
       }
     }
 
-    // Smooth natural crouch posture (slight knee bend + gentle duck when hiding behind the Kitchen Island)
+    // Smooth natural crouch posture + subtle staircase pitch lean for Hero
     var isCrouchActive = state.crouching && !state.onRaft && !jumpArc;
-    var targetScaleY = isCrouchActive ? 0.80 : 1.0;
-    var targetSinkY = isCrouchActive ? -0.18 : 0.0;
+    var targetScaleY = isCrouchActive ? 0.78 : 1.0;
+    var targetSinkY = isCrouchActive ? -0.16 : 0.0;
     crouchScaleY += (targetScaleY - crouchScaleY) * Math.min(1, dt * 10.0);
     crouchSinkY += (targetSinkY - crouchSinkY) * Math.min(1, dt * 10.0);
     hero.group.scale.set(CHAR_SCALE, CHAR_SCALE * crouchScaleY, CHAR_SCALE);
     hero.group.position.set(hx, hy + crouchSinkY, hz);
     hero.group.rotation.y = hyaw;
     hero.update(dt, heroMode);
+
+    // Bark timer & cooldown decay
+    if (state.barkTimer > 0) state.barkTimer = Math.max(0, state.barkTimer - dt);
+    if (state.barkCooldown > 0) {
+      state.barkCooldown = Math.max(0, state.barkCooldown - dt);
+      if (state.barkCooldown === 0 || Math.ceil(state.barkCooldown + dt) !== Math.ceil(state.barkCooldown)) {
+        refreshToolUI();
+      }
+    }
 
     // Update bounce lantern light in real 3D (x, y, z) — walking closer to back walls lights wallpaper/brick dramatically!
     var lPos = hero.getItemWorldPos();
@@ -4538,7 +4648,7 @@ function startPrototype(opts) {
 
     // ---- Stealth Status Feedback ----
     var alcove = stage.isInShadowAlcove(hx, hz, hy);
-    var hiddenBehindIsland = !state.lightOn && state.crouching && hy < 0.35 && hx >= 23.4 && hx <= 29.4 && hz <= -1.05;
+    var hiddenBehindIsland = !state.lightOn && state.crouching && hy < 0.35 && hx >= 23.6 && hx <= 28.4 && hz <= -0.82;
     if (!state.lightOn && state.crouching && !state.onRaft && (hiddenBehindIsland || alcove)) {
       state.hiddenLabel = hiddenBehindIsland ? 'HIDDEN · Behind Kitchen Island' : ('HIDDEN · ' + alcove.label);
     } else if (!state.lightOn && state.crouching && !state.onRaft) {
@@ -4596,10 +4706,19 @@ function startPrototype(opts) {
       var moveX = g.x, moveZ = g.z, speed = 1.05;
       var targetYaw = g.yaw;
 
-      if (litAtGhost) {
+      if (g.barkStunTimer > 0) {
+        g.barkStunTimer = Math.max(0, g.barkStunTimer - dt);
+        g.aiMode = 'recoil';
+        g.state = g.barkStunTimer > 1.8 ? 'retreat' : 'recoil';
+        var bdx = g.x - dx, bdz = g.z - dz;
+        var bd = Math.max(0.01, Math.hypot(bdx, bdz));
+        var pushSpd = g.barkStunTimer > 1.8 ? 1.85 : 0.45;
+        moveX = g.x + (bdx / bd) * pushSpd * dt;
+        moveZ = g.z + (bdz / bd) * pushSpd * dt;
+        targetYaw = Math.atan2(dx - g.x, dz - g.z);
+      } else if (litAtGhost) {
         g.aiMode = 'recoil';
         g.state = distXZ < 3.6 ? 'retreat' : 'recoil';
-        // Step directly away from the lantern beam
         var awayX = distXZ > 0.01 ? (g.x - hx) / distXZ : 1;
         var awayZ = distXZ > 0.01 ? (g.z - hz) / distXZ : 0;
         moveX = g.x + awayX * 1.65 * dt;
@@ -4623,7 +4742,7 @@ function startPrototype(opts) {
         nearestGhostDir = Math.atan2(g.x - dx, g.z - dz);
       }
 
-      if (!litAtGhost && !canSee) {
+      if (g.barkStunTimer <= 0 && !litAtGhost && !canSee) {
         if (g.aiMode === 'investigate' && g.investTimer > 0) {
           g.investTimer -= dt;
           var ix = g.investX - g.x, iz = g.investZ - g.z;
@@ -4764,9 +4883,11 @@ function startPrototype(opts) {
 
     var lookTargetX = rd.camCenterX + panOffset * 0.82;
     var lookTargetY = rd.lookY;
+    var lookTargetZ = (typeof rd.lookZ === 'number') ? rd.lookZ : -0.8;
     camLook.x += (lookTargetX - camLook.x) * Math.min(1, dt * 4.2);
     camLook.y += (lookTargetY - camLook.y) * Math.min(1, dt * 4.2);
-    camera.lookAt(camLook.x, camLook.y, -0.8);
+    camLook.z += (lookTargetZ - camLook.z) * Math.min(1, dt * 4.2);
+    camera.lookAt(camLook.x, camLook.y, camLook.z);
 
     // HUD fade timers
     if (state.sayTimer > 0) {
@@ -4833,9 +4954,21 @@ function startPrototype(opts) {
       var pan = Math.max(-rd.camPan, Math.min(rd.camPan, (hx - rd.camCenterX) * 0.28));
       var aspectPad = Math.min(1.24, 1.0 + Math.max(0, ((16 / 9) / Math.max(0.95, camera.aspect)) - 1.0) * 0.65);
       camPos.set(rd.camCenterX + pan, rd.camY, (rd.camZ + hz * 0.22) * aspectPad);
-      camLook.set(rd.camCenterX + pan * 0.82, rd.lookY, -0.8);
+      camLook.set(rd.camCenterX + pan * 0.82, rd.lookY, (typeof rd.lookZ === 'number') ? rd.lookZ : -0.8);
       refreshToolUI();
       stepFrame(0.016);
+    },
+    triggerBark: function () {
+      state.barkCooldown = 0;
+      triggerDogBark();
+      stepFrame(0.016);
+    },
+    dogClips: function () {
+      return {
+        bark: dog.hasClip('bark'),
+        stairs_up: dog.hasClip('stairs_up'),
+        stairs_down: dog.hasClip('stairs_down')
+      };
     },
     giveGear: function (lanternLit, cameraReady) {
       state.hasMatches = true;
@@ -4897,10 +5030,10 @@ window.StillwaterSideScroller = { start: startPrototype };
 (function(){
   var BASE = '../';
   var BUNDLES = [
-    ['hero-glb.js', 'Hero 3D Rig'],
-    ['dog-glb.js', 'German Shepherd'],
-    ['cook-glb.js', 'Ghost Cook'],
-    ['housekeeper-glb.js', 'Ghost Housekeeper']
+    ['assets/models/hero-glb.js', 'Hero 3D Rig (Stair Leans)', true],
+    ['assets/models/dog-glb.js', 'German Shepherd (Bark + Stairs)', true],
+    ['cook-glb.js', 'Ghost Cook', false],
+    ['housekeeper-glb.js', 'Ghost Housekeeper', false]
   ];
   var go = document.getElementById('go');
   var status = document.getElementById('loadstatus');
@@ -4925,8 +5058,9 @@ window.StillwaterSideScroller = { start: startPrototype };
     }
     var item = BUNDLES[idx++];
     status.textContent = 'Loading ' + item[1] + ' (' + idx + '/' + BUNDLES.length + ')...';
-    loadScript(BASE + item[0], function (ok) {
-      if (ok && item[0] === 'dog-glb.js') window.dispatchEvent(new Event('dog-bundle-ready'));
+    var url = item[2] ? item[0] : (BASE + item[0]);
+    loadScript(url, function (ok) {
+      if (ok && item[0].indexOf('dog-glb.js') >= 0) window.dispatchEvent(new Event('dog-bundle-ready'));
       if (ok && (item[0] === 'cook-glb.js' || item[0] === 'housekeeper-glb.js')) {
         window.dispatchEvent(new Event('ghost-bundle-ready'));
       }
