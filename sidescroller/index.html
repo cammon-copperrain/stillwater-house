@@ -86,13 +86,13 @@ dt{color:var(--paper)} dd{margin:0}
 </div>
 <div class="card" id="startcard"><div>
   <h1>Stillwater House</h1>
-  <p class="sub">2.5D Dollhouse Prototype &middot; Mudroom &rarr; Flooded Cellar</p>
-  <p>A pulled-back 3/4 Victorian dollhouse diorama blending painted normal-mapped room plates with full floor-depth movement, stealth cover behind furniture, climbable perches, and our real 3D Hero, German Shepherd, and patrolling Ghost Staff.</p>
+  <p class="sub">2.5D Dollhouse Prototype &middot; 10 Connected Rooms &middot; Main Wing &amp; Cellar</p>
+  <p>A pulled-back 3/4 Victorian dollhouse diorama blending 1:1 metric painted rooms with full floor-depth movement, stealth cover behind furniture, walkable grand staircases, puzzles, and our real 3D Hero, German Shepherd, and 5 patrolling Ghost Staff.</p>
   <dl>
     <dt>W A S D / Arrows</dt><dd>Move across full room depth (hold Shift to run, or click/tap any floor spot)</dd>
-    <dt>C or Ctrl</dt><dd>Sneak &amp; Hide behind furniture (silent footsteps; cut lantern to vanish from ghosts)</dd>
-    <dt>Space</dt><dd>Climb onto / drop off the Kitchen Island &amp; Boot Bench</dd>
-    <dt>E</dt><dd>Interact &middot; take lantern, unlock stair gate, push &amp; board 2D raft, throw breaker</dd>
+    <dt>C or Ctrl</dt><dd>Sneak &amp; Hide behind furniture (silent footsteps; cut lantern to vanish &amp; read mirror clues)</dd>
+    <dt>Space</dt><dd>Climb onto / drop off tables, pianos, benches &amp; perches</dd>
+    <dt>E</dt><dd>Interact &middot; doorways, lantern, mirror, portraits, piano, ledger, service bell, raft &amp; breaker</dd>
     <dt>B</dt><dd>Command German Shepherd to bark (startles &amp; pushes nearby ghosts back briefly)</dd>
     <dt>L / F</dt><dd>Toggle oil lantern (L) &middot; Fire press camera flash to scatter ghosts (F)</dd>
     <dt>P / M</dt><dd>Preview mansion power (P) &middot; Mute bone-conduction audio (M)</dd>
@@ -2736,6 +2736,51 @@ function playDogBark() {
   });
 }
 
+function playPianoChord() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  // Haunting Victorian D-minor / diminished parlor arpeggio (D3, F3, A3, C#4)
+  [146.83, 174.61, 220.0, 277.18].forEach(function (freq, idx) {
+    var t0 = now + idx * 0.16;
+    var osc = ctx.createOscillator();
+    var osc2 = ctx.createOscillator();
+    var lp = ctx.createBiquadFilter();
+    var g = ctx.createGain();
+    osc.type = 'triangle';
+    osc2.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    osc2.frequency.setValueAtTime(freq * 2.002, t0);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1600, t0);
+    lp.frequency.exponentialRampToValueAtTime(340, t0 + 1.8);
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(0.11, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0008, t0 + 2.1);
+    osc.connect(lp); osc2.connect(lp); lp.connect(g); g.connect(masterGain);
+    osc.start(t0); osc2.start(t0);
+    osc.stop(t0 + 2.15); osc2.stop(t0 + 2.15);
+  });
+}
+
+function playBell() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  // Crisp brass Victorian service bell chime (two harmonic rings)
+  [0.0, 0.22].forEach(function (off) {
+    [1318.5, 2642.0, 3960.0].forEach(function (f, i) {
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, now + off);
+      g.gain.setValueAtTime(0.001, now + off);
+      g.gain.linearRampToValueAtTime(i === 0 ? 0.12 : (i === 1 ? 0.06 : 0.03), now + off + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + off + (i === 0 ? 1.25 : 0.65));
+      osc.connect(g); g.connect(masterGain);
+      osc.start(now + off); osc.stop(now + off + 1.3);
+    });
+  });
+}
+
 window.StillwaterAudio = {
   unlock: unlock,
   setMuted: setMuted,
@@ -2746,6 +2791,8 @@ window.StillwaterAudio = {
   playFlashBurst: playFlashBurst,
   playSplash: playSplash,
   playDogBark: playDogBark,
+  playPianoChord: playPianoChord,
+  playBell: playBell,
   playTone: playTone
 };
 })();
@@ -2816,7 +2863,7 @@ function makeRoomMaterial(darkUrl, litUrl, normUrl, roughUrl, sharedUniforms, op
         '#ifdef USE_MAP',
         '  vec4 swEmD = mapTexelToLinear( texture2D( map, vUv ) );',
         '  vec4 swEmL = mapTexelToLinear( texture2D( uLitMap, vUv ) );',
-        '  totalEmissiveRadiance *= mix( swEmD.rgb, swEmL.rgb, uPowerMix ) * mix( 0.48, 0.78, uPowerMix );',
+        '  totalEmissiveRadiance *= mix( swEmD.rgb, swEmL.rgb, uPowerMix ) * mix( 0.68, 0.86, uPowerMix );',
         '#endif'
       ].join('\n')
     );
@@ -2828,9 +2875,9 @@ function makeRoomMaterial(darkUrl, litUrl, normUrl, roughUrl, sharedUniforms, op
   return mat;
 }
 
-// Compute exact camera basis & place either a full 16:9 room plate or a UV-cropped Blender foreground cutout
+// Compute exact camera basis & place either a full room plate (16:9 or 21:9) or a UV-cropped Blender foreground cutout
 // so every painted pixel maps back onto its exact 3D Blender ray with zero perspective drift!
-function placeFrustumPlane(camPosArr, lookAtArr, distAlongRay, mat, uvBox) {
+function placeFrustumPlane(camPosArr, lookAtArr, distAlongRay, mat, uvBox, aspect) {
   var C = new T.Vector3(camPosArr[0], camPosArr[1], camPosArr[2]);
   var L = new T.Vector3(lookAtArr[0], lookAtArr[1], lookAtArr[2]);
   var F = L.clone().sub(C).normalize();
@@ -2839,7 +2886,7 @@ function placeFrustumPlane(camPosArr, lookAtArr, distAlongRay, mat, uvBox) {
   var U = new T.Vector3().crossVectors(R, F).normalize();
 
   var fullH = 2.0 * distAlongRay * TAN_HALF_FOV;
-  var fullW = fullH * (16.0 / 9.0);
+  var fullW = fullH * (aspect || (16.0 / 9.0));
 
   var u0 = uvBox ? uvBox.u0 : 0.0, u1 = uvBox ? uvBox.u1 : 1.0;
   var v0 = uvBox ? uvBox.v0 : 0.0, v1 = uvBox ? uvBox.v1 : 1.0;
@@ -3010,8 +3057,8 @@ var ROOM_DEFS = {
       },
       {
         id: 'to_rear_hall', dir: 'back', x: 1.75, z: -1.68, radius: 1.05, autoWalk: false,
-        targetRoom: null, comingSoon: 'The Rear Hall & Main Foyer wing opens next as we expand the mansion.',
-        label: 'E · Ajar Door to Rear Hall', spillColor: 0x9ec0dc
+        targetRoom: 'rear_hall', spawnX: -4.55, spawnZ: -1.45, spawnYaw: 0.0,
+        label: 'E · Enter The Rear Hall', spillColor: 0x9ec0dc
       }
     ],
     exitHint: '↑ Rear Hall · Kitchen →'
@@ -3137,6 +3184,283 @@ var ROOM_DEFS = {
       }
     ],
     exitHint: '← Cellar Stairs · ↑ Wine Cellar'
+  },
+
+  // ============================================================================
+  // GRAND MAIN FLOOR WING — 6 LARGE 21:9 CINEMASCOPE 1:1 METRIC MANSION ROOMS
+  // ============================================================================
+  rear_hall: {
+    id: 'rear_hall',
+    name: 'The Rear Hall',
+    surface: 'wood',
+    inCellar: false,
+    aspect: 21 / 9,
+    camPos: [0.0, 2.65, 11.90],
+    lookAt: [0.0, 1.65, -0.35],
+    camPan: 1.25,
+    panGain: 0.18,
+    plateDist: 14.35,
+    assets: 'rear_hall',
+    fgCutout: {
+      assets: 'rear_hall_fg',
+      dist: 11.75,
+      uv: { u0: 0.30095, u1: 0.41238, v0: 0.22444, v1: 0.42444 }
+    },
+    bounds: { xMin: -7.05, xMax: 7.05, zMin: -1.95, zMax: 1.85 },
+    powerLights: [
+      { pos: [-3.8, 3.05, -0.25], maxI: 2.7, dist: 14, col: 0xffa64c },
+      { pos: [ 0.0, 3.05, -0.25], maxI: 2.8, dist: 14, col: 0xffa64c },
+      { pos: [ 3.8, 3.05, -0.25], maxI: 2.7, dist: 14, col: 0xffa64c }
+    ],
+    obstacles: [
+      { id: 'tea_trolley', x0: -2.92, x1: -1.58, z0: -0.22, z1: 0.50, topY: 0.80, blocksLOS: true, label: 'Tea Trolley' },
+      { id: 'hall_bench',  x0:  1.62, x1:  3.08, z0: -2.02, z1: -1.52, topY: 0.48, blocksLOS: false, label: 'Hall Bench' }
+    ],
+    hideSpots: [
+      { id: 'trolley_shadow', x0: -3.10, x1: -1.45, z0: -1.35, z1: -0.26, label: 'Behind Tea Trolley' }
+    ],
+    exits: [
+      {
+        id: 'to_dining', dir: 'left', x: -6.88, z: 0.0, radius: 1.0, autoWalk: true,
+        targetRoom: 'dining', spawnX: 6.45, spawnZ: 0.15, spawnYaw: -1.57,
+        label: 'E · Enter Grand Dining Room', spillColor: 0x8bb4d8
+      },
+      {
+        id: 'to_mudroom', dir: 'back', x: -4.55, z: -1.85, radius: 1.05, autoWalk: false,
+        targetRoom: 'mudroom', spawnX: 1.75, spawnZ: -1.15, spawnYaw: 0.0,
+        label: 'E · Return to The Mudroom', spillColor: 0x9ec0dc
+      },
+      {
+        id: 'to_foyer', dir: 'back', x: 0.0, z: -1.85, radius: 1.25, autoWalk: false,
+        targetRoom: 'foyer', spawnX: 0.0, spawnZ: -1.65, spawnYaw: 0.0,
+        label: 'E · Enter The Grand Foyer', spillColor: 0x96bede
+      },
+      {
+        id: 'to_solarium', dir: 'right', x: 6.88, z: 0.0, radius: 1.0, autoWalk: true,
+        targetRoom: 'solarium', spawnX: -6.20, spawnZ: 0.10, spawnYaw: 1.57,
+        label: 'E · Enter The Storm Solarium', spillColor: 0x76b0d6
+      }
+    ],
+    exitHint: '← Dining · ↑ Mudroom / Grand Foyer · Solarium →'
+  },
+
+  foyer: {
+    id: 'foyer',
+    name: 'The Grand Foyer',
+    surface: 'marble',
+    inCellar: false,
+    aspect: 21 / 9,
+    hasFoyerStairs: true,
+    camPos: [0.0, 3.05, 13.40],
+    lookAt: [0.0, 2.05, -0.40],
+    camPan: 1.35,
+    panGain: 0.18,
+    plateDist: 16.05,
+    assets: 'foyer',
+    fgCutout: {
+      assets: 'foyer_fg',
+      dist: 14.22,
+      uv: { u0: 0.57238, u1: 0.91238, v0: 0.23111, v1: 0.74000 }
+    },
+    bounds: { xMin: -7.75, xMax: 7.75, zMin: -2.18, zMax: 2.10 },
+    getFloorY: function (x, z) {
+      if (typeof z === 'number' && z < -0.78 && x > 1.50) {
+        if (x <= 1.70) return 0.0;
+        if (x >= 5.60) return 2.75;
+        return 2.75 * ((x - 1.70) / 3.90);
+      }
+      return 0.0;
+    },
+    powerLights: [
+      { pos: [ 0.0, 3.85,  0.0], maxI: 3.6, dist: 18, col: 0xffad54 },
+      { pos: [-4.2, 2.60, -1.2], maxI: 2.2, dist: 12, col: 0xffa048 },
+      { pos: [ 4.5, 3.80, -1.2], maxI: 2.2, dist: 12, col: 0xffa048 }
+    ],
+    obstacles: [
+      { id: 'mirror_console', x0: -4.92, x1: -3.48, z0: -2.25, z1: -1.80, topY: 0.80, blocksLOS: false, label: 'Mirror Console' }
+    ],
+    hideSpots: [
+      { id: 'coat_closet', x0: -6.70, x1: -5.35, z0: -2.20, z1: -1.30, label: 'Coat Closet Shadow' }
+    ],
+    exits: [
+      {
+        id: 'to_gallery', dir: 'left', x: -7.58, z: 0.15, radius: 1.05, autoWalk: true,
+        targetRoom: 'gallery', spawnX: 6.70, spawnZ: 0.15, spawnYaw: -1.57,
+        label: 'E · Enter The Portrait Gallery', spillColor: 0x8db6d8
+      },
+      {
+        id: 'to_rear_hall', dir: 'back', x: 0.0, z: -2.05, radius: 1.25, autoWalk: false,
+        targetRoom: 'rear_hall', spawnX: 0.0, spawnZ: -1.35, spawnYaw: 0.0,
+        label: 'E · Return to The Rear Hall', spillColor: 0x90b8da
+      },
+      {
+        id: 'to_library', dir: 'right', x: 7.58, z: 0.15, radius: 1.05, autoWalk: true,
+        targetRoom: 'library', spawnX: -6.50, spawnZ: 0.15, spawnYaw: 1.57,
+        label: 'E · Enter The Two-Story Library', spillColor: 0x94b8d6
+      }
+    ],
+    exitHint: '← Gallery · ↑ Rear Hall · ↗ Grand Staircase · Library →'
+  },
+
+  gallery: {
+    id: 'gallery',
+    name: 'The Portrait Gallery',
+    surface: 'wood',
+    inCellar: false,
+    aspect: 21 / 9,
+    camPos: [0.0, 2.75, 12.60],
+    lookAt: [0.0, 1.75, -0.35],
+    camPan: 1.25,
+    panGain: 0.18,
+    plateDist: 15.10,
+    assets: 'gallery',
+    fgCutout: {
+      assets: 'gallery_fg',
+      dist: 12.48,
+      uv: { u0: 0.24381, u1: 0.73619, v0: 0.22000, v1: 0.47333 }
+    },
+    bounds: { xMin: -7.25, xMax: 7.55, zMin: -2.02, zMax: 1.90 },
+    powerLights: [
+      { pos: [-4.65, 3.25, -1.65], maxI: 2.4, dist: 12, col: 0xffac52 },
+      { pos: [-1.55, 3.25, -1.65], maxI: 2.4, dist: 12, col: 0xffac52 },
+      { pos: [ 1.55, 3.25, -1.65], maxI: 2.4, dist: 12, col: 0xffac52 },
+      { pos: [ 4.65, 3.25, -1.65], maxI: 2.4, dist: 12, col: 0xffac52 }
+    ],
+    obstacles: [
+      { id: 'grand_piano',   x0: -3.98, x1: -1.72, z0: -0.58, z1: 0.68, topY: 0.96, blocksLOS: true, label: 'Grand Piano' },
+      { id: 'velvet_settee', x0:  1.60, x1:  3.70, z0: -0.26, z1: 0.56, topY: 0.50, blocksLOS: true, label: 'Velvet Settee' }
+    ],
+    hideSpots: [
+      { id: 'behind_piano',  x0: -4.15, x1: -1.55, z0: -1.95, z1: -0.62, label: 'Behind Grand Piano' },
+      { id: 'behind_settee', x0:  1.45, x1:  3.85, z0: -1.95, z1: -0.30, label: 'Behind Velvet Settee' }
+    ],
+    exits: [
+      {
+        id: 'to_foyer', dir: 'right', x: 7.38, z: 0.0, radius: 1.05, autoWalk: true,
+        targetRoom: 'foyer', spawnX: -6.80, spawnZ: 0.15, spawnYaw: 1.57,
+        label: 'E · Return to The Grand Foyer', spillColor: 0x90b8da
+      }
+    ],
+    exitHint: '4 Family Portraits · Grand Piano · Grand Foyer →'
+  },
+
+  library: {
+    id: 'library',
+    name: 'The Two-Story Library',
+    surface: 'wood',
+    inCellar: false,
+    aspect: 21 / 9,
+    camPos: [0.0, 2.88, 12.80],
+    lookAt: [0.0, 1.92, -0.35],
+    camPan: 1.25,
+    panGain: 0.18,
+    plateDist: 15.35,
+    assets: 'library',
+    fgCutout: {
+      assets: 'library_fg',
+      dist: 12.68,
+      uv: { u0: 0.42857, u1: 0.62000, v0: 0.20222, v1: 0.43333 }
+    },
+    bounds: { xMin: -7.35, xMax: 7.05, zMin: -1.98, zMax: 2.00 },
+    powerLights: [
+      { pos: [ 0.0, 3.65,  0.0], maxI: 3.4, dist: 16, col: 0xffa64a },
+      { pos: [ 0.0, 0.95, -1.8], maxI: 2.8, dist: 10, col: 0xff6e28 }
+    ],
+    obstacles: [
+      { id: 'reading_desk',   x0: -1.05, x1:  1.35, z0: -0.45, z1: 0.60, topY: 0.78, blocksLOS: true, label: 'Mahogany Reading Desk' },
+      { id: 'library_ladder', x0: -4.05, x1: -3.25, z0: -1.92, z1: -1.25, topY: 1.55, blocksLOS: false, label: 'Rolling Library Ladder' }
+    ],
+    hideSpots: [
+      { id: 'behind_desk', x0: -1.25, x1: 1.55, z0: -1.75, z1: -0.50, label: 'Behind Reading Desk' }
+    ],
+    exits: [
+      {
+        id: 'to_foyer', dir: 'left', x: -7.18, z: 0.0, radius: 1.05, autoWalk: true,
+        targetRoom: 'foyer', spawnX: 6.75, spawnZ: 0.25, spawnYaw: -1.57,
+        label: 'E · Return to The Grand Foyer', spillColor: 0x90b8da
+      }
+    ],
+    exitHint: '← Grand Foyer · Rolling Ladder · Household Ledger'
+  },
+
+  dining: {
+    id: 'dining',
+    name: 'The Grand Dining Room',
+    surface: 'wood',
+    inCellar: false,
+    aspect: 21 / 9,
+    camPos: [0.0, 2.75, 12.60],
+    lookAt: [0.0, 1.72, -0.35],
+    camPan: 1.25,
+    panGain: 0.18,
+    plateDist: 15.15,
+    assets: 'dining',
+    fgCutout: {
+      assets: 'dining_fg',
+      dist: 12.48,
+      uv: { u0: 0.33905, u1: 0.66095, v0: 0.23556, v1: 0.45333 }
+    },
+    bounds: { xMin: -7.10, xMax: 7.35, zMin: -2.02, zMax: 2.00 },
+    powerLights: [
+      { pos: [ 0.0, 3.25,  0.1], maxI: 3.4, dist: 16, col: 0xffaa50 },
+      { pos: [-4.2, 2.60, -1.1], maxI: 1.8, dist: 11, col: 0xffa048 },
+      { pos: [ 4.2, 2.60, -1.1], maxI: 1.8, dist: 11, col: 0xffa048 }
+    ],
+    obstacles: [
+      { id: 'banquet_table', x0: -2.45, x1: 2.45, z0: -0.68, z1: 0.88, topY: 0.78, blocksLOS: true, label: 'Banquet Table' }
+    ],
+    hideSpots: [
+      { id: 'behind_banquet', x0: -2.65, x1: 2.65, z0: -1.95, z1: -0.74, label: 'Behind Banquet Table' }
+    ],
+    exits: [
+      {
+        id: 'to_rear_hall', dir: 'right', x: 7.18, z: 0.0, radius: 1.05, autoWalk: true,
+        targetRoom: 'rear_hall', spawnX: -6.10, spawnZ: 0.05, spawnYaw: 1.57,
+        label: 'E · Return to The Rear Hall', spillColor: 0x90b8da
+      }
+    ],
+    exitHint: 'Dumbwaiter · Service Bell · Rear Hall →'
+  },
+
+  solarium: {
+    id: 'solarium',
+    name: 'The Storm Solarium',
+    surface: 'stone',
+    inCellar: false,
+    aspect: 21 / 9,
+    camPos: [0.0, 2.75, 12.20],
+    lookAt: [0.0, 1.72, -0.35],
+    camPan: 1.20,
+    panGain: 0.18,
+    plateDist: 14.65,
+    assets: 'solarium',
+    fgCutout: {
+      assets: 'solarium_fg',
+      dist: 12.08,
+      uv: { u0: 0.37810, u1: 0.73429, v0: 0.21778, v1: 0.44444 }
+    },
+    bounds: { xMin: -7.05, xMax: 6.85, zMin: -1.92, zMax: 1.90 },
+    powerLights: [
+      { pos: [-4.0, 2.75, -1.8], maxI: 2.4, dist: 12, col: 0xffa84c },
+      { pos: [ 0.0, 2.75, -1.8], maxI: 2.6, dist: 12, col: 0xffa84c },
+      { pos: [ 4.0, 2.75, -1.8], maxI: 2.4, dist: 12, col: 0xffa84c }
+    ],
+    obstacles: [
+      { id: 'wicker_table', x0: -1.78, x1: 0.08, z0: -0.38, z1: 0.58, topY: 0.76, blocksLOS: true, label: 'Wicker Conservatory Table' },
+      { id: 'garden_bench', x0:  1.72, x1: 3.58, z0: -0.18, z1: 0.48, topY: 0.48, blocksLOS: true, label: 'Wicker Garden Bench' }
+    ],
+    hideSpots: [
+      { id: 'behind_wicker', x0: -1.95, x1: 0.25, z0: -1.85, z1: -0.44, label: 'Behind Wicker Table' },
+      { id: 'behind_bench',  x0:  1.55, x1: 3.75, z0: -1.85, z1: -0.24, label: 'Behind Garden Bench' }
+    ],
+    exits: [
+      {
+        id: 'to_rear_hall', dir: 'left', x: -6.88, z: 0.0, radius: 1.05, autoWalk: true,
+        targetRoom: 'rear_hall', spawnX: 6.10, spawnZ: 0.05, spawnYaw: -1.57,
+        label: 'E · Return to The Rear Hall', spillColor: 0x8db6d8
+      }
+    ],
+    exitHint: '← Rear Hall · Sealed Iron Garden Doors'
   }
 };
 
@@ -3191,7 +3515,10 @@ function build(scene) {
   // Build every room into its own toggleable THREE.Group
   var props = {};
   var gatePivot = null, leverPivot = null, breakerLedMat = null, keySpark = null, matchGlint = null;
+  var mirrorClueMat = null, ledgerGlint = null, bellGlint = null;
+  var portraitLights = [];
   var rainGeo = null, rainSeeds = [];
+  var solRainGeo = null, solRainSeeds = [];
   var dustGeo = null, dustSeeds = [];
   var splashGeo = null, splashVel = [], splashCount = 32;
 
@@ -3204,7 +3531,7 @@ function build(scene) {
     roomGroups[rid] = rg;
     powerLightsByRoom[rid] = [];
 
-    // 1. Exact Frustum-Locked Back Plate
+    // 1. Exact Frustum-Locked Back Plate (16:9 or 21:9)
     var rMat = makeRoomMaterial(
       'assets/rooms/' + def.assets + '_dark.webp',
       'assets/rooms/' + def.assets + '_lit.webp',
@@ -3213,10 +3540,10 @@ function build(scene) {
       shared
     );
     extraDisposables.push(rMat);
-    var backPlane = placeFrustumPlane(def.camPos, def.lookAt, def.plateDist, rMat, null);
+    var backPlane = placeFrustumPlane(def.camPos, def.lookAt, def.plateDist, rMat, null, def.aspect);
     rg.add(backPlane);
 
-    // 2. Exact Frustum-Locked Blender Foreground Cutout (Kitchen Island / Stairway Balustrade!)
+    // 2. Exact Frustum-Locked Blender Foreground Cutout (Kitchen Island / Stair Balustrade / Piano / Desk / Banquet!)
     if (def.fgCutout) {
       var fgMat = makeRoomMaterial(
         'assets/rooms/' + def.fgCutout.assets + '_dark.webp',
@@ -3227,7 +3554,7 @@ function build(scene) {
         { transparent: true, alphaTest: 0.34 }
       );
       extraDisposables.push(fgMat);
-      var fgPlane = placeFrustumPlane(def.camPos, def.lookAt, def.fgCutout.dist, fgMat, def.fgCutout.uv);
+      var fgPlane = placeFrustumPlane(def.camPos, def.lookAt, def.fgCutout.dist, fgMat, def.fgCutout.uv, def.aspect);
       rg.add(fgPlane);
     }
 
@@ -3266,7 +3593,9 @@ function build(scene) {
       wPlane.position.set(0.0, -0.34, 0.0);
       rg.add(wPlane);
     } else {
-      var flShadow = new T.Mesh(new T.PlaneGeometry(10.6, 4.4), shadowFloorMat);
+      var flW = def.aspect > 2.0 ? 17.0 : 10.6;
+      var flD = def.aspect > 2.0 ? 5.4 : 4.4;
+      var flShadow = new T.Mesh(new T.PlaneGeometry(flW, flD), shadowFloorMat);
       flShadow.rotation.x = -Math.PI / 2;
       flShadow.position.set(0.0, 0.004, 0.0);
       flShadow.receiveShadow = true;
@@ -3428,6 +3757,84 @@ function build(scene) {
   splashGeo.setAttribute('position', new T.BufferAttribute(splashPos, 3));
   celG.add(new T.Points(splashGeo, new T.PointsMaterial({ color: 0xb7d4e6, size: 0.075, transparent: true, opacity: 0.74 })));
 
+  // ---- GRAND MAIN FLOOR WING INTERACTIVE PROPS & DIEGETIC CLUES ----
+
+  // FOYER: Ghostly condensation clue on the Fogged Victorian Mirror (ONLY visible when lantern is OFF!)
+  var foyG = roomGroups.foyer;
+  var mCanvas = document.createElement('canvas');
+  mCanvas.width = 256; mCanvas.height = 384;
+  var mCtx = mCanvas.getContext('2d');
+  mCtx.clearRect(0, 0, 256, 384);
+  mCtx.fillStyle = 'rgba(155, 224, 238, 0.92)';
+  mCtx.textAlign = 'center';
+  mCtx.font = '600 62px Georgia, serif';
+  mCtx.fillText('4 · 2 · 0', 128, 165);
+  mCtx.font = '500 22px Georgia, serif';
+  mCtx.fillStyle = 'rgba(165, 228, 240, 0.78)';
+  mCtx.fillText('FIND THE LEDGER', 128, 228);
+  mCtx.font = 'italic 18px Georgia, serif';
+  mCtx.fillText('— Library —', 128, 260);
+  var mirrorTex = new T.CanvasTexture(mCanvas);
+  mirrorClueMat = new T.MeshBasicMaterial({
+    map: mirrorTex, transparent: true, opacity: 0.0, depthWrite: false, blending: T.AdditiveBlending
+  });
+  extraDisposables.push(mirrorClueMat);
+  var mirrorClueMesh = new T.Mesh(new T.PlaneGeometry(1.06, 1.56), mirrorClueMat);
+  mirrorClueMesh.position.set(-4.20, 1.72, -2.30);
+  foyG.add(mirrorClueMesh);
+
+  // Shadow catchers on Foyer Grand Staircase ramp & 2nd-floor balcony
+  var fStairLen = Math.hypot(3.90, 2.75);
+  var fStairAng = Math.atan2(2.75, 3.90);
+  var fRampSh = new T.Mesh(new T.PlaneGeometry(fStairLen, 1.45), shadowFloorMat);
+  fRampSh.rotation.x = -Math.PI / 2;
+  fRampSh.rotation.y = -fStairAng;
+  fRampSh.position.set(3.65, 1.38, -1.55);
+  fRampSh.receiveShadow = true;
+  foyG.add(fRampSh);
+  var fBalcSh = new T.Mesh(new T.PlaneGeometry(2.30, 1.65), shadowFloorMat);
+  fBalcSh.rotation.x = -Math.PI / 2;
+  fBalcSh.position.set(6.75, 2.754, -1.55);
+  fBalcSh.receiveShadow = true;
+  foyG.add(fBalcSh);
+
+  // PORTRAIT GALLERY: 4 individually switchable brass picture lights over the 4 family portraits
+  var galG = roomGroups.gallery;
+  [-4.65, -1.55, 1.55, 4.65].forEach(function (px) {
+    var pLight = new T.PointLight(0xffb456, 0.0, 5.5, 1.65);
+    pLight.position.set(px, 3.12, -1.78);
+    galG.add(pLight);
+    portraitLights.push(pLight);
+  });
+
+  // LIBRARY: Subtle brass glint over the Open Household Ledger on the Mahogany Reading Desk
+  var libG = roomGroups.library;
+  ledgerGlint = new T.Mesh(new T.SphereGeometry(0.028, 8, 8), glintMat);
+  ledgerGlint.position.set(0.15, 0.89, 0.08);
+  libG.add(ledgerGlint);
+
+  // DINING ROOM: Subtle brass glint on the Crimson Tassel Service Bell Cord
+  var dinG = roomGroups.dining;
+  bellGlint = new T.Mesh(new T.SphereGeometry(0.028, 8, 8), glintMat);
+  bellGlint.position.set(2.35, 1.18, -2.18);
+  dinG.add(bellGlint);
+
+  // SOLARIUM: Storm-lashed conservatory rain streaks across the glass panes
+  var solG = roomGroups.solarium;
+  var solRainCount = 110;
+  var solRainPos = new Float32Array(solRainCount * 2 * 3);
+  for (var sri = 0; sri < solRainCount; sri++) {
+    solRainSeeds.push({
+      x: -6.8 + Math.random() * 13.6,
+      y: 1.0 + Math.random() * 3.4,
+      z: -2.28 + Math.random() * 0.20,
+      spd: 6.2 + Math.random() * 2.8
+    });
+  }
+  solRainGeo = new T.BufferGeometry();
+  solRainGeo.setAttribute('position', new T.BufferAttribute(solRainPos, 3));
+  solG.add(new T.LineSegments(solRainGeo, new T.LineBasicMaterial({ color: 0x8bb0cc, transparent: true, opacity: 0.38 })));
+
   // Global floating atmospheric dust motes inside active room
   var dustCount = 70;
   var dustPos = new Float32Array(dustCount * 3);
@@ -3456,9 +3863,9 @@ function build(scene) {
     return ROOM_DEFS[rid || activeRoomId];
   }
 
-  function getFloorY(x, rid) {
+  function getFloorY(x, rid, z) {
     var rd = getRoomDef(rid);
-    if (rd.getFloorY) return rd.getFloorY(x);
+    if (rd.getFloorY) return rd.getFloorY(x, z);
     if (rd.hasWaterBasin && x > rd.waterBasin.x0 && x < rd.waterBasin.x1) return rd.waterBasin.waterY;
     return 0.0;
   }
@@ -3472,6 +3879,19 @@ function build(scene) {
 
     if (roomId === 'kitchen' && !state.gateOpen && x > 4.42) {
       x = 4.42;
+    }
+
+    // Foyer Grand Staircase balustrade separation: enter/exit stairs cleanly at the foot (x <= 2.15)
+    if (rd.hasFoyerStairs) {
+      var railZ = -0.80;
+      if (x > 2.15) {
+        if (prevZ >= railZ && z < railZ + 0.14) z = railZ + 0.14;
+        else if (prevZ < railZ && z > railZ - 0.16) z = railZ - 0.16;
+      }
+      // Keep walkers from walking under the low closed stair panelling on ground floor (x > 2.1, z < -0.78 already blocked above)
+      if (prevZ < railZ && x > 1.75) {
+        z = Math.max(-2.05, Math.min(railZ - 0.16, z));
+      }
     }
 
     // Cellar water basin edges keep walkers cleanly on West Pier or East Pier
@@ -3619,7 +4039,7 @@ function build(scene) {
       rainGeo.attributes.position.needsUpdate = true;
     }
 
-    // Storm lightning flash outside mudroom
+    // Storm lightning flash outside mudroom & solarium conservatory
     lightningTimer -= dt;
     if (lightningTimer <= 0) {
       lightningTimer = 11.0 + Math.random() * 9.0;
@@ -3629,9 +4049,51 @@ function build(scene) {
     if (lightningBurst > 0) {
       lightningBurst = Math.max(0, lightningBurst - dt * 2.5);
       var pulse = lightningBurst > 0.65 ? 1.0 : (lightningBurst > 0.45 ? 0.25 : lightningBurst * 1.6);
-      stormFlashLight.intensity = (activeRoomId === 'mudroom' ? 5.8 : 0.8) * pulse;
+      var lMult = (activeRoomId === 'mudroom' || activeRoomId === 'solarium') ? 5.8 : 0.8;
+      stormFlashLight.intensity = lMult * pulse;
     } else {
       stormFlashLight.intensity = 0;
+    }
+
+    // Rain inside Solarium glass conservatory
+    if (activeRoomId === 'solarium' && solRainGeo) {
+      var srArr = solRainGeo.attributes.position.array;
+      for (var sri = 0; sri < solRainSeeds.length; sri++) {
+        var srs = solRainSeeds[sri];
+        srs.y -= srs.spd * dt;
+        srs.x -= 0.95 * dt;
+        if (srs.y < 0.92) {
+          srs.y = 4.40;
+          srs.x = -6.8 + Math.random() * 13.6;
+        }
+        var si6 = sri * 6;
+        srArr[si6] = srs.x; srArr[si6 + 1] = srs.y; srArr[si6 + 2] = srs.z;
+        srArr[si6 + 3] = srs.x + 0.05; srArr[si6 + 4] = srs.y + 0.26; srArr[si6 + 5] = srs.z;
+      }
+      solRainGeo.attributes.position.needsUpdate = true;
+    }
+
+    // Foyer Fogged Mirror frost clue glows ONLY when lantern is OFF & power is OFF!
+    if (mirrorClueMat) {
+      var showMirror = (activeRoomId === 'foyer') && !state.lightOn && !state.powered;
+      var targetOp = showMirror ? (0.76 + 0.14 * Math.sin(elapsed * 2.1)) : 0.0;
+      mirrorClueMat.opacity += (targetOp - mirrorClueMat.opacity) * Math.min(1, dt * 4.5);
+    }
+
+    // Portrait Gallery individually toggled brass picture lights
+    if (portraitLights.length === 4 && state.portraitsLit) {
+      for (var pi = 0; pi < 4; pi++) {
+        var pTarget = (activeRoomId === 'gallery' && state.portraitsLit[pi]) ? 2.45 : 0.0;
+        portraitLights[pi].intensity += (pTarget - portraitLights[pi].intensity) * Math.min(1, dt * 7.0);
+      }
+    }
+
+    if (ledgerGlint) {
+      ledgerGlint.visible = !state.readLedger;
+      if (ledgerGlint.visible) ledgerGlint.scale.setScalar(0.85 + 0.32 * Math.sin(elapsed * 4.5));
+    }
+    if (bellGlint) {
+      bellGlint.scale.setScalar(0.82 + 0.30 * Math.sin(elapsed * 3.8 + 0.7));
     }
 
     // Dust drift
@@ -3821,7 +4283,13 @@ function startPrototype(opts) {
     flashCooldown: 0,
     flashBurst: 0,
     grazeCooldown: 0,
-    sayTimer: 0
+    sayTimer: 0,
+    readLedger: false,
+    portraitsLit: [false, false, false, false],
+    portraitSolved: false,
+    pianoPlayed: false,
+    bellRung: false,
+    mirrorChecked: false
   };
 
   // True 1:1 metric cast with Cam's +8% height boost (Hero ~1.80m / 5'11", Dog ~0.73m, Ghosts ~1.90m)
@@ -3838,7 +4306,7 @@ function startPrototype(opts) {
   hero.group.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
   scene.add(hero.group);
 
-  var lanternBounce = new T.PointLight(0xff9b44, 0, 11.5, 1.45);
+  var lanternBounce = new T.PointLight(0xff9b44, 0, 15.5, 1.38);
   scene.add(lanternBounce);
 
   var cameraFlashLight = new T.PointLight(0xfff4df, 0, 20, 1.15);
@@ -3893,6 +4361,69 @@ function startPrototype(opts) {
       barkStunTimer: 0,
       dissolvedTimer: 0,
       minX: -2.55, maxX: 2.55, minZ: -1.55, maxZ: 1.35
+    },
+    {
+      id: 'maid',
+      roomId: 'gallery',
+      inst: S.Ghost.build({ toon: false }, 'maid'),
+      x: -0.45, y: 0.0, z: 1.25,
+      yaw: -1.57,
+      state: 'glide',
+      aiMode: 'patrol',
+      investX: 0.0, investZ: 0.0, investTimer: 0,
+      waypoints: [
+        { x: -5.40, z: -1.35 },
+        { x:  5.40, z: -1.35 },
+        { x:  5.40, z:  1.35 },
+        { x: -5.40, z:  1.35 }
+      ],
+      wpIdx: 0,
+      pauseTimer: 0,
+      barkStunTimer: 0,
+      dissolvedTimer: 0,
+      minX: -6.40, maxX: 6.40, minZ: -1.75, maxZ: 1.65
+    },
+    {
+      id: 'butler',
+      roomId: 'dining',
+      inst: S.Ghost.build({ toon: false }, 'butler'),
+      x: -3.85, y: 0.0, z: 1.35,
+      yaw: 1.57,
+      state: 'glide',
+      aiMode: 'patrol',
+      investX: 0.0, investZ: 0.0, investTimer: 0,
+      waypoints: [
+        { x: -4.60, z: -1.45 },
+        { x:  4.60, z: -1.45 },
+        { x:  4.60, z:  1.48 },
+        { x: -4.60, z:  1.48 }
+      ],
+      wpIdx: 0,
+      pauseTimer: 0,
+      barkStunTimer: 0,
+      dissolvedTimer: 0,
+      minX: -6.20, maxX: 6.20, minZ: -1.80, maxZ: 1.75
+    },
+    {
+      id: 'groundskeeper',
+      roomId: 'solarium',
+      inst: S.Ghost.build({ toon: false }, 'groundskeeper'),
+      x: 4.55, y: 0.0, z: 1.15,
+      yaw: -1.57,
+      state: 'glide',
+      aiMode: 'patrol',
+      investX: 0.0, investZ: 0.0, investTimer: 0,
+      waypoints: [
+        { x: -4.60, z: -1.35 },
+        { x:  4.80, z: -1.35 },
+        { x:  4.80, z:  1.35 },
+        { x: -4.60, z:  1.35 }
+      ],
+      wpIdx: 0,
+      pauseTimer: 0,
+      barkStunTimer: 0,
+      dissolvedTimer: 0,
+      minX: -6.00, maxX: 6.00, minZ: -1.65, maxZ: 1.65
     }
   ];
   ghosts.forEach(function (g) {
@@ -3958,12 +4489,21 @@ function startPrototype(opts) {
     }
   }
 
+  function computeCamPan(rd) {
+    var plateAspect = rd.aspect || (16 / 9);
+    var extraHalf = Math.max(0, (plateAspect - Math.max(1.2, camera.aspect)) * rd.camPos[2] * Math.tan(16 * Math.PI / 180) * 0.88);
+    var effPan = plateAspect > 2.0 ? Math.min(rd.camPan, Math.max(0.60, extraHalf)) : rd.camPan;
+    return Math.max(-effPan, Math.min(effPan, hx * (rd.panGain || 0.14)));
+  }
+
   function snapCameraToRoom(rid) {
     var rd = stage.getRoomDef(rid);
     var aspectPad = Math.min(1.22, 1.0 + Math.max(0, ((16 / 9) / Math.max(0.95, camera.aspect)) - 1.0) * 0.62);
-    var pan = Math.max(-rd.camPan, Math.min(rd.camPan, hx * 0.14));
-    camPos.set(rd.camPos[0] + pan, rd.camPos[1], (rd.camPos[2] + hz * 0.14) * aspectPad);
-    camLook.set(rd.lookAt[0] + pan * 0.72, rd.lookAt[1], rd.lookAt[2]);
+    var pan = computeCamPan(rd);
+    var lookTrack = (rd.aspect && rd.aspect > 2.0) ? 0.90 : 0.72;
+    var yLift = (rd.hasFoyerStairs && hy > 0.35) ? Math.min(0.65, hy * 0.24) : 0.0;
+    camPos.set(rd.camPos[0] + pan, rd.camPos[1] + yLift, (rd.camPos[2] + hz * 0.14) * aspectPad);
+    camLook.set(rd.lookAt[0] + pan * lookTrack, rd.lookAt[1] + yLift * 0.85, rd.lookAt[2]);
     camera.position.copy(camPos);
     camera.lookAt(camLook);
   }
@@ -3977,14 +4517,14 @@ function startPrototype(opts) {
     stage.setActiveRoom(rid);
 
     hx = sx; hz = sz; hvx = 0; hvz = 0;
-    hy = stage.getFloorY(hx, rid);
+    hy = stage.getFloorY(hx, rid, hz);
     if (typeof syaw === 'number') hyaw = syaw;
 
     // Place German Shepherd cleanly behind Hero inside the new room
     var dogBehindX = hx - Math.sin(hyaw) * 0.95;
     var dogBehindZ = hz - Math.cos(hyaw) * 0.45;
     var dRes = stage.resolveWalkPos(rid, hx, hz, dogBehindX, dogBehindZ, { gateOpen: state.gateOpen, perchId: null }, 0.25);
-    dx = dRes.x; dz = dRes.z; dy = stage.getFloorY(dx, rid); dyaw = hyaw;
+    dx = dRes.x; dz = dRes.z; dy = stage.getFloorY(dx, rid, dz); dyaw = hyaw;
 
     ghosts.forEach(function (g) {
       g.inst.group.visible = (g.roomId === rid) && !state.powered;
@@ -4316,6 +4856,48 @@ function startPrototype(opts) {
       if (!state.powered && hx > 4.05 && Math.abs(hz - (-0.45)) < 1.35) {
         return { id: 'breaker', label: 'E · Throw Main Estate Breaker' };
       }
+    } else if (rid === 'rear_hall') {
+      if (Math.hypot(hx - (-2.60), hz - (-1.65)) < 1.15) return { id: 'pier_lamp', label: 'E · Inspect Pier Table Oil Lamp' };
+      if (Math.hypot(hx - 4.40, hz - (-1.65)) < 1.35) return { id: 'hall_window', label: 'E · Peer Through Hall Rain Window' };
+    } else if (rid === 'foyer') {
+      if (Math.hypot(hx - (-2.35), hz - (-1.85)) < 1.15 && hy < 0.5) return { id: 'foyer_clock', label: 'E · Examine Grandfather Clock (4:20)' };
+      if (Math.hypot(hx - (-4.20), hz - (-1.65)) < 1.30 && hy < 0.5) {
+        return { id: 'foyer_mirror', label: state.lightOn ? 'E · Inspect Fogged Mirror (Try Lantern Off)' : 'E · Read Frost Inscription in Mirror' };
+      }
+      if (Math.hypot(hx - (-6.05), hz - (-1.75)) < 1.15 && hy < 0.5) return { id: 'foyer_closet', label: 'E · Check Carved Coat Closet' };
+      if (hy > 2.2 && hx > 5.8) return { id: 'foyer_upper', label: 'E · Inspect Sealed 2nd-Floor Gallery Wing' };
+    } else if (rid === 'gallery') {
+      var pXs = [-4.65, -1.55, 1.55, 4.65];
+      var pNames = ['Patriarch Arthur Stillwater', 'Eleanor Stillwater', 'The Stillwater Twins', 'Captain Thomas Stillwater'];
+      for (var pi = 0; pi < 4; pi++) {
+        if (Math.hypot(hx - pXs[pi], hz - (-1.75)) < 1.18) {
+          return {
+            id: 'portrait', idx: pi,
+            label: (state.portraitsLit[pi] ? 'E · Dim Picture Light: ' : 'E · Switch On Picture Light: ') + pNames[pi]
+          };
+        }
+      }
+      if (Math.hypot(hx - (-3.75), hz - 0.05) < 1.35 && !state.perchId) {
+        return { id: 'play_piano', label: 'E · Strike Grand Piano Keys (Distracts Maid)' };
+      }
+    } else if (rid === 'library') {
+      if (Math.hypot(hx - 0.15, hz - 0.05) < 1.50) {
+        return { id: 'read_ledger', label: state.readLedger ? 'E · Re-read Stillwater Household Ledger' : 'E · Read Open Household Ledger' };
+      }
+      if (Math.hypot(hx - 1.72, hz - 0.10) < 1.10) {
+        return { id: 'spin_globe', label: 'E · Spin Antique Brass Globe' };
+      }
+    } else if (rid === 'dining') {
+      if (Math.hypot(hx - 2.35, hz - (-1.85)) < 1.25) {
+        return { id: 'ring_bell', label: 'E · Pull Service Bell Cord (Lures Butler)' };
+      }
+      if (Math.hypot(hx - (-6.05), hz - (-1.85)) < 1.25) {
+        return { id: 'dumbwaiter', label: 'E · Inspect Kitchen Dumbwaiter Hatch' };
+      }
+    } else if (rid === 'solarium') {
+      if (hx > 5.65 && Math.abs(hz) < 1.45) {
+        return { id: 'garden_doors', label: 'E · Inspect Chained Iron Garden Doors' };
+      }
     }
 
     // Doorway exits (especially Back-Wall doors & side thresholds!)
@@ -4399,6 +4981,83 @@ function startPrototype(opts) {
       say('Across! Throw the riveted electrical breaker cabinet on the east stone wall.', 5.8);
     } else if (act.id === 'breaker') {
       hero.playOnce('use_tool'); setPowerState(true);
+    } else if (act.id === 'pier_lamp') {
+      if (audio) audio.playTone('pickup');
+      say('Cold kerosene lamp beside the rear archway. Beyond the wide center doors lies the Grand Foyer.', 5.4);
+    } else if (act.id === 'hall_window') {
+      say('Rain sheets across the leaded glass. To the east glows the storm-lashed Solarium; west leads to the Dining Room.', 5.8);
+    } else if (act.id === 'foyer_clock') {
+      if (audio) audio.playTone('gate');
+      say('The Stillwater grandfather clock stopped dead at 4:20 — salt water still crusts the brass pendulum from Sept. 8, 1900.', 6.5);
+    } else if (act.id === 'foyer_mirror') {
+      state.mirrorChecked = true;
+      if (state.lightOn) {
+        say('Your brass lantern throws blind glare across the fogged silver glass. Cut the lantern (L) to read what hides in the frost.', 6.2);
+      } else {
+        if (audio) audio.playTone('pickup');
+        say('Traced through icy condensation from inside the glass: "4 · 2 · 0 — FIND THE LEDGER IN THE LIBRARY."', 7.0);
+      }
+    } else if (act.id === 'foyer_closet') {
+      say('Moth-eaten oilskin slickers hang in deep shadow. Crouch here (C) with your lantern off to vanish completely.', 5.4);
+    } else if (act.id === 'foyer_upper') {
+      if (audio) audio.playTone('gate');
+      say('The upper bedroom corridor is bolted from inside. From this walnut balcony you can survey the whole Grand Foyer below.', 6.0);
+    } else if (act.id === 'portrait') {
+      var pi = act.idx;
+      state.portraitsLit[pi] = !state.portraitsLit[pi];
+      if (audio) audio.playTone('pickup');
+      var allLit = state.portraitsLit.every(function (v) { return v; });
+      var lore = [
+        'Arthur Stillwater (1841–1900) — Galveston cotton factor who built this house on high pilings.',
+        'Eleanor Stillwater — her eyes seem to track the gallery whenever the brass lamp flickers.',
+        'Clara & Henry Stillwater — painted the spring before the September storm.',
+        'Captain Thomas Stillwater — brass plaque beneath reads: "THE HOUR THE CLOCKS STOPPED OPENS THE VAULT."'
+      ];
+      if (allLit && !state.portraitSolved) {
+        state.portraitSolved = true;
+        if (audio) audio.playBell();
+        say('All four brass portrait lamps burn warm gold! A brass chime echoes — "Check the Household Ledger in the East Library."', 7.2);
+      } else {
+        say(lore[pi], 5.8);
+      }
+    } else if (act.id === 'play_piano') {
+      state.pianoPlayed = true;
+      hero.playOnce('use_tool');
+      if (audio) audio.playPianoChord();
+      var maid = ghosts.find(function (g) { return g.id === 'maid'; });
+      if (maid && !state.powered && maid.dissolvedTimer <= 0) {
+        maid.aiMode = 'investigate';
+        maid.investX = -3.75; maid.investZ = 0.95; maid.investTimer = 6.5;
+        say('A haunting minor chord rings across the Gallery—drawing the Ghost Maid toward the ebony piano!', 6.0);
+      } else {
+        say('Damp felt hammers strike a hollow, lingering chord through the dusty gallery.', 5.0);
+      }
+    } else if (act.id === 'read_ledger') {
+      state.readLedger = true;
+      hero.playOnce('pick_up');
+      if (audio) audio.playTone('pickup');
+      say('HOUSEHOLD LEDGER — Sept. 8, 1900, 4:20 PM: "Surge broke the cellar bulkhead. Master breaker tripped. Vault code locked to 4-2-0."', 8.0);
+    } else if (act.id === 'spin_globe') {
+      if (audio) audio.playTone('pickup');
+      say('An 1898 brass-ringed terrestrial globe. A rusted pin marks Galveston Bay right where Stillwater House stands.', 5.8);
+    } else if (act.id === 'ring_bell') {
+      state.bellRung = true;
+      hero.playOnce('use_tool');
+      if (audio) audio.playBell();
+      var butler = ghosts.find(function (g) { return g.id === 'butler'; });
+      if (butler && !state.powered && butler.dissolvedTimer <= 0) {
+        butler.aiMode = 'investigate';
+        butler.investX = 2.35; butler.investZ = -1.55; butler.investTimer = 7.5;
+        say('The brass service bell chimes sharply! The Ghost Butler glides to answer it—slip past behind the banquet table!', 6.4);
+      } else {
+        say('A crisp brass service bell echoes across the empty banquet hall.', 4.6);
+      }
+    } else if (act.id === 'dumbwaiter') {
+      if (audio) audio.playTone('gate');
+      say('Wooden dumbwaiter shaft running straight down to the kitchen scullery. Cold salt mist rises from the flooded cellar.', 5.8);
+    } else if (act.id === 'garden_doors') {
+      if (audio) audio.playTone('gate');
+      say('Heavy wrought-iron conservatory doors wrapped in padlocked chain. The hurricane howls over the flooded marsh outside.', 6.0);
     } else if (act.id === 'climb_perch' || act.id === 'drop_perch') {
       tryClimbOrDrop();
     }
@@ -4544,14 +5203,15 @@ function startPrototype(opts) {
       hx = resolved.x; hz = resolved.z;
 
       var pbObj = state.perchId ? (rd.obstacles || []).find(function (o) { return o.id === state.perchId; }) : null;
-      hy = pbObj ? pbObj.topY : stage.getFloorY(hx, state.roomId);
+      hy = pbObj ? pbObj.topY : stage.getFloorY(hx, state.roomId, hz);
 
       var spd = Math.hypot(hvx, hvz);
       if (spd > 0.12) hyaw = lerpAngle(hyaw, Math.atan2(hvx, hvz), Math.min(1, dt * 11.5));
 
-      var onStairSlope = rd.isStairRoom && hx > -2.85 && hx < 2.85;
+      var heroSlope = stage.getFloorY(hx + 0.15, state.roomId, hz) - stage.getFloorY(hx - 0.15, state.roomId, hz);
+      var onStairSlope = !pbObj && Math.abs(heroSlope) > 0.03;
       if (spd > 0.14) {
-        if (onStairSlope) heroMode = hvx >= 0 ? 'stairs_down' : 'stairs_up';
+        if (onStairSlope) heroMode = (hvx * heroSlope) > 0 ? 'stairs_up' : 'stairs_down';
         else if (state.crouching) heroMode = 'sneak';
         else heroMode = spd > 2.20 ? 'run' : 'walk';
 
@@ -4613,24 +5273,25 @@ function startPrototype(opts) {
       }
       var ddx = targetDX - dx, ddz = targetDZ - dz;
       var dDist = Math.hypot(ddx, ddz);
-      var dogOnStairs = rd.isStairRoom && dx > -2.85 && dx < 2.85;
+      var dogSlope = stage.getFloorY(dx + 0.15, state.roomId, dz) - stage.getFloorY(dx - 0.15, state.roomId, dz);
+      var dogOnStairs = Math.abs(dogSlope) > 0.03;
 
       if (state.barkTimer > 0) {
         dogMode = 'bark';
-        dy = stage.getFloorY(dx, state.roomId);
+        dy = stage.getFloorY(dx, state.roomId, dz);
       } else if (state.dogFollow && dDist > 0.22) {
         var dSpd = dDist > 2.1 ? 3.2 : 1.55;
         var stepD = Math.min(dDist, dSpd * dt);
         var prevDX = dx;
         var dogRes = stage.resolveWalkPos(state.roomId, dx, dz, dx + (ddx / dDist) * stepD, dz + (ddz / dDist) * stepD, { gateOpen: state.gateOpen, perchId: null }, 0.24);
         dx = dogRes.x; dz = dogRes.z;
-        dy = stage.getFloorY(dx, state.roomId);
+        dy = stage.getFloorY(dx, state.roomId, dz);
         dyaw = lerpAngle(dyaw, Math.atan2(ddx, ddz), Math.min(1, dt * 9.0));
-        if (dogOnStairs) dogMode = (dx - prevDX) >= 0 ? 'stairs_down' : 'stairs_up';
+        if (dogOnStairs) dogMode = ((dx - prevDX) * dogSlope) > 0 ? 'stairs_up' : 'stairs_down';
         else dogMode = dDist > 2.1 ? 'trot' : 'walk';
       } else {
         dogMode = state.dogFollow ? 'idle' : 'sit';
-        dy = stage.getFloorY(dx, state.roomId);
+        dy = stage.getFloorY(dx, state.roomId, dz);
         dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 4.5));
       }
     }
@@ -4656,7 +5317,7 @@ function startPrototype(opts) {
     if (state.hasLantern && state.lightOn) {
       var flk = 1.0 + 0.08 * Math.sin(elapsed * 19.0) + 0.04 * Math.cos(elapsed * 31.0);
       lanternBounce.position.set(lPos.x + Math.sin(hyaw) * 0.35, Math.max(hy + 0.78, lPos.y), lPos.z + Math.cos(hyaw) * 0.35 + 0.25);
-      lanternBounce.intensity = 2.45 * flk;
+      lanternBounce.intensity = 3.15 * flk;
     } else {
       lanternBounce.intensity = 0;
     }
@@ -4847,9 +5508,9 @@ function startPrototype(opts) {
     // Stage & Audio updates
     stage.update(dt, elapsed, state, lPos, state.hasLantern && state.lightOn, state.flashBurst, function () {
       shakeAmt = Math.max(shakeAmt, 0.06);
-      if (audio) audio.playThunder(state.roomId !== 'mudroom');
+      if (audio) audio.playThunder(state.roomId !== 'mudroom' && state.roomId !== 'solarium');
     });
-    if (audio) audio.updateEnvironment(state.roomId === 'mudroom' ? 2.0 : 25.0, rd.inCellar, state.powered);
+    if (audio) audio.updateEnvironment((state.roomId === 'mudroom' || state.roomId === 'solarium') ? 2.0 : 25.0, rd.inCellar, state.powered);
 
     // Interact prompt
     currentInteract = state.started ? computeInteractable() : null;
@@ -4858,11 +5519,13 @@ function startPrototype(opts) {
       else $prompt.hidden = true;
     }
 
-    // Exact 1:1 Blender-Locked Camera with gentle parallax + 4:3/iPad aspect compensation
-    var panOff = Math.max(-rd.camPan, Math.min(rd.camPan, hx * 0.14));
+    // Exact 1:1 Blender-Locked Camera with 21:9 lateral dolly pan + 4:3/iPad aspect compensation
+    var panOff = computeCamPan(rd);
+    var lookTrack = (rd.aspect && rd.aspect > 2.0) ? 0.90 : 0.72;
+    var yLift = (rd.hasFoyerStairs && hy > 0.35) ? Math.min(0.65, hy * 0.24) : 0.0;
     var aspectPad = Math.min(1.22, 1.0 + Math.max(0, ((16 / 9) / Math.max(0.95, camera.aspect)) - 1.0) * 0.62);
     var tCamX = rd.camPos[0] + panOff;
-    var tCamY = rd.camPos[1] + (state.perchId ? 0.16 : 0);
+    var tCamY = rd.camPos[1] + yLift + (state.perchId ? 0.16 : 0);
     var tCamZ = (rd.camPos[2] + hz * 0.14) * aspectPad;
 
     camPos.x += (tCamX - camPos.x) * Math.min(1, dt * 3.6);
@@ -4877,8 +5540,8 @@ function startPrototype(opts) {
     }
     camera.position.set(camPos.x + sx, camPos.y + sy, camPos.z);
 
-    camLook.x += (rd.lookAt[0] + panOff * 0.72 - camLook.x) * Math.min(1, dt * 4.4);
-    camLook.y += (rd.lookAt[1] - camLook.y) * Math.min(1, dt * 4.4);
+    camLook.x += (rd.lookAt[0] + panOff * lookTrack - camLook.x) * Math.min(1, dt * 4.4);
+    camLook.y += (rd.lookAt[1] + yLift * 0.85 - camLook.y) * Math.min(1, dt * 4.4);
     camLook.z += (rd.lookAt[2] - camLook.z) * Math.min(1, dt * 4.4);
     camera.lookAt(camLook);
 
@@ -4952,17 +5615,22 @@ function startPrototype(opts) {
     },
     triggerBark: function () { state.barkCooldown = 0; triggerDogBark(); stepFrame(0.016); },
     triggerFlash: function () { state.flashCooldown = 0; triggerFlash(); stepFrame(0.016); },
+    interactNow: function () { currentInteract = computeInteractable(); doInteract(); for (var i = 0; i < 6; i++) stepFrame(0.05); },
+    setPortraitsLit: function (arr) { state.portraitsLit = arr.slice(0, 4); for (var i = 0; i < 10; i++) stepFrame(0.08); },
     dogClips: function () { return { bark: dog.hasClip('bark'), stairs_up: dog.hasClip('stairs_up'), stairs_down: dog.hasClip('stairs_down') }; },
     heroReady: function () { return hero.ready(); },
     dogReady: function () { return dog.ready(); },
     ghostsReady: function () { return ghosts.every(function (g) { return g.inst.ready(); }); },
+    roomList: function () { return Object.keys(stage.rooms); },
     getState: function () {
       var cook = ghosts[0];
+      var butler = ghosts.find(function (g) { return g.id === 'butler'; });
       return {
         roomId: state.roomId, x: +hx.toFixed(2), y: +hy.toFixed(2), z: +hz.toFixed(2),
         lightOn: state.lightOn, crouching: state.crouching, hidden: state.hiddenLabel,
-        powered: state.powered, onRaft: state.onRaft,
-        cookHidden: state.roomId === 'kitchen' ? stage.isHiddenFrom('kitchen', hx, hz, hy, state.crouching, state.lightOn, cook.x, cook.z) : false
+        powered: state.powered, onRaft: state.onRaft, readLedger: state.readLedger,
+        cookHidden: state.roomId === 'kitchen' ? stage.isHiddenFrom('kitchen', hx, hz, hy, state.crouching, state.lightOn, cook.x, cook.z) : false,
+        butlerHidden: (state.roomId === 'dining' && butler) ? stage.isHiddenFrom('dining', hx, hz, hy, state.crouching, state.lightOn, butler.x, butler.z) : false
       };
     }
   };
@@ -4982,7 +5650,10 @@ window.StillwaterSideScroller = { start: startPrototype };
     ['assets/models/hero-glb.js', 'Hero 3D Rig (Stair Leans)', true],
     ['assets/models/dog-glb.js', 'German Shepherd (Bark + Stairs)', true],
     ['cook-glb.js', 'Ghost Cook', false],
-    ['housekeeper-glb.js', 'Ghost Housekeeper', false]
+    ['housekeeper-glb.js', 'Ghost Housekeeper', false],
+    ['butler-glb.js', 'Ghost Butler', false],
+    ['maid-glb.js', 'Ghost Maid', false],
+    ['groundskeeper-glb.js', 'Ghost Groundskeeper', false]
   ];
   var go = document.getElementById('go');
   var status = document.getElementById('loadstatus');
@@ -5010,7 +5681,7 @@ window.StillwaterSideScroller = { start: startPrototype };
     var url = item[2] ? item[0] : (BASE + item[0]);
     loadScript(url, function (ok) {
       if (ok && item[0].indexOf('dog-glb.js') >= 0) window.dispatchEvent(new Event('dog-bundle-ready'));
-      if (ok && (item[0] === 'cook-glb.js' || item[0] === 'housekeeper-glb.js')) {
+      if (ok && item[0].indexOf('-glb.js') >= 0 && !item[2]) {
         window.dispatchEvent(new Event('ghost-bundle-ready'));
       }
       next();
