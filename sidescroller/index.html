@@ -14,7 +14,15 @@
 }
 html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);font-family:var(--mono);overflow:hidden}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#dread{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 28%,rgba(3,9,12,.92) 94%);transition:opacity .12s}
+#dread{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 24%,rgba(8,26,38,.94) 94%);transition:opacity .10s}
+#frost{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 110px 38px rgba(120,210,245,.55);background:radial-gradient(ellipse at center,rgba(0,0,0,0) 38%,rgba(14,42,64,.62) 100%);transition:opacity .12s}
+#healthWrap{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(52px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:8px;padding:4px 9px;background:rgba(4,9,12,.72);border:1px solid var(--line);backdrop-filter:blur(4px);pointer-events:none}
+#healthLabel{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+#healthBar{width:118px;height:7px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);overflow:hidden}
+#healthFill{height:100%;width:100%;background:linear-gradient(90deg,#e7a960,#f4d9a6);transition:width .10s,background .25s}
+#healthWrap.cold #healthFill{background:linear-gradient(90deg,#4ea8d8,#9be0f7)}
+#healthWrap.crit #healthFill{background:linear-gradient(90deg,#d84e58,#98d8f6)}
+#healthWrap.crit{border-color:rgba(130,215,248,.65)}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff8ea}
 #fade{position:fixed;inset:0;pointer-events:none;opacity:0;background:#020507;z-index:20}
 #room{position:fixed;right:max(20px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));font-family:var(--display);font-weight:800;font-size:28px;letter-spacing:.06em;text-transform:uppercase;opacity:0;transition:opacity 1.1s;pointer-events:none;text-shadow:0 2px 14px #000}
@@ -53,8 +61,13 @@ dt{color:var(--paper)} dd{margin:0}
 <body>
 <canvas id="view"></canvas>
 <div id="dread"></div>
+<div id="frost"></div>
 <div id="flash"></div>
 <div id="fade"></div>
+<div id="healthWrap" hidden>
+  <span id="healthLabel">Warmth</span>
+  <div id="healthBar"><div id="healthFill"></div></div>
+</div>
 <div id="room"></div>
 <div id="exits" hidden></div>
 <div id="stealth" hidden></div>
@@ -89,13 +102,12 @@ dt{color:var(--paper)} dd{margin:0}
   <p class="sub">2.5D Dollhouse Prototype &middot; 10 Connected Rooms &middot; Main Wing &amp; Cellar</p>
   <p>A pulled-back 3/4 Victorian dollhouse diorama blending 1:1 metric painted rooms with full floor-depth movement, stealth cover behind furniture, walkable grand staircases, puzzles, and our real 3D Hero, German Shepherd, and 5 patrolling Ghost Staff.</p>
   <dl>
-    <dt>W A S D / Arrows</dt><dd>Move across full room depth (hold Shift to run, or click/tap any floor spot)</dd>
-    <dt>C or Ctrl</dt><dd>Sneak &amp; Hide behind furniture (silent footsteps; cut lantern to vanish &amp; read mirror clues)</dd>
-    <dt>Space</dt><dd>Climb onto / drop off tables, pianos, benches &amp; perches</dd>
-    <dt>E</dt><dd>Interact &middot; doorways, lantern, mirror, portraits, piano, ledger, service bell, raft &amp; breaker</dd>
-    <dt>B</dt><dd>Command German Shepherd to bark (startles &amp; pushes nearby ghosts back briefly)</dd>
-    <dt>L / F</dt><dd>Toggle oil lantern (L) &middot; Fire press camera flash to scatter ghosts (F)</dd>
-    <dt>P / M</dt><dd>Preview mansion power (P) &middot; Mute bone-conduction audio (M)</dd>
+    <dt>W A S D / Arrows</dt><dd>Tap to turn in place without moving; hold to walk continuously Left↔Right across rooms (Shift to run)</dd>
+    <dt>Walk into Doors</dt><dd>Walk straight through side doorways (continuous 3D scroll) or push ↑ into back doors — no button required</dd>
+    <dt>C or Ctrl</dt><dd>Sneak &amp; Hide behind clean-plated furniture (cut lantern to vanish from hunting ghosts &amp; read mirror frost)</dd>
+    <dt>Space / E</dt><dd>Climb perches (Space) &middot; Interact with pickups, portraits, piano, ledger, service bell, raft &amp; breaker (E)</dd>
+    <dt>German Shepherd</dt><dd>Press B to bark ghosts back; stand still a few seconds and he will sniff out nearby clues for you!</dd>
+    <dt>L / F / P / M</dt><dd>Lantern (L) &middot; Press Flash (F) &middot; Mansion Power preview (P) &middot; Mute audio (M)</dd>
   </dl>
   <button id="go" type="button" disabled>Loading 3D cast...</button>
   <div id="loadstatus">Preparing models...</div>
@@ -2405,6 +2417,7 @@ var rainGain = null;
 var barkBuf = null;
 var musicReady = false;
 var powerLevel = 0;
+var ghostSynth = null;
 
 var TRACKS = {
   main_dark: { url: 'assets/audio/loop_01_main_floor_dark.mp3', buf: null, src: null, gain: null, target: 0 },
@@ -2442,8 +2455,127 @@ function ensureCtx() {
   lowpass.connect(masterGain);
 
   setupRainBed();
+  setupGhostMoanSynth();
   loadAllTracks();
   return ctx;
+}
+
+function setupGhostMoanSynth() {
+  try {
+    // Continuous spectral vowel-formant ghost moan (silent until a ghost notices or hunts Hero!)
+    var oscA = ctx.createOscillator();
+    var oscB = ctx.createOscillator();
+    var lfo = ctx.createOscillator();
+    var lfoGain = ctx.createGain();
+    var formant = ctx.createBiquadFilter();
+    var breath = ctx.createBufferSource();
+    var breathBp = ctx.createBiquadFilter();
+    var breathGain = ctx.createGain();
+    var outGain = ctx.createGain();
+
+    oscA.type = 'sawtooth';
+    oscA.frequency.value = 118;
+    oscB.type = 'triangle';
+    oscB.frequency.value = 176; // eerie dark fifth / tritone shift when hunting
+
+    lfo.type = 'sine';
+    lfo.frequency.value = 2.6;
+    lfoGain.gain.value = 5.5;
+    lfo.connect(lfoGain);
+    lfoGain.connect(oscA.frequency);
+    lfoGain.connect(oscB.frequency);
+
+    formant.type = 'bandpass';
+    formant.frequency.value = 310;
+    formant.Q.value = 3.2;
+
+    breath.buffer = makeNoiseBuffer(3.0);
+    breath.loop = true;
+    breathBp.type = 'bandpass';
+    breathBp.frequency.value = 640;
+    breathBp.Q.value = 2.4;
+    breathGain.gain.value = 0.25;
+
+    outGain.gain.value = 0.0;
+
+    oscA.connect(formant);
+    oscB.connect(formant);
+    formant.connect(outGain);
+    breath.connect(breathBp);
+    breathBp.connect(breathGain);
+    breathGain.connect(outGain);
+    outGain.connect(masterGain);
+
+    oscA.start(0); oscB.start(0); lfo.start(0); breath.start(0);
+    ghostSynth = {
+      oscA: oscA, oscB: oscB, lfo: lfo, lfoGain: lfoGain,
+      formant: formant, breathBp: breathBp, outGain: outGain
+    };
+  } catch (e) {}
+}
+
+function updateGhostMoan(intensity, hunting, draining, elapsed) {
+  if (!ctx || !unlocked || muted || !ghostSynth) return;
+  var now = ctx.currentTime;
+  var lv = Math.max(0, Math.min(1, intensity || 0));
+  if (lv < 0.02) {
+    ghostSynth.outGain.gain.setTargetAtTime(0.0, now, 0.25);
+    return;
+  }
+  var sway = Math.sin((elapsed || 0) * (hunting ? 2.4 : 1.1));
+  var baseF = draining ? (168 + sway * 18) : (hunting ? (138 + sway * 14) : (104 + sway * 7));
+  var secondF = draining ? baseF * 1.414 : (hunting ? baseF * 1.498 : baseF * 1.50); // tritone dissonance on life-drain!
+  var formF = draining ? (520 + sway * 95) : (hunting ? (390 + sway * 70) : (265 + sway * 35));
+  var vol = draining ? (0.28 + 0.06 * Math.abs(sway)) : (hunting ? (0.12 + lv * 0.14) : (lv * 0.085));
+
+  ghostSynth.oscA.frequency.setTargetAtTime(baseF, now, 0.18);
+  ghostSynth.oscB.frequency.setTargetAtTime(secondF, now, 0.18);
+  ghostSynth.formant.frequency.setTargetAtTime(formF, now, 0.18);
+  ghostSynth.breathBp.frequency.setTargetAtTime(draining ? 980 : (hunting ? 760 : 520), now, 0.20);
+  ghostSynth.lfo.frequency.setTargetAtTime(draining ? 6.2 : (hunting ? 4.2 : 2.1), now, 0.20);
+  ghostSynth.lfoGain.gain.setTargetAtTime(draining ? 12.0 : (hunting ? 8.0 : 4.2), now, 0.20);
+  ghostSynth.outGain.gain.setTargetAtTime(vol, now, 0.14);
+}
+
+function playSoftBark() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  if (barkBuf) {
+    var src = ctx.createBufferSource();
+    src.buffer = barkBuf;
+    src.playbackRate.value = 1.18;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.32, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    src.connect(g); g.connect(masterGain);
+    src.start(now); src.stop(now + 0.36);
+    return;
+  }
+  var osc = ctx.createOscillator(), g2 = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(280, now);
+  osc.frequency.exponentialRampToValueAtTime(160, now + 0.12);
+  g2.gain.setValueAtTime(0.12, now);
+  g2.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+  osc.connect(g2); g2.connect(masterGain);
+  osc.start(now); osc.stop(now + 0.15);
+}
+
+function playDogSniff() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  [0.0, 0.16].forEach(function (off) {
+    var nb = ctx.createBufferSource();
+    nb.buffer = makeNoiseBuffer(0.11);
+    var bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 1150; bp.Q.value = 2.2;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now + off);
+    g.gain.linearRampToValueAtTime(0.042, now + off + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.10);
+    nb.connect(bp); bp.connect(g); g.connect(masterGain);
+    nb.start(now + off); nb.stop(now + off + 0.11);
+  });
 }
 
 function makeNoiseBuffer(seconds) {
@@ -2791,16 +2923,23 @@ window.StillwaterAudio = {
   playFlashBurst: playFlashBurst,
   playSplash: playSplash,
   playDogBark: playDogBark,
+  playSoftBark: playSoftBark,
+  playDogSniff: playDogSniff,
+  updateGhostMoan: updateGhostMoan,
   playPianoChord: playPianoChord,
   playBell: playBell,
   playTone: playTone
 };
 })();
 
-/* Stillwater House 2.5D Dollhouse Stage — Modular Multi-Room 1:1 Metric Architecture.
-   Every room is built to true 1:1 metric scale from Blender 5.2 -> Higgsfield Nano Banana 3 Dark/Lit plates,
-   mounted on exact camera-frustum planes with automatic Blender-masked foreground cutouts (Kitchen Island,
-   Victorian Cellar Stairway Balustrade), diegetic doorway spill lights, and room-by-room switching. */
+/* Stillwater House 2.5D Dollhouse Stage — V7 Continuous 3D Side-Scrolling Wings & Clean-Plate Depth Layers.
+   Rooms connect seamlessly Left <-> Right across 3 continuous 3D diorama strips with matte-black cutaway dividing walls
+   and open walk-through doorways (zero fade/button required for left-right rooms!).
+   - service_wing: Mudroom <-> Kitchen <-> Victorian Cellar Stairway (descending -2.15m) <-> Flooded Cellar
+   - rear_wing:    Grand Dining Room <-> Rear Hall <-> Storm Solarium
+   - front_wing:   Portrait Gallery <-> Grand Foyer (walkable 2nd-floor stair!) <-> Two-Story Library
+   Every room back plate is clean-plated (foreground furniture stripped via Nano Banana 3 edit mode) while every
+   foreground prop stands upright at its exact 3D world (x, y, z) for true artifact-free 3D parallax & stealth cover. */
 (function () {
 'use strict';
 var T = THREE;
@@ -2834,7 +2973,8 @@ function makeRoomMaterial(darkUrl, litUrl, normUrl, roughUrl, sharedUniforms, op
     emissive: new T.Color(0xffffff),
     emissiveIntensity: 1.0,
     transparent: !!opts.transparent,
-    alphaTest: opts.alphaTest || 0.0
+    alphaTest: opts.alphaTest || 0.0,
+    clippingPlanes: opts.clippingPlanes || []
   });
 
   mat.onBeforeCompile = function (shader) {
@@ -2875,38 +3015,82 @@ function makeRoomMaterial(darkUrl, litUrl, normUrl, roughUrl, sharedUniforms, op
   return mat;
 }
 
-// Compute exact camera basis & place either a full room plate (16:9 or 21:9) or a UV-cropped Blender foreground cutout
-// so every painted pixel maps back onto its exact 3D Blender ray with zero perspective drift!
-function placeFrustumPlane(camPosArr, lookAtArr, distAlongRay, mat, uvBox, aspect) {
-  var C = new T.Vector3(camPosArr[0], camPosArr[1], camPosArr[2]);
-  var L = new T.Vector3(lookAtArr[0], lookAtArr[1], lookAtArr[2]);
+// Place a room's full clean back plate at its exact 1:1 Blender camera frustum in Wing space (offset by ox, oy)
+function placeFrustumPlane(camPosArr, lookAtArr, distAlongRay, mat, aspect, ox, oy) {
+  var C = new T.Vector3(camPosArr[0] + ox, camPosArr[1] + oy, camPosArr[2]);
+  var L = new T.Vector3(lookAtArr[0] + ox, lookAtArr[1] + oy, lookAtArr[2]);
   var F = L.clone().sub(C).normalize();
-  var worldUp = new T.Vector3(0, 1, 0);
-  var R = new T.Vector3().crossVectors(F, worldUp).normalize();
+  var R = new T.Vector3().crossVectors(F, new T.Vector3(0, 1, 0)).normalize();
   var U = new T.Vector3().crossVectors(R, F).normalize();
 
   var fullH = 2.0 * distAlongRay * TAN_HALF_FOV;
   var fullW = fullH * (aspect || (16.0 / 9.0));
 
-  var u0 = uvBox ? uvBox.u0 : 0.0, u1 = uvBox ? uvBox.u1 : 1.0;
-  var v0 = uvBox ? uvBox.v0 : 0.0, v1 = uvBox ? uvBox.v1 : 1.0;
-  var w = (u1 - u0) * fullW;
-  var h = (v1 - v0) * fullH;
-  var offR = ((u0 + u1) * 0.5 - 0.5) * fullW;
-  var offU = ((v0 + v1) * 0.5 - 0.5) * fullH;
-
-  var center = C.clone()
-    .addScaledVector(F, distAlongRay)
-    .addScaledVector(R, offR)
-    .addScaledVector(U, offU);
-
-  var mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat);
+  var center = C.clone().addScaledVector(F, distAlongRay);
+  var mesh = new T.Mesh(new T.PlaneGeometry(fullW, fullH), mat);
   mesh.position.copy(center);
-  // PlaneGeometry normal points +Z; orient so plane faces -F (directly back at camera!)
   var basis = new T.Matrix4().makeBasis(R, U, F.clone().negate());
   mesh.quaternion.setFromRotationMatrix(basis);
   mesh.receiveShadow = true;
   return mesh;
+}
+
+// Place an individual foreground furniture/balustrade cutout UPRIGHT on the vertical plane z = targetZ
+// by raycasting its exact Blender UV corners onto z = targetZ so its feet stay 100% planted during horizontal scrolling!
+function placeVerticalCutout(camPosArr, lookAtArr, targetZ, mat, uvBox, aspect, ox, oy) {
+  var C = new T.Vector3(camPosArr[0], camPosArr[1], camPosArr[2]);
+  var L = new T.Vector3(lookAtArr[0], lookAtArr[1], lookAtArr[2]);
+  var F = L.clone().sub(C).normalize();
+  var R = new T.Vector3().crossVectors(F, new T.Vector3(0, 1, 0)).normalize();
+  var U = new T.Vector3().crossVectors(R, F).normalize();
+  var asp = aspect || (16.0 / 9.0);
+
+  function hitZ(u, v) {
+    var dir = F.clone()
+      .addScaledVector(R, (u - 0.5) * 2.0 * TAN_HALF_FOV * asp)
+      .addScaledVector(U, (v - 0.5) * 2.0 * TAN_HALF_FOV);
+    var t = (targetZ - C.z) / dir.z;
+    return C.clone().addScaledVector(dir, t);
+  }
+  var bl = hitZ(uvBox.u0, uvBox.v0);
+  var tr = hitZ(uvBox.u1, uvBox.v1);
+  var w = Math.abs(tr.x - bl.x);
+  var h = Math.abs(tr.y - bl.y);
+
+  var mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat);
+  mesh.position.set(ox + (bl.x + tr.x) * 0.5, oy + (bl.y + tr.y) * 0.5, targetZ);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Build a sleek Playdead-INSIDE matte-black cutaway architectural dividing seam between adjacent rooms:
+// - Back solid cutaway partition seals the back-plate seam cleanly (z = -2.95 .. -0.85)
+// - Upper transom header frames the walk-through doorway (y = doorH .. roomH + 1.6)
+// - Open foreground doorway cutaway (no front wall pillar blocking Hero or casting untextured boxes into rooms!)
+function makeCutawayWall(wx, floorY, roomH, doorHalfZ, doorH, wallMat) {
+  var g = new T.Group();
+  g.position.set(wx, floorY, 0);
+  var thick = 0.42;
+
+  // Back cutaway wall behind doorway (seals adjacent room back-plates with zero seam leak)
+  var backLen = Math.max(0.4, 3.05 - doorHalfZ);
+  var backWall = new T.Mesh(new T.BoxGeometry(thick, roomH + 2.2, backLen), wallMat);
+  backWall.position.set(0, (roomH + 2.2) * 0.5 - 0.6, -doorHalfZ - backLen * 0.5);
+  g.add(backWall);
+
+  // Upper cutaway lintel above the open doorway (z = -doorHalfZ .. +2.10)
+  var headH = Math.max(0.6, (roomH + 1.6) - doorH);
+  var headDepth = doorHalfZ + 2.15;
+  var headWall = new T.Mesh(new T.BoxGeometry(thick, headH, headDepth), wallMat);
+  headWall.position.set(0, doorH + headH * 0.5, (-doorHalfZ + 2.15) * 0.5);
+  g.add(headWall);
+
+  // Thin vertical cutaway frame strip along front floor edge (below Hero knees) + under-floor skirt
+  var underFloor = new T.Mesh(new T.BoxGeometry(thick + 0.08, 1.4, 5.2), wallMat);
+  underFloor.position.set(0, -0.71, -0.35);
+  g.add(underFloor);
+
+  return g;
 }
 
 function makeWaterMaterial(sharedUniforms) {
@@ -2965,10 +3149,11 @@ function makeWaterMaterial(sharedUniforms) {
       '  float dy = max(0.28, uLightPos.y - vWorld.y);',
       '  float lanCone = exp(-(dx * dx + dz * dz) / (1.8 + dy * 1.3)) * exp(-dy * 0.25) * uLightOn;',
       '  col += vec3(1.0, 0.60, 0.24) * lanCone * (0.18 + 0.62 * streak + 0.55 * ringHilite);',
-      '  float lampA = exp(-pow((vWorld.x + 1.4) * 0.85, 2.0));',
-      '  float lampB = exp(-pow((vWorld.x - 1.4) * 0.85, 2.0));',
+      '  float cx = vWorld.x - 31.45;',
+      '  float lampA = exp(-pow((cx + 1.4) * 0.85, 2.0));',
+      '  float lampB = exp(-pow((cx - 1.4) * 0.85, 2.0));',
       '  col += vec3(0.95, 0.56, 0.20) * uPowerMix * (lampA + lampB) * (0.09 + 0.30 * streak);',
-      '  float grateC = exp(-pow(vWorld.x * 0.65, 2.0));',
+      '  float grateC = exp(-pow(cx * 0.65, 2.0));',
       '  col += vec3(0.24, 0.36, 0.48) * (1.0 - uPowerMix * 0.45) * grateC * (0.08 + 0.22 * streak);',
       '  float edgeFade = smoothstep(0.0, 0.06, vUv.x) * smoothstep(1.0, 0.94, vUv.x);',
       '  col += vec3(0.14, 0.22, 0.28) * (ringHilite * 0.45);',
@@ -3024,23 +3209,70 @@ function pushOutOfBox(x, z, r, box) {
 }
 
 // ==============================================================================
-// MASTER 1:1 METRIC ROOM DEFINITIONS (Easy to expand to all 14+ mansion rooms!)
+// 3 CONTINUOUS 3D HORIZONTAL WINGS (Zero flash left<->right; Front<->Back wings)
+// ==============================================================================
+var WING_DEFS = {
+  service_wing: {
+    id: 'service_wing',
+    rooms: ['mudroom', 'kitchen', 'cellar_stairs', 'cellar'],
+    camYOff: 2.42,
+    lookYOff: 1.48,
+    camZ: 10.95,
+    xMin: -4.60,
+    xMax: 36.70,
+    camMinX: 0.0,
+    camMaxX: 31.45,
+    dividers: [
+      { wx: 5.22,  floorY: 0.0,   roomH: 3.6, doorHalfZ: 0.80, doorH: 2.42 },
+      { wx: 15.65, floorY: 0.0,   roomH: 3.8, doorHalfZ: 0.80, doorH: 2.42, gated: true },
+      { wx: 25.65, floorY: -2.15, roomH: 3.8, doorHalfZ: 0.80, doorH: 2.42 }
+    ]
+  },
+  rear_wing: {
+    id: 'rear_wing',
+    rooms: ['dining', 'rear_hall', 'solarium'],
+    camYOff: 2.72,
+    lookYOff: 1.72,
+    camZ: 12.40,
+    xMin: -22.30,
+    xMax: 21.75,
+    camMinX: -16.40,
+    camMaxX: 16.00,
+    dividers: [
+      { wx: -7.40, floorY: 0.0, roomH: 4.5, doorHalfZ: 0.82, doorH: 2.48 },
+      { wx:  7.40, floorY: 0.0, roomH: 4.5, doorHalfZ: 0.82, doorH: 2.48 }
+    ]
+  },
+  front_wing: {
+    id: 'front_wing',
+    rooms: ['gallery', 'foyer', 'library'],
+    camYOff: 2.90,
+    lookYOff: 1.92,
+    camZ: 12.95,
+    xMin: -23.45,
+    xMax: 23.05,
+    camMinX: -17.30,
+    camMaxX: 17.10,
+    dividers: [
+      { wx: -8.20, floorY: 0.0, roomH: 5.1, doorHalfZ: 0.85, doorH: 2.52 },
+      { wx:  8.20, floorY: 0.0, roomH: 5.1, doorHalfZ: 0.85, doorH: 2.52 }
+    ]
+  }
+};
+
+// ==============================================================================
+// MASTER 1:1 METRIC ROOM DEFINITIONS (Positioned inside Continuous 3D Wings!)
 // ==============================================================================
 var ROOM_DEFS = {
   mudroom: {
-    id: 'mudroom',
-    name: 'The Mudroom',
-    surface: 'marble',
-    inCellar: false,
-    camPos: [0.0, 2.38, 10.60],
-    lookAt: [0.0, 1.48, -0.35],
-    camPan: 0.72,
-    plateDist: 13.40,
+    id: 'mudroom', wingId: 'service_wing',
+    ox: 0.0, oy: 0.0, clipMinX: -8.0, clipMaxX: 5.22,
+    spanX: [-5.1, 5.22],
+    name: 'The Mudroom', surface: 'marble', inCellar: false,
+    camPos: [0.0, 2.38, 10.60], lookAt: [0.0, 1.48, -0.35], plateDist: 13.00,
     assets: 'mudroom',
-    bounds: { xMin: -4.60, xMax: 4.75, zMin: -1.78, zMax: 1.85 },
-    powerLights: [
-      { pos: [0.0, 2.75, 0.15], maxI: 2.6, dist: 12, col: 0xffa852 }
-    ],
+    bounds: { xMin: -4.60, xMax: 5.22, zMin: -1.78, zMax: 1.85 },
+    powerLights: [{ pos: [0.0, 2.75, 0.15], maxI: 2.6, dist: 12, col: 0xffa852 }],
     obstacles: [
       { id: 'bench', x0: -2.98, x1: -1.72, z0: -1.75, z1: -1.20, topY: 0.48, blocksLOS: false, label: 'Boot Bench' },
       { id: 'side_table', x0: 2.75, x1: 3.95, z0: -1.98, z1: -1.40, topY: 0.80, blocksLOS: false, label: 'Side Table' }
@@ -3049,37 +3281,27 @@ var ROOM_DEFS = {
       { id: 'coat_alcove', x0: -1.15, x1: 0.60, z0: -1.85, z1: -1.15, label: 'Coat Rack Shadow' },
       { id: 'storm_door',  x0: -4.50, x1: -3.10, z0: -1.80, z1: -0.95, label: 'Behind Storm Door' }
     ],
-    exits: [
+    backDoors: [
       {
-        id: 'to_kitchen', dir: 'right', x: 4.55, z: 0.0, radius: 0.95, autoWalk: true,
-        targetRoom: 'kitchen', spawnX: -4.05, spawnZ: 0.05, spawnYaw: 1.57,
-        label: 'E · Enter The Abandoned Kitchen', spillColor: 0x8bb6da
-      },
-      {
-        id: 'to_rear_hall', dir: 'back', x: 1.75, z: -1.68, radius: 1.05, autoWalk: false,
-        targetRoom: 'rear_hall', spawnX: -4.55, spawnZ: -1.45, spawnYaw: 0.0,
-        label: 'E · Enter The Rear Hall', spillColor: 0x9ec0dc
+        id: 'to_rear_hall', lx: 1.75, z: -1.68, radius: 0.88,
+        targetRoom: 'rear_hall', spawnLX: -4.55, spawnZ: -1.35, spawnYaw: 0.0,
+        label: 'Walk ↑ / E · Enter The Rear Hall', spillColor: 0x9ec0dc
       }
     ],
-    exitHint: '↑ Rear Hall · Kitchen →'
+    exitHint: '↑ Rear Hall · Walk → Kitchen'
   },
 
   kitchen: {
-    id: 'kitchen',
-    name: 'The Abandoned Kitchen',
-    surface: 'wood',
-    inCellar: false,
-    camPos: [0.0, 2.38, 10.60],
-    lookAt: [0.0, 1.48, -0.35],
-    camPan: 0.80,
-    plateDist: 13.50,
+    id: 'kitchen', wingId: 'service_wing',
+    ox: 10.45, oy: 0.0, clipMinX: 5.22, clipMaxX: 15.65,
+    spanX: [5.22, 15.65],
+    name: 'The Abandoned Kitchen', surface: 'wood', inCellar: false,
+    camPos: [0.0, 2.38, 10.60], lookAt: [0.0, 1.48, -0.35], plateDist: 13.00,
     assets: 'kitchen',
-    fgCutout: {
-      assets: 'kitchen_island',
-      dist: 10.60,
-      uv: { u0: 0.37500, u1: 0.62500, v0: 0.23778, v1: 0.42667 }
-    },
-    bounds: { xMin: -4.75, xMax: 4.75, zMin: -1.58, zMax: 1.88 },
+    fgCutouts: [
+      { assets: 'kitchen_island', z: 0.04, uv: { u0: 0.37500, u1: 0.62500, v0: 0.23778, v1: 0.42667 } }
+    ],
+    bounds: { xMin: 5.22, xMax: 15.65, zMin: -1.58, zMax: 1.88 },
     powerLights: [
       { pos: [-2.65, 2.55, 0.25], maxI: 2.6, dist: 11, col: 0xffa44a },
       { pos: [ 0.00, 2.55, 0.25], maxI: 2.8, dist: 12, col: 0xffa44a },
@@ -3091,77 +3313,43 @@ var ROOM_DEFS = {
     hideSpots: [
       { id: 'island_back', x0: -1.55, x1: 1.55, z0: -1.62, z1: -0.56, label: 'Behind Kitchen Island' }
     ],
-    exits: [
-      {
-        id: 'to_mudroom', dir: 'left', x: -4.55, z: 0.0, radius: 0.95, autoWalk: true,
-        targetRoom: 'mudroom', spawnX: 3.95, spawnZ: 0.05, spawnYaw: -1.57,
-        label: 'E · Return to The Mudroom', spillColor: 0x8cb4d6
-      },
-      {
-        id: 'to_stairs', dir: 'right', x: 4.55, z: 0.0, radius: 1.05, autoWalk: true, lockedByGate: true,
-        targetRoom: 'cellar_stairs', spawnX: -3.95, spawnZ: 0.0, spawnYaw: 1.57,
-        label: 'E · Descend Cellar Stairway', spillColor: 0x7ba8cc
-      }
-    ],
+    backDoors: [],
     exitHint: '← Mudroom · Cellar Stairs →'
   },
 
   cellar_stairs: {
-    id: 'cellar_stairs',
-    name: 'Victorian Cellar Stairway',
-    surface: 'stone',
-    inCellar: true,
-    isStairRoom: true,
-    camPos: [0.0, 2.95, 11.40],
-    lookAt: [0.0, 1.85, -0.35],
-    camPan: 0.65,
-    plateDist: 14.00,
+    id: 'cellar_stairs', wingId: 'service_wing',
+    ox: 20.65, oy: -2.15, clipMinX: 15.65, clipMaxX: 25.65,
+    spanX: [15.65, 25.65],
+    name: 'Victorian Cellar Stairway', surface: 'stone', inCellar: true, isStairRoom: true,
+    camPos: [0.0, 2.95, 11.40], lookAt: [0.0, 1.85, -0.35], plateDist: 13.70,
     assets: 'cellar_stairs',
-    fgCutout: {
-      assets: 'cellar_stairs_fg',
-      dist: 10.18, // sits cleanly at Three.js Z = +1.22 in front of Hero & Dog walking down the steps!
-      uv: { u0: 0.21000, u1: 0.78875, v0: 0.16000, v1: 0.72222 }
-    },
-    bounds: { xMin: -4.65, xMax: 4.65, zMin: -0.95, zMax: 0.72 },
-    getFloorY: function (x) {
-      if (x <= -2.80) return 2.15;
-      if (x >=  2.80) return 0.0;
-      return 2.15 * (1.0 - (x + 2.80) / 5.60);
+    fgCutouts: [
+      { assets: 'cellar_stairs_fg', z: 1.18, uv: { u0: 0.21000, u1: 0.78875, v0: 0.16000, v1: 0.72222 } }
+    ],
+    bounds: { xMin: 15.65, xMax: 25.65, zMin: -0.95, zMax: 0.72 },
+    getLocalFloorY: function (lx) {
+      if (lx <= -2.80) return 2.15;
+      if (lx >=  2.80) return 0.0;
+      return 2.15 * (1.0 - (lx + 2.80) / 5.60);
     },
     powerLights: [
       { pos: [-1.8, 3.2, -1.2], maxI: 2.5, dist: 11, col: 0xff9f45 },
       { pos: [ 1.8, 2.1, -1.2], maxI: 2.5, dist: 11, col: 0xff9f45 }
     ],
-    obstacles: [],
-    hideSpots: [],
-    exits: [
-      {
-        id: 'up_to_kitchen', dir: 'left', x: -4.45, z: 0.0, radius: 1.0, autoWalk: true,
-        targetRoom: 'kitchen', spawnX: 3.90, spawnZ: 0.05, spawnYaw: -1.57,
-        label: 'E · Ascend to The Kitchen', spillColor: 0x90b8db
-      },
-      {
-        id: 'down_to_cellar', dir: 'right', x: 4.45, z: 0.0, radius: 1.0, autoWalk: true,
-        targetRoom: 'cellar', spawnX: -4.85, spawnZ: 0.0, spawnYaw: 1.57,
-        label: 'E · Enter The Flooded Cellar', spillColor: 0x6f9ec2
-      }
-    ],
+    obstacles: [], hideSpots: [], backDoors: [],
     exitHint: '↖ Kitchen · Flooded Cellar ↘'
   },
 
   cellar: {
-    id: 'cellar',
-    name: 'The Flooded Cellar',
-    surface: 'stone',
-    inCellar: true,
-    hasWaterBasin: true,
-    camPos: [0.0, 2.45, 11.80],
-    lookAt: [0.0, 1.30, -0.35],
-    camPan: 0.90,
-    plateDist: 14.80,
+    id: 'cellar', wingId: 'service_wing',
+    ox: 31.45, oy: -2.15, clipMinX: 25.65, clipMaxX: 40.0,
+    spanX: [25.65, 38.0],
+    name: 'The Flooded Cellar', surface: 'stone', inCellar: true, hasWaterBasin: true,
+    camPos: [0.0, 2.45, 11.80], lookAt: [0.0, 1.30, -0.35], plateDist: 14.30,
     assets: 'cellar',
-    bounds: { xMin: -5.45, xMax: 5.25, zMin: -1.80, zMax: 1.70 },
-    waterBasin: { x0: -2.85, x1: 2.85, waterY: -0.34, zMin: -1.70, zMax: 1.45 },
+    bounds: { xMin: 25.65, xMax: 36.70, zMin: -1.80, zMax: 1.70 },
+    waterBasin: { lx0: -2.85, lx1: 2.85, localWaterY: -0.34, zMin: -1.70, zMax: 1.45 },
     powerLights: [
       { pos: [-3.6, 2.95, 0.25], maxI: 2.7, dist: 12, col: 0xff983c },
       { pos: [ 0.0, 2.95, 0.25], maxI: 3.0, dist: 13, col: 0xff983c },
@@ -3171,14 +3359,9 @@ var ROOM_DEFS = {
     hideSpots: [
       { id: 'cellar_arch', x0: -4.55, x1: -3.05, z0: -1.85, z1: -1.05, label: 'West Arch Shadow' }
     ],
-    exits: [
+    backDoors: [
       {
-        id: 'to_stairs', dir: 'left', x: -5.25, z: 0.0, radius: 0.95, autoWalk: true,
-        targetRoom: 'cellar_stairs', spawnX: 3.90, spawnZ: 0.0, spawnYaw: -1.57,
-        label: 'E · Climb Cellar Stairway', spillColor: 0x84aecf
-      },
-      {
-        id: 'to_wine_cellar', dir: 'back', x: -3.60, z: -1.72, radius: 1.05, autoWalk: false,
+        id: 'to_wine_cellar', lx: -3.60, z: -1.72, radius: 0.95,
         targetRoom: null, comingSoon: 'The Flooded Wine Cellar, Storage, Boiler Room & Power Vault connect through this stone arch next!',
         label: 'E · Stone Arch to Wine Cellar Wing', spillColor: 0x6f9ec2
       }
@@ -3186,27 +3369,44 @@ var ROOM_DEFS = {
     exitHint: '← Cellar Stairs · ↑ Wine Cellar'
   },
 
-  // ============================================================================
-  // GRAND MAIN FLOOR WING — 6 LARGE 21:9 CINEMASCOPE 1:1 METRIC MANSION ROOMS
-  // ============================================================================
+  // ---- WING 2: REAR CORRIDOR STRIP (Dining <-> Rear Hall <-> Solarium) ----
+  dining: {
+    id: 'dining', wingId: 'rear_wing',
+    ox: -15.20, oy: 0.0, clipMinX: -26.0, clipMaxX: -7.40,
+    spanX: [-24.0, -7.40],
+    name: 'The Grand Dining Room', surface: 'wood', inCellar: false, aspect: 21 / 9,
+    camPos: [0.0, 2.75, 12.60], lookAt: [0.0, 1.72, -0.35], plateDist: 15.15,
+    assets: 'dining',
+    fgCutouts: [
+      { assets: 'dining_fg', z: 0.12, uv: { u0: 0.33905, u1: 0.66095, v0: 0.23556, v1: 0.45333 } }
+    ],
+    bounds: { xMin: -22.30, xMax: -7.40, zMin: -2.02, zMax: 2.00 },
+    powerLights: [
+      { pos: [ 0.0, 3.25,  0.1], maxI: 3.4, dist: 16, col: 0xffaa50 },
+      { pos: [-4.2, 2.60, -1.1], maxI: 1.8, dist: 11, col: 0xffa048 },
+      { pos: [ 4.2, 2.60, -1.1], maxI: 1.8, dist: 11, col: 0xffa048 }
+    ],
+    obstacles: [
+      { id: 'banquet_table', x0: -2.45, x1: 2.45, z0: -0.68, z1: 0.88, topY: 0.78, blocksLOS: true, label: 'Banquet Table' }
+    ],
+    hideSpots: [
+      { id: 'behind_banquet', x0: -2.65, x1: 2.65, z0: -1.95, z1: -0.74, label: 'Behind Banquet Table' }
+    ],
+    backDoors: [],
+    exitHint: 'Dumbwaiter · Service Bell · Walk → Rear Hall'
+  },
+
   rear_hall: {
-    id: 'rear_hall',
-    name: 'The Rear Hall',
-    surface: 'wood',
-    inCellar: false,
-    aspect: 21 / 9,
-    camPos: [0.0, 2.65, 11.90],
-    lookAt: [0.0, 1.65, -0.35],
-    camPan: 1.25,
-    panGain: 0.18,
-    plateDist: 14.35,
+    id: 'rear_hall', wingId: 'rear_wing',
+    ox: 0.0, oy: 0.0, clipMinX: -7.40, clipMaxX: 7.40,
+    spanX: [-7.40, 7.40],
+    name: 'The Rear Hall', surface: 'wood', inCellar: false, aspect: 21 / 9,
+    camPos: [0.0, 2.65, 11.90], lookAt: [0.0, 1.65, -0.35], plateDist: 14.35,
     assets: 'rear_hall',
-    fgCutout: {
-      assets: 'rear_hall_fg',
-      dist: 11.75,
-      uv: { u0: 0.30095, u1: 0.41238, v0: 0.22444, v1: 0.42444 }
-    },
-    bounds: { xMin: -7.05, xMax: 7.05, zMin: -1.95, zMax: 1.85 },
+    fgCutouts: [
+      { assets: 'rear_hall_fg', z: 0.16, uv: { u0: 0.30095, u1: 0.41238, v0: 0.22444, v1: 0.42444 } }
+    ],
+    bounds: { xMin: -7.40, xMax: 7.40, zMin: -1.95, zMax: 1.85 },
     powerLights: [
       { pos: [-3.8, 3.05, -0.25], maxI: 2.7, dist: 14, col: 0xffa64c },
       { pos: [ 0.0, 3.05, -0.25], maxI: 2.8, dist: 14, col: 0xffa64c },
@@ -3219,107 +3419,63 @@ var ROOM_DEFS = {
     hideSpots: [
       { id: 'trolley_shadow', x0: -3.10, x1: -1.45, z0: -1.35, z1: -0.26, label: 'Behind Tea Trolley' }
     ],
-    exits: [
+    backDoors: [
       {
-        id: 'to_dining', dir: 'left', x: -6.88, z: 0.0, radius: 1.0, autoWalk: true,
-        targetRoom: 'dining', spawnX: 6.45, spawnZ: 0.15, spawnYaw: -1.57,
-        label: 'E · Enter Grand Dining Room', spillColor: 0x8bb4d8
+        id: 'to_mudroom', lx: -4.55, z: -1.85, radius: 0.90,
+        targetRoom: 'mudroom', spawnLX: 1.75, spawnZ: -1.15, spawnYaw: 0.0,
+        label: 'Walk ↑ / E · Return to The Mudroom', spillColor: 0x9ec0dc
       },
       {
-        id: 'to_mudroom', dir: 'back', x: -4.55, z: -1.85, radius: 1.05, autoWalk: false,
-        targetRoom: 'mudroom', spawnX: 1.75, spawnZ: -1.15, spawnYaw: 0.0,
-        label: 'E · Return to The Mudroom', spillColor: 0x9ec0dc
-      },
-      {
-        id: 'to_foyer', dir: 'back', x: 0.0, z: -1.85, radius: 1.25, autoWalk: false,
-        targetRoom: 'foyer', spawnX: 0.0, spawnZ: -1.65, spawnYaw: 0.0,
-        label: 'E · Enter The Grand Foyer', spillColor: 0x96bede
-      },
-      {
-        id: 'to_solarium', dir: 'right', x: 6.88, z: 0.0, radius: 1.0, autoWalk: true,
-        targetRoom: 'solarium', spawnX: -6.20, spawnZ: 0.10, spawnYaw: 1.57,
-        label: 'E · Enter The Storm Solarium', spillColor: 0x76b0d6
+        id: 'to_foyer', lx: 0.0, z: -1.85, radius: 1.15,
+        targetRoom: 'foyer', spawnLX: 0.0, spawnZ: -1.55, spawnYaw: 0.0,
+        label: 'Walk ↑ / E · Enter The Grand Foyer', spillColor: 0x96bede
       }
     ],
     exitHint: '← Dining · ↑ Mudroom / Grand Foyer · Solarium →'
   },
 
-  foyer: {
-    id: 'foyer',
-    name: 'The Grand Foyer',
-    surface: 'marble',
-    inCellar: false,
-    aspect: 21 / 9,
-    hasFoyerStairs: true,
-    camPos: [0.0, 3.05, 13.40],
-    lookAt: [0.0, 2.05, -0.40],
-    camPan: 1.35,
-    panGain: 0.18,
-    plateDist: 16.05,
-    assets: 'foyer',
-    fgCutout: {
-      assets: 'foyer_fg',
-      dist: 14.22,
-      uv: { u0: 0.57238, u1: 0.91238, v0: 0.23111, v1: 0.74000 }
-    },
-    bounds: { xMin: -7.75, xMax: 7.75, zMin: -2.18, zMax: 2.10 },
-    getFloorY: function (x, z) {
-      if (typeof z === 'number' && z < -0.78 && x > 1.50) {
-        if (x <= 1.70) return 0.0;
-        if (x >= 5.60) return 2.75;
-        return 2.75 * ((x - 1.70) / 3.90);
-      }
-      return 0.0;
-    },
+  solarium: {
+    id: 'solarium', wingId: 'rear_wing',
+    ox: 14.90, oy: 0.0, clipMinX: 7.40, clipMaxX: 26.0,
+    spanX: [7.40, 23.0],
+    name: 'The Storm Solarium', surface: 'stone', inCellar: false, aspect: 21 / 9,
+    camPos: [0.0, 2.75, 12.20], lookAt: [0.0, 1.72, -0.35], plateDist: 14.65,
+    assets: 'solarium',
+    fgCutouts: [
+      { assets: 'solarium_table', z: 0.12, uv: { u0: 0.37905, u1: 0.51333, v0: 0.22000, v1: 0.42667 } },
+      { assets: 'solarium_bench', z: 0.16, uv: { u0: 0.59429, u1: 0.73333, v0: 0.22000, v1: 0.44222 } }
+    ],
+    bounds: { xMin: 7.40, xMax: 21.75, zMin: -1.92, zMax: 1.90 },
     powerLights: [
-      { pos: [ 0.0, 3.85,  0.0], maxI: 3.6, dist: 18, col: 0xffad54 },
-      { pos: [-4.2, 2.60, -1.2], maxI: 2.2, dist: 12, col: 0xffa048 },
-      { pos: [ 4.5, 3.80, -1.2], maxI: 2.2, dist: 12, col: 0xffa048 }
+      { pos: [-4.0, 2.75, -1.8], maxI: 2.4, dist: 12, col: 0xffa84c },
+      { pos: [ 0.0, 2.75, -1.8], maxI: 2.6, dist: 12, col: 0xffa84c },
+      { pos: [ 4.0, 2.75, -1.8], maxI: 2.4, dist: 12, col: 0xffa84c }
     ],
     obstacles: [
-      { id: 'mirror_console', x0: -4.92, x1: -3.48, z0: -2.25, z1: -1.80, topY: 0.80, blocksLOS: false, label: 'Mirror Console' }
+      { id: 'wicker_table', x0: -1.78, x1: 0.08, z0: -0.38, z1: 0.58, topY: 0.76, blocksLOS: true, label: 'Wicker Conservatory Table' },
+      { id: 'garden_bench', x0:  1.72, x1: 3.58, z0: -0.18, z1: 0.48, topY: 0.48, blocksLOS: true, label: 'Wicker Garden Bench' }
     ],
     hideSpots: [
-      { id: 'coat_closet', x0: -6.70, x1: -5.35, z0: -2.20, z1: -1.30, label: 'Coat Closet Shadow' }
+      { id: 'behind_wicker', x0: -1.95, x1: 0.25, z0: -1.85, z1: -0.44, label: 'Behind Wicker Table' },
+      { id: 'behind_bench',  x0:  1.55, x1: 3.75, z0: -1.85, z1: -0.24, label: 'Behind Garden Bench' }
     ],
-    exits: [
-      {
-        id: 'to_gallery', dir: 'left', x: -7.58, z: 0.15, radius: 1.05, autoWalk: true,
-        targetRoom: 'gallery', spawnX: 6.70, spawnZ: 0.15, spawnYaw: -1.57,
-        label: 'E · Enter The Portrait Gallery', spillColor: 0x8db6d8
-      },
-      {
-        id: 'to_rear_hall', dir: 'back', x: 0.0, z: -2.05, radius: 1.25, autoWalk: false,
-        targetRoom: 'rear_hall', spawnX: 0.0, spawnZ: -1.35, spawnYaw: 0.0,
-        label: 'E · Return to The Rear Hall', spillColor: 0x90b8da
-      },
-      {
-        id: 'to_library', dir: 'right', x: 7.58, z: 0.15, radius: 1.05, autoWalk: true,
-        targetRoom: 'library', spawnX: -6.50, spawnZ: 0.15, spawnYaw: 1.57,
-        label: 'E · Enter The Two-Story Library', spillColor: 0x94b8d6
-      }
-    ],
-    exitHint: '← Gallery · ↑ Rear Hall · ↗ Grand Staircase · Library →'
+    backDoors: [],
+    exitHint: '← Walk to Rear Hall · Sealed Iron Garden Doors'
   },
 
+  // ---- WING 3: FRONT GRAND STRIP (Gallery <-> Grand Foyer <-> Library) ----
   gallery: {
-    id: 'gallery',
-    name: 'The Portrait Gallery',
-    surface: 'wood',
-    inCellar: false,
-    aspect: 21 / 9,
-    camPos: [0.0, 2.75, 12.60],
-    lookAt: [0.0, 1.75, -0.35],
-    camPan: 1.25,
-    panGain: 0.18,
-    plateDist: 15.10,
+    id: 'gallery', wingId: 'front_wing',
+    ox: -16.20, oy: 0.0, clipMinX: -27.0, clipMaxX: -8.20,
+    spanX: [-25.0, -8.20],
+    name: 'The Portrait Gallery', surface: 'wood', inCellar: false, aspect: 21 / 9,
+    camPos: [0.0, 2.75, 12.60], lookAt: [0.0, 1.75, -0.35], plateDist: 15.10,
     assets: 'gallery',
-    fgCutout: {
-      assets: 'gallery_fg',
-      dist: 12.48,
-      uv: { u0: 0.24381, u1: 0.73619, v0: 0.22000, v1: 0.47333 }
-    },
-    bounds: { xMin: -7.25, xMax: 7.55, zMin: -2.02, zMax: 1.90 },
+    fgCutouts: [
+      { assets: 'gallery_piano',  z: 0.06, uv: { u0: 0.24476, u1: 0.41429, v0: 0.22222, v1: 0.47111 } },
+      { assets: 'gallery_settee', z: 0.16, uv: { u0: 0.58381, u1: 0.73524, v0: 0.22444, v1: 0.43778 } }
+    ],
+    bounds: { xMin: -23.45, xMax: -8.20, zMin: -2.02, zMax: 1.90 },
     powerLights: [
       { pos: [-4.65, 3.25, -1.65], maxI: 2.4, dist: 12, col: 0xffac52 },
       { pos: [-1.55, 3.25, -1.65], maxI: 2.4, dist: 12, col: 0xffac52 },
@@ -3334,34 +3490,61 @@ var ROOM_DEFS = {
       { id: 'behind_piano',  x0: -4.15, x1: -1.55, z0: -1.95, z1: -0.62, label: 'Behind Grand Piano' },
       { id: 'behind_settee', x0:  1.45, x1:  3.85, z0: -1.95, z1: -0.30, label: 'Behind Velvet Settee' }
     ],
-    exits: [
+    backDoors: [],
+    exitHint: '4 Family Portraits · Grand Piano · Walk → Grand Foyer'
+  },
+
+  foyer: {
+    id: 'foyer', wingId: 'front_wing',
+    ox: 0.0, oy: 0.0, clipMinX: -8.20, clipMaxX: 8.20,
+    spanX: [-8.20, 8.20],
+    name: 'The Grand Foyer', surface: 'marble', inCellar: false, aspect: 21 / 9, hasFoyerStairs: true,
+    camPos: [0.0, 3.05, 13.40], lookAt: [0.0, 2.05, -0.40], plateDist: 16.05,
+    assets: 'foyer',
+    fgCutouts: [
+      { assets: 'foyer_fg', z: -0.78, uv: { u0: 0.57238, u1: 0.91238, v0: 0.23111, v1: 0.74000 } }
+    ],
+    bounds: { xMin: -8.20, xMax: 8.20, zMin: -2.18, zMax: 2.10 },
+    getLocalFloorY: function (lx, z) {
+      if (typeof z === 'number' && z < -0.78 && lx > 1.50) {
+        if (lx <= 1.70) return 0.0;
+        if (lx >= 5.60) return 2.75;
+        return 2.75 * ((lx - 1.70) / 3.90);
+      }
+      return 0.0;
+    },
+    powerLights: [
+      { pos: [ 0.0, 3.85,  0.0], maxI: 3.6, dist: 18, col: 0xffad54 },
+      { pos: [-4.2, 2.60, -1.2], maxI: 2.2, dist: 12, col: 0xffa048 },
+      { pos: [ 4.5, 3.80, -1.2], maxI: 2.2, dist: 12, col: 0xffa048 }
+    ],
+    obstacles: [
+      { id: 'mirror_console', x0: -4.92, x1: -3.48, z0: -2.25, z1: -1.80, topY: 0.80, blocksLOS: false, label: 'Mirror Console' }
+    ],
+    hideSpots: [
+      { id: 'coat_closet', x0: -6.70, x1: -5.35, z0: -2.20, z1: -1.30, label: 'Coat Closet Shadow' }
+    ],
+    backDoors: [
       {
-        id: 'to_foyer', dir: 'right', x: 7.38, z: 0.0, radius: 1.05, autoWalk: true,
-        targetRoom: 'foyer', spawnX: -6.80, spawnZ: 0.15, spawnYaw: 1.57,
-        label: 'E · Return to The Grand Foyer', spillColor: 0x90b8da
+        id: 'to_rear_hall', lx: 0.0, z: -2.05, radius: 1.15,
+        targetRoom: 'rear_hall', spawnLX: 0.0, spawnZ: -1.35, spawnYaw: 0.0,
+        label: 'Walk ↑ / E · Return to The Rear Hall', spillColor: 0x90b8da
       }
     ],
-    exitHint: '4 Family Portraits · Grand Piano · Grand Foyer →'
+    exitHint: '← Gallery · ↑ Rear Hall · ↗ Grand Staircase · Library →'
   },
 
   library: {
-    id: 'library',
-    name: 'The Two-Story Library',
-    surface: 'wood',
-    inCellar: false,
-    aspect: 21 / 9,
-    camPos: [0.0, 2.88, 12.80],
-    lookAt: [0.0, 1.92, -0.35],
-    camPan: 1.25,
-    panGain: 0.18,
-    plateDist: 15.35,
+    id: 'library', wingId: 'front_wing',
+    ox: 16.00, oy: 0.0, clipMinX: 8.20, clipMaxX: 27.0,
+    spanX: [8.20, 25.0],
+    name: 'The Two-Story Library', surface: 'wood', inCellar: false, aspect: 21 / 9,
+    camPos: [0.0, 2.88, 12.80], lookAt: [0.0, 1.92, -0.35], plateDist: 15.35,
     assets: 'library',
-    fgCutout: {
-      assets: 'library_fg',
-      dist: 12.68,
-      uv: { u0: 0.42857, u1: 0.62000, v0: 0.20222, v1: 0.43333 }
-    },
-    bounds: { xMin: -7.35, xMax: 7.05, zMin: -1.98, zMax: 2.00 },
+    fgCutouts: [
+      { assets: 'library_fg', z: 0.10, uv: { u0: 0.42857, u1: 0.62000, v0: 0.20222, v1: 0.43333 } }
+    ],
+    bounds: { xMin: 8.20, xMax: 23.05, zMin: -1.98, zMax: 2.00 },
     powerLights: [
       { pos: [ 0.0, 3.65,  0.0], maxI: 3.4, dist: 16, col: 0xffa64a },
       { pos: [ 0.0, 0.95, -1.8], maxI: 2.8, dist: 10, col: 0xff6e28 }
@@ -3373,106 +3556,42 @@ var ROOM_DEFS = {
     hideSpots: [
       { id: 'behind_desk', x0: -1.25, x1: 1.55, z0: -1.75, z1: -0.50, label: 'Behind Reading Desk' }
     ],
-    exits: [
-      {
-        id: 'to_foyer', dir: 'left', x: -7.18, z: 0.0, radius: 1.05, autoWalk: true,
-        targetRoom: 'foyer', spawnX: 6.75, spawnZ: 0.25, spawnYaw: -1.57,
-        label: 'E · Return to The Grand Foyer', spillColor: 0x90b8da
-      }
-    ],
-    exitHint: '← Grand Foyer · Rolling Ladder · Household Ledger'
-  },
-
-  dining: {
-    id: 'dining',
-    name: 'The Grand Dining Room',
-    surface: 'wood',
-    inCellar: false,
-    aspect: 21 / 9,
-    camPos: [0.0, 2.75, 12.60],
-    lookAt: [0.0, 1.72, -0.35],
-    camPan: 1.25,
-    panGain: 0.18,
-    plateDist: 15.15,
-    assets: 'dining',
-    fgCutout: {
-      assets: 'dining_fg',
-      dist: 12.48,
-      uv: { u0: 0.33905, u1: 0.66095, v0: 0.23556, v1: 0.45333 }
-    },
-    bounds: { xMin: -7.10, xMax: 7.35, zMin: -2.02, zMax: 2.00 },
-    powerLights: [
-      { pos: [ 0.0, 3.25,  0.1], maxI: 3.4, dist: 16, col: 0xffaa50 },
-      { pos: [-4.2, 2.60, -1.1], maxI: 1.8, dist: 11, col: 0xffa048 },
-      { pos: [ 4.2, 2.60, -1.1], maxI: 1.8, dist: 11, col: 0xffa048 }
-    ],
-    obstacles: [
-      { id: 'banquet_table', x0: -2.45, x1: 2.45, z0: -0.68, z1: 0.88, topY: 0.78, blocksLOS: true, label: 'Banquet Table' }
-    ],
-    hideSpots: [
-      { id: 'behind_banquet', x0: -2.65, x1: 2.65, z0: -1.95, z1: -0.74, label: 'Behind Banquet Table' }
-    ],
-    exits: [
-      {
-        id: 'to_rear_hall', dir: 'right', x: 7.18, z: 0.0, radius: 1.05, autoWalk: true,
-        targetRoom: 'rear_hall', spawnX: -6.10, spawnZ: 0.05, spawnYaw: 1.57,
-        label: 'E · Return to The Rear Hall', spillColor: 0x90b8da
-      }
-    ],
-    exitHint: 'Dumbwaiter · Service Bell · Rear Hall →'
-  },
-
-  solarium: {
-    id: 'solarium',
-    name: 'The Storm Solarium',
-    surface: 'stone',
-    inCellar: false,
-    aspect: 21 / 9,
-    camPos: [0.0, 2.75, 12.20],
-    lookAt: [0.0, 1.72, -0.35],
-    camPan: 1.20,
-    panGain: 0.18,
-    plateDist: 14.65,
-    assets: 'solarium',
-    fgCutout: {
-      assets: 'solarium_fg',
-      dist: 12.08,
-      uv: { u0: 0.37810, u1: 0.73429, v0: 0.21778, v1: 0.44444 }
-    },
-    bounds: { xMin: -7.05, xMax: 6.85, zMin: -1.92, zMax: 1.90 },
-    powerLights: [
-      { pos: [-4.0, 2.75, -1.8], maxI: 2.4, dist: 12, col: 0xffa84c },
-      { pos: [ 0.0, 2.75, -1.8], maxI: 2.6, dist: 12, col: 0xffa84c },
-      { pos: [ 4.0, 2.75, -1.8], maxI: 2.4, dist: 12, col: 0xffa84c }
-    ],
-    obstacles: [
-      { id: 'wicker_table', x0: -1.78, x1: 0.08, z0: -0.38, z1: 0.58, topY: 0.76, blocksLOS: true, label: 'Wicker Conservatory Table' },
-      { id: 'garden_bench', x0:  1.72, x1: 3.58, z0: -0.18, z1: 0.48, topY: 0.48, blocksLOS: true, label: 'Wicker Garden Bench' }
-    ],
-    hideSpots: [
-      { id: 'behind_wicker', x0: -1.95, x1: 0.25, z0: -1.85, z1: -0.44, label: 'Behind Wicker Table' },
-      { id: 'behind_bench',  x0:  1.55, x1: 3.75, z0: -1.85, z1: -0.24, label: 'Behind Garden Bench' }
-    ],
-    exits: [
-      {
-        id: 'to_rear_hall', dir: 'left', x: -6.88, z: 0.0, radius: 1.05, autoWalk: true,
-        targetRoom: 'rear_hall', spawnX: 6.10, spawnZ: 0.05, spawnYaw: -1.57,
-        label: 'E · Return to The Rear Hall', spillColor: 0x8db6d8
-      }
-    ],
-    exitHint: '← Rear Hall · Sealed Iron Garden Doors'
+    backDoors: [],
+    exitHint: '← Walk to Grand Foyer · Rolling Ladder · Household Ledger'
   }
 };
 
+// Precompute world-space obstacle & hideSpot coordinates for every room
+Object.keys(ROOM_DEFS).forEach(function (rid) {
+  var rd = ROOM_DEFS[rid];
+  rd.worldObstacles = (rd.obstacles || []).map(function (o) {
+    return {
+      id: o.id, roomId: rid,
+      x0: o.x0 + rd.ox, x1: o.x1 + rd.ox,
+      z0: o.z0, z1: o.z1,
+      topY: o.topY + rd.oy,
+      blocksLOS: o.blocksLOS, label: o.label
+    };
+  });
+  rd.worldHideSpots = (rd.hideSpots || []).map(function (h) {
+    return {
+      id: h.id, roomId: rid,
+      x0: h.x0 + rd.ox, x1: h.x1 + rd.ox,
+      z0: h.z0, z1: h.z1,
+      label: h.label
+    };
+  });
+});
+
 function build(scene) {
   var root = new T.Group();
-  root.name = 'dollhouse-multiroom-stage';
+  root.name = 'dollhouse-continuous-wings';
   scene.add(root);
 
   var shared = {
     uTime: { value: 0 },
     uPowerMix: { value: 0 },
-    uRipplePos: { value: new T.Vector2(0.0, 0.0) },
+    uRipplePos: { value: new T.Vector2(31.45, 0.0) },
     uRippleAge: { value: 9.0 },
     uLightPos: { value: new T.Vector3(0.0, 1.0, 0.0) },
     uLightOn: { value: 0.0 },
@@ -3480,11 +3599,10 @@ function build(scene) {
   };
 
   var extraDisposables = [];
-  var roomGroups = {};
-  var powerLightsByRoom = {};
+  var wingGroups = {};
+  var powerLightsByWing = {};
   var exitBeads = [];
 
-  // Shared global lights (ambient + shadow-casting moonlight)
   var ambLight = new T.AmbientLight(0x88a4c2, 0.56);
   scene.add(ambLight);
 
@@ -3493,26 +3611,26 @@ function build(scene) {
   moonDir.castShadow = true;
   moonDir.shadow.mapSize.set(1024, 1024);
   moonDir.shadow.camera.near = 1;
-  moonDir.shadow.camera.far = 32;
-  moonDir.shadow.camera.left = -9;
-  moonDir.shadow.camera.right = 9;
-  moonDir.shadow.camera.top = 7;
-  moonDir.shadow.camera.bottom = -5;
+  moonDir.shadow.camera.far = 36;
+  moonDir.shadow.camera.left = -12;
+  moonDir.shadow.camera.right = 12;
+  moonDir.shadow.camera.top = 8;
+  moonDir.shadow.camera.bottom = -6;
   moonDir.shadow.bias = -0.0008;
   scene.add(moonDir);
+  scene.add(moonDir.target);
 
-  var stormFlashLight = new T.PointLight(0xd4e8ff, 0, 18, 1.4);
+  var stormFlashLight = new T.PointLight(0xd4e8ff, 0, 24, 1.35);
   stormFlashLight.position.set(-4.8, 2.8, 0.4);
   scene.add(stormFlashLight);
 
-  // Shared prop materials
   var shadowFloorMat = new T.ShadowMaterial({ opacity: 0.54 });
   var brassMat = new T.MeshStandardMaterial({ color: 0x9b722f, metalness: 0.85, roughness: 0.36, emissive: 0x2a1a04, emissiveIntensity: 0.42 });
   var leatherMat = new T.MeshStandardMaterial({ color: 0x2b1d15, roughness: 0.78 });
   var ironMat = new T.MeshStandardMaterial({ color: 0x1d2326, metalness: 0.72, roughness: 0.48 });
   var glintMat = new T.MeshBasicMaterial({ color: 0xffcb74, transparent: true, opacity: 0.92 });
+  var cutWallMat = new T.MeshBasicMaterial({ color: 0x030507 });
 
-  // Build every room into its own toggleable THREE.Group
   var props = {};
   var gatePivot = null, leverPivot = null, breakerLedMat = null, keySpark = null, matchGlint = null;
   var mirrorClueMat = null, ledgerGlint = null, bellGlint = null;
@@ -3522,249 +3640,233 @@ function build(scene) {
   var dustGeo = null, dustSeeds = [];
   var splashGeo = null, splashVel = [], splashCount = 32;
 
-  Object.keys(ROOM_DEFS).forEach(function (rid) {
-    var def = ROOM_DEFS[rid];
-    var rg = new T.Group();
-    rg.name = 'room_' + rid;
-    rg.visible = (rid === 'mudroom');
-    root.add(rg);
-    roomGroups[rid] = rg;
-    powerLightsByRoom[rid] = [];
+  // Build all 3 Continuous Side-Scrolling Wings!
+  Object.keys(WING_DEFS).forEach(function (wid) {
+    var wdef = WING_DEFS[wid];
+    var wg = new T.Group();
+    wg.name = 'wing_' + wid;
+    wg.visible = (wid === 'service_wing');
+    root.add(wg);
+    wingGroups[wid] = wg;
+    powerLightsByWing[wid] = [];
 
-    // 1. Exact Frustum-Locked Back Plate (16:9 or 21:9)
-    var rMat = makeRoomMaterial(
-      'assets/rooms/' + def.assets + '_dark.webp',
-      'assets/rooms/' + def.assets + '_lit.webp',
-      'assets/rooms/' + def.assets + '_normal.webp',
-      'assets/rooms/' + def.assets + '_rough.webp',
-      shared
-    );
-    extraDisposables.push(rMat);
-    var backPlane = placeFrustumPlane(def.camPos, def.lookAt, def.plateDist, rMat, null, def.aspect);
-    rg.add(backPlane);
-
-    // 2. Exact Frustum-Locked Blender Foreground Cutout (Kitchen Island / Stair Balustrade / Piano / Desk / Banquet!)
-    if (def.fgCutout) {
-      var fgMat = makeRoomMaterial(
-        'assets/rooms/' + def.fgCutout.assets + '_dark.webp',
-        'assets/rooms/' + def.fgCutout.assets + '_lit.webp',
-        'assets/rooms/' + def.fgCutout.assets + '_normal.webp',
-        'assets/rooms/' + def.fgCutout.assets + '_rough.webp',
-        shared,
-        { transparent: true, alphaTest: 0.34 }
-      );
-      extraDisposables.push(fgMat);
-      var fgPlane = placeFrustumPlane(def.camPos, def.lookAt, def.fgCutout.dist, fgMat, def.fgCutout.uv, def.aspect);
-      rg.add(fgPlane);
-    }
-
-    // 3. Shadow-Catching Floor / Stair Ramp
-    if (def.isStairRoom) {
-      var rampAngle = Math.atan2(-2.15, 5.60);
-      var rampLen = Math.hypot(5.60, 2.15);
-      var rampShadow = new T.Mesh(new T.PlaneGeometry(rampLen, 2.2), shadowFloorMat);
-      rampShadow.rotation.x = -Math.PI / 2;
-      rampShadow.rotation.y = -rampAngle;
-      rampShadow.position.set(0.0, 1.08, -0.05);
-      rampShadow.receiveShadow = true;
-      rg.add(rampShadow);
-
-      var upShadow = new T.Mesh(new T.PlaneGeometry(2.4, 2.4), shadowFloorMat);
-      upShadow.rotation.x = -Math.PI / 2;
-      upShadow.position.set(-3.95, 2.154, -0.05);
-      upShadow.receiveShadow = true;
-      rg.add(upShadow);
-
-      var lowShadow = new T.Mesh(new T.PlaneGeometry(2.4, 2.4), shadowFloorMat);
-      lowShadow.rotation.x = -Math.PI / 2;
-      lowShadow.position.set(3.95, 0.004, -0.05);
-      lowShadow.receiveShadow = true;
-      rg.add(lowShadow);
-    } else if (def.hasWaterBasin) {
-      var sL = new T.Mesh(new T.PlaneGeometry(3.0, 4.2), shadowFloorMat);
-      sL.rotation.x = -Math.PI / 2; sL.position.set(-4.25, 0.004, 0.0); sL.receiveShadow = true; rg.add(sL);
-      var sR = new T.Mesh(new T.PlaneGeometry(3.0, 4.2), shadowFloorMat);
-      sR.rotation.x = -Math.PI / 2; sR.position.set(4.25, 0.004, 0.0); sR.receiveShadow = true; rg.add(sR);
-
-      // Live shader floodwater plane inside the central cellar cistern
-      var wMat = makeWaterMaterial(shared);
-      var wPlane = new T.Mesh(new T.PlaneGeometry(5.8, 4.1, 40, 16), wMat);
-      wPlane.rotation.x = -Math.PI / 2;
-      wPlane.position.set(0.0, -0.34, 0.0);
-      rg.add(wPlane);
-    } else {
-      var flW = def.aspect > 2.0 ? 17.0 : 10.6;
-      var flD = def.aspect > 2.0 ? 5.4 : 4.4;
-      var flShadow = new T.Mesh(new T.PlaneGeometry(flW, flD), shadowFloorMat);
-      flShadow.rotation.x = -Math.PI / 2;
-      flShadow.position.set(0.0, 0.004, 0.0);
-      flShadow.receiveShadow = true;
-      rg.add(flShadow);
-    }
-
-    // 4. Room Power Lights (warm tungsten ramp on breaker pull)
-    (def.powerLights || []).forEach(function (pl) {
-      var l = new T.PointLight(pl.col, 0, pl.dist, 1.4);
-      l.position.set(pl.pos[0], pl.pos[1], pl.pos[2]);
-      rg.add(l);
-      powerLightsByRoom[rid].push({ light: l, maxI: pl.maxI });
+    // 1. Cutaway Dividing Walls with real 3D open walk-through doorways between adjacent rooms
+    (wdef.dividers || []).forEach(function (dv) {
+      wg.add(makeCutawayWall(dv.wx, dv.floorY, dv.roomH, dv.doorHalfZ, dv.doorH, cutWallMat));
+      var dSpill = new T.PointLight(0x88b2d6, 0.72, 4.6, 1.65);
+      dSpill.position.set(dv.wx, dv.floorY + 1.35, 0.0);
+      wg.add(dSpill);
+      exitBeads.push({ light: dSpill, baseI: 0.72, phase: Math.random() * 6.28 });
     });
 
-    // 5. Subtle Diegetic Threshold Light-Spill at Every Exit Doorway (real PointLight — zero hard geometric circles!)
-    (def.exits || []).forEach(function (ex) {
-      var ey = def.getFloorY ? def.getFloorY(ex.x) : 0.0;
-      var spillLight = new T.PointLight(ex.spillColor || 0x8bb4d6, ex.dir === 'back' ? 0.95 : 0.78, 4.2, 1.65);
-      spillLight.position.set(ex.x, ey + 1.25, ex.z + (ex.dir === 'back' ? 0.35 : 0.0));
-      rg.add(spillLight);
-      exitBeads.push({ light: spillLight, baseI: spillLight.intensity, phase: Math.random() * 6.28 });
+    // 2. Build each room inside this Wing at its exact world offset (ox, oy)
+    wdef.rooms.forEach(function (rid) {
+      var def = ROOM_DEFS[rid];
+      var ox = def.ox, oy = def.oy;
+
+      // Exact vertical clipping planes so adjacent room back plates meet cleanly behind the cutaway dividing walls!
+      var clipPlanes = [
+        new T.Plane(new T.Vector3( 1, 0, 0), -def.clipMinX),
+        new T.Plane(new T.Vector3(-1, 0, 0),  def.clipMaxX)
+      ];
+
+      var rMat = makeRoomMaterial(
+        'assets/rooms/' + def.assets + '_dark.webp',
+        'assets/rooms/' + def.assets + '_lit.webp',
+        'assets/rooms/' + def.assets + '_normal.webp',
+        'assets/rooms/' + def.assets + '_rough.webp',
+        shared,
+        { clippingPlanes: clipPlanes }
+      );
+      extraDisposables.push(rMat);
+      var backPlane = placeFrustumPlane(def.camPos, def.lookAt, def.plateDist, rMat, def.aspect, ox, oy);
+      wg.add(backPlane);
+
+      // Independent Upright 3D Foreground Cutouts (ZERO double-image because back plates are clean-plated!)
+      (def.fgCutouts || []).forEach(function (fg) {
+        var fgMat = makeRoomMaterial(
+          'assets/rooms/' + fg.assets + '_dark.webp',
+          'assets/rooms/' + fg.assets + '_lit.webp',
+          'assets/rooms/' + fg.assets + '_normal.webp',
+          'assets/rooms/' + fg.assets + '_rough.webp',
+          shared,
+          { transparent: true, alphaTest: 0.34, clippingPlanes: clipPlanes }
+        );
+        extraDisposables.push(fgMat);
+        var fgPlane = placeVerticalCutout(def.camPos, def.lookAt, fg.z, fgMat, fg.uv, def.aspect, ox, oy);
+        wg.add(fgPlane);
+      });
+
+      // Shadow-Catching Floors & Stair Ramps
+      if (def.isStairRoom) {
+        var rampAngle = Math.atan2(-2.15, 5.60);
+        var rampLen = Math.hypot(5.60, 2.15);
+        var rampShadow = new T.Mesh(new T.PlaneGeometry(rampLen, 2.2), shadowFloorMat);
+        rampShadow.rotation.x = -Math.PI / 2;
+        rampShadow.rotation.y = -rampAngle;
+        rampShadow.position.set(ox, oy + 1.08, -0.05);
+        rampShadow.receiveShadow = true;
+        wg.add(rampShadow);
+
+        var upShadow = new T.Mesh(new T.PlaneGeometry(2.4, 2.4), shadowFloorMat);
+        upShadow.rotation.x = -Math.PI / 2; upShadow.position.set(ox - 3.95, oy + 2.154, -0.05); upShadow.receiveShadow = true; wg.add(upShadow);
+        var lowShadow = new T.Mesh(new T.PlaneGeometry(2.4, 2.4), shadowFloorMat);
+        lowShadow.rotation.x = -Math.PI / 2; lowShadow.position.set(ox + 3.95, oy + 0.004, -0.05); lowShadow.receiveShadow = true; wg.add(lowShadow);
+      } else if (def.hasWaterBasin) {
+        var sL = new T.Mesh(new T.PlaneGeometry(3.0, 4.2), shadowFloorMat);
+        sL.rotation.x = -Math.PI / 2; sL.position.set(ox - 4.25, oy + 0.004, 0.0); sL.receiveShadow = true; wg.add(sL);
+        var sR = new T.Mesh(new T.PlaneGeometry(3.0, 4.2), shadowFloorMat);
+        sR.rotation.x = -Math.PI / 2; sR.position.set(ox + 4.25, oy + 0.004, 0.0); sR.receiveShadow = true; wg.add(sR);
+
+        var wMat = makeWaterMaterial(shared);
+        var wPlane = new T.Mesh(new T.PlaneGeometry(5.8, 4.1, 40, 16), wMat);
+        wPlane.rotation.x = -Math.PI / 2;
+        wPlane.position.set(ox, oy - 0.34, 0.0);
+        wg.add(wPlane);
+      } else {
+        var flW = def.aspect > 2.0 ? 16.4 : 10.4;
+        var flD = def.aspect > 2.0 ? 5.2 : 4.2;
+        var flShadow = new T.Mesh(new T.PlaneGeometry(flW, flD), shadowFloorMat);
+        flShadow.rotation.x = -Math.PI / 2;
+        flShadow.position.set(ox, oy + 0.004, 0.0);
+        flShadow.receiveShadow = true;
+        wg.add(flShadow);
+      }
+
+      // Room Power Lights
+      (def.powerLights || []).forEach(function (pl) {
+        var l = new T.PointLight(pl.col, 0, pl.dist, 1.4);
+        l.position.set(ox + pl.pos[0], oy + pl.pos[1], pl.pos[2]);
+        wg.add(l);
+        powerLightsByWing[wid].push({ light: l, maxI: pl.maxI });
+      });
+
+      // Subtle Diegetic Light-Spill at Back-Wall Wing-Transition Doorways
+      (def.backDoors || []).forEach(function (bd) {
+        var spillLight = new T.PointLight(bd.spillColor || 0x8bb4d6, 0.95, 4.4, 1.65);
+        spillLight.position.set(ox + bd.lx, oy + 1.25, bd.z + 0.35);
+        wg.add(spillLight);
+        exitBeads.push({ light: spillLight, baseI: 0.95, phase: Math.random() * 6.28 });
+      });
     });
   });
 
-  // ---- Room-Specific Interactive 3D Props (EXACT 1:1 Metric Positions!) ----
+  // ---- Interactive 3D Props in Wing World Space ----
+  var svcG = wingGroups.service_wing;
+  var rearG = wingGroups.rear_wing;
+  var frontG = wingGroups.front_wing;
 
-  // MUDROOM PROPS
-  var mudG = roomGroups.mudroom;
-  // Dry Matches resting right on the painted Boot Bench under the rain window (x=-2.35, y=0.475, z=-1.45)
+  // MUDROOM PROPS (ox = 0, oy = 0)
   var matchesGroup = new T.Group();
   matchesGroup.position.set(-2.35, 0.48, -1.42);
   var matchBox = new T.Mesh(new T.BoxGeometry(0.14, 0.04, 0.09), new T.MeshStandardMaterial({ color: 0x8a3022, roughness: 0.60, emissive: 0x2d0a06 }));
   matchGlint = new T.Mesh(new T.SphereGeometry(0.024, 8, 8), glintMat);
   matchGlint.position.set(0, 0.055, 0);
   matchesGroup.add(matchBox, matchGlint);
-  mudG.add(matchesGroup);
+  svcG.add(matchesGroup);
   props.matches = matchesGroup;
 
-  // Brass Oil Lantern resting cleanly on the painted Antique Walnut Side Table (x=3.35, y=0.81, z=-1.72)
   var lanternProp = new T.Group();
   lanternProp.position.set(3.35, 0.81, -1.72);
-  var lBase = new T.Mesh(new T.CylinderGeometry(0.085, 0.10, 0.065, 10), brassMat);
-  lBase.position.y = 0.032;
-  var lGlass = new T.Mesh(new T.CylinderGeometry(0.065, 0.065, 0.15, 10), new T.MeshStandardMaterial({ color: 0xc2d5df, emissive: 0xff9d3b, emissiveIntensity: 0.55, transparent: true, opacity: 0.88 }));
-  lGlass.position.y = 0.13;
-  var lCap = new T.Mesh(new T.ConeGeometry(0.10, 0.075, 10), brassMat);
-  lCap.position.y = 0.24;
+  var lBase = new T.Mesh(new T.CylinderGeometry(0.085, 0.10, 0.065, 10), brassMat); lBase.position.y = 0.032;
+  var lGlass = new T.Mesh(new T.CylinderGeometry(0.065, 0.065, 0.15, 10), new T.MeshStandardMaterial({ color: 0xc2d5df, emissive: 0xff9d3b, emissiveIntensity: 0.55, transparent: true, opacity: 0.88 })); lGlass.position.y = 0.13;
+  var lCap = new T.Mesh(new T.ConeGeometry(0.10, 0.075, 10), brassMat); lCap.position.y = 0.24;
   lanternProp.add(lBase, lGlass, lCap);
-  mudG.add(lanternProp);
+  svcG.add(lanternProp);
   props.lantern = lanternProp;
 
-  // Press Flash Camera on Weathered Leather Satchel in Mudroom Foreground-Right (x=2.75, z=+1.05)
   var satchel = new T.Group();
-  satchel.position.set(2.75, 0.0, 1.05);
-  satchel.rotation.y = -0.35;
-  var sBody = new T.Mesh(new T.BoxGeometry(0.42, 0.15, 0.26), leatherMat);
-  sBody.position.y = 0.075; sBody.castShadow = true; sBody.receiveShadow = true;
-  var sBuckle = new T.Mesh(new T.BoxGeometry(0.05, 0.05, 0.025), brassMat);
-  sBuckle.position.set(0, 0.10, 0.135);
+  satchel.position.set(2.75, 0.0, 1.05); satchel.rotation.y = -0.35;
+  var sBody = new T.Mesh(new T.BoxGeometry(0.42, 0.15, 0.26), leatherMat); sBody.position.y = 0.075; sBody.castShadow = true; sBody.receiveShadow = true;
+  var sBuckle = new T.Mesh(new T.BoxGeometry(0.05, 0.05, 0.025), brassMat); sBuckle.position.set(0, 0.10, 0.135);
   satchel.add(sBody, sBuckle);
-  mudG.add(satchel);
+  svcG.add(satchel);
   var camProp = new T.Group();
   camProp.position.set(2.75, 0.15, 1.05);
-  var camBody = new T.Mesh(new T.BoxGeometry(0.18, 0.14, 0.13), new T.MeshStandardMaterial({ color: 0x1b1614, roughness: 0.50, metalness: 0.45 }));
-  camBody.position.y = 0.07;
-  var camRef = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.035, 14), brassMat);
-  camRef.rotation.x = Math.PI / 2; camRef.position.set(0.075, 0.17, 0.02);
+  var camBody = new T.Mesh(new T.BoxGeometry(0.18, 0.14, 0.13), new T.MeshStandardMaterial({ color: 0x1b1614, roughness: 0.50, metalness: 0.45 })); camBody.position.y = 0.07;
+  var camRef = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.035, 14), brassMat); camRef.rotation.x = Math.PI / 2; camRef.position.set(0.075, 0.17, 0.02);
   camProp.add(camBody, camRef);
-  mudG.add(camProp);
+  svcG.add(camProp);
   props.camera = camProp;
 
-  // Animated rain streaks strictly inside the Mudroom open storm door & tall rain window
   var rainCount = 60;
   var rainPos = new Float32Array(rainCount * 2 * 3);
   for (var ri = 0; ri < rainCount; ri++) {
     var inDoor = ri < 34;
-    var rx = inDoor ? (-4.95 + Math.random() * 0.85) : (-2.95 + Math.random() * 1.25);
-    var ry = (inDoor ? 0.1 : 1.15) + Math.random() * 2.1;
-    var rz = inDoor ? (-0.75 + Math.random() * 1.2) : -1.96;
-    rainSeeds.push({ x: rx, y: ry, z: rz, inDoor: inDoor, spd: 5.5 + Math.random() * 2.4 });
+    rainSeeds.push({
+      x: inDoor ? (-4.95 + Math.random() * 0.85) : (-2.95 + Math.random() * 1.25),
+      y: (inDoor ? 0.1 : 1.15) + Math.random() * 2.1,
+      z: inDoor ? (-0.75 + Math.random() * 1.2) : -1.96,
+      inDoor: inDoor, spd: 5.5 + Math.random() * 2.4
+    });
   }
   rainGeo = new T.BufferGeometry();
   rainGeo.setAttribute('position', new T.BufferAttribute(rainPos, 3));
-  mudG.add(new T.LineSegments(rainGeo, new T.LineBasicMaterial({ color: 0x89aac4, transparent: true, opacity: 0.34 })));
+  svcG.add(new T.LineSegments(rainGeo, new T.LineBasicMaterial({ color: 0x89aac4, transparent: true, opacity: 0.34 })));
 
-  // KITCHEN PROPS
-  var kitG = roomGroups.kitchen;
-  // Tarnished Brass Cellar Key on Stove Chimney Hook (x=-2.65, y=1.18, z=-1.45)
+  // KITCHEN PROPS (ox = 10.45, oy = 0)
+  var kOx = ROOM_DEFS.kitchen.ox;
   var keyProp = new T.Group();
-  keyProp.position.set(-2.65, 1.18, -1.45);
+  keyProp.position.set(kOx - 2.65, 1.18, -1.45);
   var keyRing = new T.Mesh(new T.TorusGeometry(0.055, 0.014, 8, 16), brassMat);
-  var keyShaft = new T.Mesh(new T.BoxGeometry(0.018, 0.14, 0.018), brassMat);
-  keyShaft.position.y = -0.09;
-  keySpark = new T.Mesh(new T.SphereGeometry(0.026, 8, 8), glintMat);
-  keySpark.position.y = -0.02;
+  var keyShaft = new T.Mesh(new T.BoxGeometry(0.018, 0.14, 0.018), brassMat); keyShaft.position.y = -0.09;
+  keySpark = new T.Mesh(new T.SphereGeometry(0.026, 8, 8), glintMat); keySpark.position.y = -0.02;
   keyProp.add(keyRing, keyShaft, keySpark);
-  kitG.add(keyProp);
+  svcG.add(keyProp);
   props.key = keyProp;
 
-  // Iron Cellar Staircase Gate inside Kitchen Right Doorway (x=+4.82, z=-0.75..+0.75)
+  // Iron Cellar Gate right inside the Kitchen->Cellar Stairs Cutaway Dividing Wall (wx = 15.65)
   gatePivot = new T.Group();
-  gatePivot.position.set(4.82, 0.0, -0.75);
+  gatePivot.position.set(15.65, 0.0, -0.78);
   for (var gi = 0; gi < 5; gi++) {
-    var bar = new T.Mesh(new T.CylinderGeometry(0.020, 0.020, 2.32, 8), ironMat);
-    bar.position.set(0, 1.16, 0.15 + gi * 0.30);
+    var bar = new T.Mesh(new T.CylinderGeometry(0.020, 0.020, 2.38, 8), ironMat);
+    bar.position.set(0, 1.19, 0.16 + gi * 0.31);
     gatePivot.add(bar);
   }
-  var crossBar = new T.Mesh(new T.BoxGeometry(0.05, 0.065, 1.48), ironMat);
-  crossBar.position.set(0, 1.08, 0.74);
-  var padLock = new T.Mesh(new T.BoxGeometry(0.10, 0.14, 0.08), brassMat);
-  padLock.position.set(-0.04, 0.98, 0.78);
+  var crossBar = new T.Mesh(new T.BoxGeometry(0.05, 0.065, 1.54), ironMat); crossBar.position.set(0, 1.08, 0.77);
+  var padLock = new T.Mesh(new T.BoxGeometry(0.10, 0.14, 0.08), brassMat); padLock.position.set(-0.04, 0.98, 0.80);
   gatePivot.add(crossBar, padLock);
-  kitG.add(gatePivot);
+  svcG.add(gatePivot);
 
-  // CELLAR PROPS
-  var celG = roomGroups.cellar;
-  // Brass-Bound Steamer Trunk on West Cellar Pier (1:1 metric size: 1.55m x 0.44m x 0.88m)
+  // CELLAR PROPS (ox = 31.45, oy = -2.15)
+  var cOx = ROOM_DEFS.cellar.ox, cOy = ROOM_DEFS.cellar.oy;
   var trunkGroup = new T.Group();
-  trunkGroup.position.set(-3.45, 0.0, 0.15);
+  trunkGroup.position.set(cOx - 3.45, cOy, 0.15);
   var trunkWood = new T.MeshStandardMaterial({ color: 0x1e140e, roughness: 0.80 });
-  var tBody = new T.Mesh(new T.BoxGeometry(1.55, 0.40, 0.88), trunkWood);
-  tBody.position.y = 0.20; tBody.castShadow = true; tBody.receiveShadow = true;
-  var tLid = new T.Mesh(new T.BoxGeometry(1.51, 0.10, 0.84), trunkWood);
-  tLid.position.y = 0.44; tLid.castShadow = true;
+  var tBody = new T.Mesh(new T.BoxGeometry(1.55, 0.40, 0.88), trunkWood); tBody.position.y = 0.20; tBody.castShadow = true; tBody.receiveShadow = true;
+  var tLid = new T.Mesh(new T.BoxGeometry(1.51, 0.10, 0.84), trunkWood); tLid.position.y = 0.44; tLid.castShadow = true;
   trunkGroup.add(tBody, tLid);
   [-0.52, 0.0, 0.52].forEach(function (bx) {
-    var band = new T.Mesh(new T.BoxGeometry(0.055, 0.50, 0.90), brassMat);
-    band.position.set(bx, 0.25, 0);
-    trunkGroup.add(band);
+    var band = new T.Mesh(new T.BoxGeometry(0.055, 0.50, 0.90), brassMat); band.position.set(bx, 0.25, 0); trunkGroup.add(band);
   });
-  celG.add(trunkGroup);
+  svcG.add(trunkGroup);
   props.trunk = trunkGroup;
 
-  // Animated Breaker Knife Switch & LED locked right onto East Wall Riveted Breaker Cabinet (x=5.32, y=1.32, z=-0.45)
   var breakerGroup = new T.Group();
-  breakerGroup.position.set(5.32, 1.32, -0.45);
+  breakerGroup.position.set(cOx + 5.32, cOy + 1.32, -0.45);
   leverPivot = new T.Group();
   leverPivot.position.set(-0.08, 0.0, 0.05);
-  var leverRod = new T.Mesh(new T.BoxGeometry(0.045, 0.36, 0.045), brassMat);
-  leverRod.position.y = 0.18;
+  var leverRod = new T.Mesh(new T.BoxGeometry(0.045, 0.36, 0.045), brassMat); leverRod.position.y = 0.18;
   var leverHandle = new T.Mesh(new T.CylinderGeometry(0.036, 0.036, 0.16, 10), new T.MeshStandardMaterial({ color: 0x7b1d18, roughness: 0.5 }));
   leverHandle.rotation.z = Math.PI / 2; leverHandle.position.set(-0.06, 0.34, 0);
   leverPivot.add(leverRod, leverHandle);
   leverPivot.rotation.x = -0.65;
   breakerLedMat = new T.MeshBasicMaterial({ color: 0xff3b28 });
-  var breakerLed = new T.Mesh(new T.SphereGeometry(0.048, 10, 10), breakerLedMat);
-  breakerLed.position.set(-0.10, 0.18, -0.18);
+  var breakerLed = new T.Mesh(new T.SphereGeometry(0.048, 10, 10), breakerLedMat); breakerLed.position.set(-0.10, 0.18, -0.18);
   breakerGroup.add(leverPivot, breakerLed);
-  celG.add(breakerGroup);
+  svcG.add(breakerGroup);
   props.breaker = breakerGroup;
 
-  // Splash particles in Cellar
   var splashPos = new Float32Array(splashCount * 3);
-  for (var spi = 0; spi < splashCount; spi++) {
-    splashVel.push({ x: 0, y: 0, z: 0, life: 0 });
-    splashPos[spi * 3 + 1] = -99;
-  }
+  for (var spi = 0; spi < splashCount; spi++) { splashVel.push({ x: 0, y: 0, z: 0, life: 0 }); splashPos[spi * 3 + 1] = -99; }
   splashGeo = new T.BufferGeometry();
   splashGeo.setAttribute('position', new T.BufferAttribute(splashPos, 3));
-  celG.add(new T.Points(splashGeo, new T.PointsMaterial({ color: 0xb7d4e6, size: 0.075, transparent: true, opacity: 0.74 })));
+  svcG.add(new T.Points(splashGeo, new T.PointsMaterial({ color: 0xb7d4e6, size: 0.075, transparent: true, opacity: 0.74 })));
 
-  // ---- GRAND MAIN FLOOR WING INTERACTIVE PROPS & DIEGETIC CLUES ----
-
-  // FOYER: Ghostly condensation clue on the Fogged Victorian Mirror (ONLY visible when lantern is OFF!)
-  var foyG = roomGroups.foyer;
+  // FRONT WING PROPS: Foyer Fogged Mirror frost clue + Stairs shadows + Portrait Lights + Library Ledger Glint
   var mCanvas = document.createElement('canvas');
   mCanvas.width = 256; mCanvas.height = 384;
   var mCtx = mCanvas.getContext('2d');
-  mCtx.clearRect(0, 0, 256, 384);
   mCtx.fillStyle = 'rgba(155, 224, 238, 0.92)';
   mCtx.textAlign = 'center';
   mCtx.font = '600 62px Georgia, serif';
@@ -3775,57 +3877,43 @@ function build(scene) {
   mCtx.font = 'italic 18px Georgia, serif';
   mCtx.fillText('— Library —', 128, 260);
   var mirrorTex = new T.CanvasTexture(mCanvas);
-  mirrorClueMat = new T.MeshBasicMaterial({
-    map: mirrorTex, transparent: true, opacity: 0.0, depthWrite: false, blending: T.AdditiveBlending
-  });
+  mirrorClueMat = new T.MeshBasicMaterial({ map: mirrorTex, transparent: true, opacity: 0.0, depthWrite: false, blending: T.AdditiveBlending });
   extraDisposables.push(mirrorClueMat);
   var mirrorClueMesh = new T.Mesh(new T.PlaneGeometry(1.06, 1.56), mirrorClueMat);
   mirrorClueMesh.position.set(-4.20, 1.72, -2.30);
-  foyG.add(mirrorClueMesh);
+  frontG.add(mirrorClueMesh);
 
-  // Shadow catchers on Foyer Grand Staircase ramp & 2nd-floor balcony
-  var fStairLen = Math.hypot(3.90, 2.75);
-  var fStairAng = Math.atan2(2.75, 3.90);
+  var fStairLen = Math.hypot(3.90, 2.75), fStairAng = Math.atan2(2.75, 3.90);
   var fRampSh = new T.Mesh(new T.PlaneGeometry(fStairLen, 1.45), shadowFloorMat);
-  fRampSh.rotation.x = -Math.PI / 2;
-  fRampSh.rotation.y = -fStairAng;
-  fRampSh.position.set(3.65, 1.38, -1.55);
-  fRampSh.receiveShadow = true;
-  foyG.add(fRampSh);
+  fRampSh.rotation.x = -Math.PI / 2; fRampSh.rotation.y = -fStairAng; fRampSh.position.set(3.65, 1.38, -1.55); fRampSh.receiveShadow = true; frontG.add(fRampSh);
   var fBalcSh = new T.Mesh(new T.PlaneGeometry(2.30, 1.65), shadowFloorMat);
-  fBalcSh.rotation.x = -Math.PI / 2;
-  fBalcSh.position.set(6.75, 2.754, -1.55);
-  fBalcSh.receiveShadow = true;
-  foyG.add(fBalcSh);
+  fBalcSh.rotation.x = -Math.PI / 2; fBalcSh.position.set(6.75, 2.754, -1.55); fBalcSh.receiveShadow = true; frontG.add(fBalcSh);
 
-  // PORTRAIT GALLERY: 4 individually switchable brass picture lights over the 4 family portraits
-  var galG = roomGroups.gallery;
+  var gOx = ROOM_DEFS.gallery.ox;
   [-4.65, -1.55, 1.55, 4.65].forEach(function (px) {
     var pLight = new T.PointLight(0xffb456, 0.0, 5.5, 1.65);
-    pLight.position.set(px, 3.12, -1.78);
-    galG.add(pLight);
+    pLight.position.set(gOx + px, 3.12, -1.78);
+    frontG.add(pLight);
     portraitLights.push(pLight);
   });
 
-  // LIBRARY: Subtle brass glint over the Open Household Ledger on the Mahogany Reading Desk
-  var libG = roomGroups.library;
+  var lOx = ROOM_DEFS.library.ox;
   ledgerGlint = new T.Mesh(new T.SphereGeometry(0.028, 8, 8), glintMat);
-  ledgerGlint.position.set(0.15, 0.89, 0.08);
-  libG.add(ledgerGlint);
+  ledgerGlint.position.set(lOx + 0.15, 0.89, 0.08);
+  frontG.add(ledgerGlint);
 
-  // DINING ROOM: Subtle brass glint on the Crimson Tassel Service Bell Cord
-  var dinG = roomGroups.dining;
+  // REAR WING PROPS: Dining Bell Glint + Solarium Rain Streaks
+  var dOx = ROOM_DEFS.dining.ox;
   bellGlint = new T.Mesh(new T.SphereGeometry(0.028, 8, 8), glintMat);
-  bellGlint.position.set(2.35, 1.18, -2.18);
-  dinG.add(bellGlint);
+  bellGlint.position.set(dOx + 2.35, 1.18, -2.18);
+  rearG.add(bellGlint);
 
-  // SOLARIUM: Storm-lashed conservatory rain streaks across the glass panes
-  var solG = roomGroups.solarium;
+  var sOx = ROOM_DEFS.solarium.ox;
   var solRainCount = 110;
   var solRainPos = new Float32Array(solRainCount * 2 * 3);
   for (var sri = 0; sri < solRainCount; sri++) {
     solRainSeeds.push({
-      x: -6.8 + Math.random() * 13.6,
+      x: sOx - 6.8 + Math.random() * 13.6,
       y: 1.0 + Math.random() * 3.4,
       z: -2.28 + Math.random() * 0.20,
       spd: 6.2 + Math.random() * 2.8
@@ -3833,99 +3921,128 @@ function build(scene) {
   }
   solRainGeo = new T.BufferGeometry();
   solRainGeo.setAttribute('position', new T.BufferAttribute(solRainPos, 3));
-  solG.add(new T.LineSegments(solRainGeo, new T.LineBasicMaterial({ color: 0x8bb0cc, transparent: true, opacity: 0.38 })));
+  rearG.add(new T.LineSegments(solRainGeo, new T.LineBasicMaterial({ color: 0x8bb0cc, transparent: true, opacity: 0.38 })));
 
-  // Global floating atmospheric dust motes inside active room
-  var dustCount = 70;
+  // Global floating dust motes (kept centered near Hero horizontally!)
+  var dustCount = 80;
   var dustPos = new Float32Array(dustCount * 3);
   for (var di = 0; di < dustCount; di++) {
-    var dx = -4.6 + Math.random() * 9.2;
-    var dy = 0.3 + Math.random() * 3.1;
-    var dz = -1.6 + Math.random() * 2.8;
-    dustSeeds.push({ x: dx, y: dy, z: dz, ph: Math.random() * 6.28 });
-    dustPos[di * 3] = dx; dustPos[di * 3 + 1] = dy; dustPos[di * 3 + 2] = dz;
+    dustSeeds.push({ ox: -7.0 + Math.random() * 14.0, oy: 0.3 + Math.random() * 3.3, oz: -1.7 + Math.random() * 3.0, ph: Math.random() * 6.28 });
   }
   dustGeo = new T.BufferGeometry();
   dustGeo.setAttribute('position', new T.BufferAttribute(dustPos, 3));
-  root.add(new T.Points(dustGeo, new T.PointsMaterial({ color: 0xaec6d8, size: 0.028, transparent: true, opacity: 0.30, depthWrite: false })));
+  var dustPoints = new T.Points(dustGeo, new T.PointsMaterial({ color: 0xaec6d8, size: 0.028, transparent: true, opacity: 0.30, depthWrite: false }));
+  root.add(dustPoints);
 
-  var activeRoomId = 'mudroom';
+  var activeWingId = 'service_wing';
 
-  function setActiveRoom(rid) {
-    if (!ROOM_DEFS[rid]) return;
-    activeRoomId = rid;
-    Object.keys(roomGroups).forEach(function (k) {
-      roomGroups[k].visible = (k === rid);
-    });
+  function setActiveWing(wid) {
+    if (!WING_DEFS[wid]) return;
+    activeWingId = wid;
+    Object.keys(wingGroups).forEach(function (k) { wingGroups[k].visible = (k === wid); });
   }
 
-  function getRoomDef(rid) {
-    return ROOM_DEFS[rid || activeRoomId];
-  }
+  function getWingDef(wid) { return WING_DEFS[wid || activeWingId]; }
+  function getRoomDef(rid) { return ROOM_DEFS[rid]; }
 
-  function getFloorY(x, rid, z) {
-    var rd = getRoomDef(rid);
-    if (rd.getFloorY) return rd.getFloorY(x, z);
-    if (rd.hasWaterBasin && x > rd.waterBasin.x0 && x < rd.waterBasin.x1) return rd.waterBasin.waterY;
-    return 0.0;
-  }
-
-  function resolveWalkPos(roomId, prevX, prevZ, nextX, nextZ, state, radius) {
-    radius = radius || 0.28;
-    var rd = getRoomDef(roomId);
-    var b = rd.bounds;
-    var x = Math.max(b.xMin, Math.min(b.xMax, nextX));
-    var z = Math.max(b.zMin, Math.min(b.zMax, nextZ));
-
-    if (roomId === 'kitchen' && !state.gateOpen && x > 4.42) {
-      x = 4.42;
+  function getRoomAtX(wid, wx) {
+    var wdef = WING_DEFS[wid || activeWingId];
+    var rooms = wdef.rooms;
+    for (var i = 0; i < rooms.length; i++) {
+      var rd = ROOM_DEFS[rooms[i]];
+      if (wx >= rd.spanX[0] && wx <= rd.spanX[1]) return rd;
     }
+    return ROOM_DEFS[rooms[0]];
+  }
 
-    // Foyer Grand Staircase balustrade separation: enter/exit stairs cleanly at the foot (x <= 2.15)
+  function getFloorY(wx, wid, wz) {
+    var rd = getRoomAtX(wid, wx);
+    var lx = wx - rd.ox;
+    if (rd.getLocalFloorY) return rd.oy + rd.getLocalFloorY(lx, wz);
+    if (rd.hasWaterBasin && lx > rd.waterBasin.lx0 && lx < rd.waterBasin.lx1) {
+      return rd.oy + rd.waterBasin.localWaterY;
+    }
+    return rd.oy;
+  }
+
+  function resolveWalkPos(wid, prevX, prevZ, nextX, nextZ, state, radius) {
+    radius = radius || 0.28;
+    var wdef = WING_DEFS[wid || activeWingId];
+    var x = Math.max(wdef.xMin, Math.min(wdef.xMax, nextX));
+    var rd = getRoomAtX(wid, x);
+    var z = Math.max(rd.bounds.zMin, Math.min(rd.bounds.zMax, nextZ));
+
+    // Cutaway dividing wall collisions — allow smooth walking ONLY through the open doorway (|z| <= doorHalfZ - 0.16)
+    (wdef.dividers || []).forEach(function (dv) {
+      var padX = 0.28 + radius;
+      if (dv.gated && !state.gateOpen && prevX < dv.wx && x > dv.wx - padX) {
+        x = dv.wx - padX;
+        return;
+      }
+      var inWallX = Math.abs(x - dv.wx) < padX;
+      var inDoorZ = Math.abs(z) <= (dv.doorHalfZ - 0.18);
+      if (inWallX && !inDoorZ) {
+        if (Math.abs(prevX - dv.wx) >= padX - 0.05) {
+          x = prevX < dv.wx ? (dv.wx - padX) : (dv.wx + padX);
+        } else {
+          z = Math.max(-(dv.doorHalfZ - 0.18), Math.min(dv.doorHalfZ - 0.18, z));
+        }
+      }
+    });
+
+    // Foyer Grand Staircase balustrade separation
     if (rd.hasFoyerStairs) {
-      var railZ = -0.80;
-      if (x > 2.15) {
+      var lx = x - rd.ox, railZ = -0.80;
+      if (lx > 2.15) {
         if (prevZ >= railZ && z < railZ + 0.14) z = railZ + 0.14;
         else if (prevZ < railZ && z > railZ - 0.16) z = railZ - 0.16;
       }
-      // Keep walkers from walking under the low closed stair panelling on ground floor (x > 2.1, z < -0.78 already blocked above)
-      if (prevZ < railZ && x > 1.75) {
-        z = Math.max(-2.05, Math.min(railZ - 0.16, z));
-      }
+      if (prevZ < railZ && lx > 1.75) z = Math.max(-2.05, Math.min(railZ - 0.16, z));
     }
 
-    // Cellar water basin edges keep walkers cleanly on West Pier or East Pier
+    // Flooded Cellar basin piers
     if (rd.hasWaterBasin) {
       var wb = rd.waterBasin;
-      if (prevX <= wb.x0 + 0.15 && x > wb.x0 - 0.15) x = wb.x0 - 0.15;
-      if (prevX >= wb.x1 - 0.15 && x < wb.x1 + 0.15) x = wb.x1 + 0.15;
+      var wx0 = rd.ox + wb.lx0, wx1 = rd.ox + wb.lx1;
+      if (prevX <= wx0 + 0.15 && x > wx0 - 0.15) x = wx0 - 0.15;
+      if (prevX >= wx1 - 0.15 && x < wx1 + 0.15) x = wx1 + 0.15;
     }
 
-    // Solid furniture collisions (skipped when standing on top of that perch)
-    (rd.obstacles || []).forEach(function (obs) {
-      if (state.perchId === obs.id) return;
-      var r = pushOutOfBox(x, z, radius, obs);
-      x = r.x; z = r.z;
+    // Solid furniture collisions inside all rooms of this Wing
+    var activePerch = null;
+    wdef.rooms.forEach(function (rrid) {
+      (ROOM_DEFS[rrid].worldObstacles || []).forEach(function (obs) {
+        if (state.perchId === obs.id) { activePerch = obs; return; }
+        var r = pushOutOfBox(x, z, radius, obs);
+        x = r.x; z = r.z;
+      });
     });
 
-    if (state.perchId) {
-      var pb = (rd.obstacles || []).find(function (o) { return o.id === state.perchId; });
-      if (pb) {
-        x = Math.max(pb.x0 + 0.10, Math.min(pb.x1 - 0.10, x));
-        z = Math.max(pb.z0 + 0.08, Math.min(pb.z1 - 0.08, z));
-      }
+    if (activePerch) {
+      x = Math.max(activePerch.x0 + 0.10, Math.min(activePerch.x1 - 0.10, x));
+      z = Math.max(activePerch.z0 + 0.08, Math.min(activePerch.z1 - 0.08, z));
     }
 
     return { x: x, z: z };
   }
 
-  function findNearbyPerch(roomId, hx, hz, hy, currentPerchId) {
+  function findObstacleById(wid, id) {
+    if (!id) return null;
+    var wdef = WING_DEFS[wid || activeWingId];
+    for (var i = 0; i < wdef.rooms.length; i++) {
+      var list = ROOM_DEFS[wdef.rooms[i]].worldObstacles || [];
+      for (var j = 0; j < list.length; j++) if (list[j].id === id) return list[j];
+    }
+    return null;
+  }
+
+  function findNearbyPerch(wid, hx, hz, hy, currentPerchId) {
     if (currentPerchId) return null;
-    var rd = getRoomDef(roomId);
-    var obs = rd.obstacles || [];
+    var rd = getRoomAtX(wid, hx);
+    var obs = rd.worldObstacles || [];
     for (var i = 0; i < obs.length; i++) {
       var p = obs[i];
-      if (Math.abs(hy) > 0.30) continue;
+      if (Math.abs(hy - rd.oy) > 0.30) continue;
       var cx = Math.max(p.x0, Math.min(p.x1, hx));
       var cz = Math.max(p.z0, Math.min(p.z1, hz));
       if (Math.hypot(hx - cx, hz - cz) < 0.62) return p;
@@ -3933,9 +4050,9 @@ function build(scene) {
     return null;
   }
 
-  function isInShadowAlcove(roomId, hx, hz) {
-    var rd = getRoomDef(roomId);
-    var hs = rd.hideSpots || [];
+  function isInShadowAlcove(wid, hx, hz) {
+    var rd = getRoomAtX(wid, hx);
+    var hs = rd.worldHideSpots || [];
     for (var i = 0; i < hs.length; i++) {
       var h = hs[i];
       if (hx >= h.x0 && hx <= h.x1 && hz >= h.z0 && hz <= h.z1) return h;
@@ -3943,16 +4060,16 @@ function build(scene) {
     return null;
   }
 
-  function isHiddenFrom(roomId, hx, hz, hy, crouching, lightOn, gx, gz) {
+  function isHiddenFrom(wid, hx, hz, hy, crouching, lightOn, gx, gz) {
     if (lightOn) return false;
-    var rd = getRoomDef(roomId);
-    var obs = rd.obstacles || [];
+    var rd = getRoomAtX(wid, hx);
+    var obs = rd.worldObstacles || [];
     for (var i = 0; i < obs.length; i++) {
-      if (obs[i].blocksLOS && crouching && hy < 0.30 && segmentHitsBoxXZ(hx, hz, gx, gz, obs[i])) {
+      if (obs[i].blocksLOS && crouching && (hy - rd.oy) < 0.30 && segmentHitsBoxXZ(hx, hz, gx, gz, obs[i])) {
         return true;
       }
     }
-    if (crouching && isInShadowAlcove(roomId, hx, hz) && Math.hypot(hx - gx, hz - gz) > 1.35) {
+    if (crouching && isInShadowAlcove(wid, hx, hz) && Math.hypot(hx - gx, hz - gz) > 1.35) {
       return true;
     }
     return false;
@@ -3983,20 +4100,25 @@ function build(scene) {
   var lightningTimer = 7.0;
   var lightningBurst = 0;
 
-  function update(dt, elapsed, state, heroLightPos, heroLightOn, flashAmt, onThunder) {
+  function update(dt, elapsed, state, heroLightPos, heroLightOn, flashAmt, heroX, heroY, onThunder) {
     shared.uTime.value = elapsed;
     shared.uRippleAge.value += dt;
     if (heroLightPos) shared.uLightPos.value.copy(heroLightPos);
     shared.uLightOn.value = heroLightOn ? 1.0 : 0.0;
     shared.uFlashAmt.value = flashAmt;
 
+    // Keep shadow directional light centered cleanly over Hero as they scroll across 45m wings!
+    moonDir.position.set(heroX - 4.0, heroY + 10.0, 6.5);
+    moonDir.target.position.set(heroX, heroY, 0);
+    moonDir.target.updateMatrixWorld();
+
     var targetP = state.powered ? 1.0 : 0.0;
     shared.uPowerMix.value += (targetP - shared.uPowerMix.value) * Math.min(1, dt * 3.2);
     var pm = shared.uPowerMix.value;
 
-    Object.keys(powerLightsByRoom).forEach(function (rid) {
-      var list = powerLightsByRoom[rid];
-      var vis = (rid === activeRoomId);
+    Object.keys(powerLightsByWing).forEach(function (wid) {
+      var list = powerLightsByWing[wid];
+      var vis = (wid === activeWingId);
       for (var i = 0; i < list.length; i++) {
         var flk = pm > 0.02 && pm < 0.92 ? (0.72 + 0.28 * Math.sin(elapsed * 42 + i * 2.1)) : 1.0;
         list[i].light.intensity = vis ? (list[i].maxI * pm * flk) : 0;
@@ -4005,7 +4127,6 @@ function build(scene) {
     ambLight.intensity = 0.56 + pm * 0.28;
     ambLight.color.setHex(pm > 0.5 ? 0xd9c2a2 : 0x88a4c2);
 
-    // Subtle doorway spill breath
     for (var eb = 0; eb < exitBeads.length; eb++) {
       exitBeads[eb].light.intensity = exitBeads[eb].baseI * (0.84 + 0.16 * Math.sin(elapsed * 1.8 + exitBeads[eb].phase));
     }
@@ -4020,13 +4141,11 @@ function build(scene) {
       breakerLedMat.color.setHex(state.powered ? 0x66ff99 : (Math.sin(elapsed * 3.5) > 0 ? 0xff3b28 : 0x45120e));
     }
 
-    // Rain inside mudroom storm door & window
-    if (activeRoomId === 'mudroom' && rainGeo) {
+    if (activeWingId === 'service_wing' && rainGeo) {
       var rArr = rainGeo.attributes.position.array;
       for (var ri = 0; ri < rainSeeds.length; ri++) {
         var rs = rainSeeds[ri];
-        rs.y -= rs.spd * dt;
-        rs.x -= 0.75 * dt;
+        rs.y -= rs.spd * dt; rs.x -= 0.75 * dt;
         var yMin = rs.inDoor ? 0.05 : 1.12;
         if (rs.y < yMin) {
           rs.y = rs.inDoor ? 2.45 : 2.86;
@@ -4039,7 +4158,19 @@ function build(scene) {
       rainGeo.attributes.position.needsUpdate = true;
     }
 
-    // Storm lightning flash outside mudroom & solarium conservatory
+    if (activeWingId === 'rear_wing' && solRainGeo) {
+      var srArr = solRainGeo.attributes.position.array;
+      for (var sri = 0; sri < solRainSeeds.length; sri++) {
+        var srs = solRainSeeds[sri];
+        srs.y -= srs.spd * dt; srs.x -= 0.95 * dt;
+        if (srs.y < 0.92) { srs.y = 4.40; srs.x = sOx - 6.8 + Math.random() * 13.6; }
+        var si6 = sri * 6;
+        srArr[si6] = srs.x; srArr[si6 + 1] = srs.y; srArr[si6 + 2] = srs.z;
+        srArr[si6 + 3] = srs.x + 0.05; srArr[si6 + 4] = srs.y + 0.26; srArr[si6 + 5] = srs.z;
+      }
+      solRainGeo.attributes.position.needsUpdate = true;
+    }
+
     lightningTimer -= dt;
     if (lightningTimer <= 0) {
       lightningTimer = 11.0 + Math.random() * 9.0;
@@ -4049,94 +4180,72 @@ function build(scene) {
     if (lightningBurst > 0) {
       lightningBurst = Math.max(0, lightningBurst - dt * 2.5);
       var pulse = lightningBurst > 0.65 ? 1.0 : (lightningBurst > 0.45 ? 0.25 : lightningBurst * 1.6);
-      var lMult = (activeRoomId === 'mudroom' || activeRoomId === 'solarium') ? 5.8 : 0.8;
+      var lMult = (state.roomId === 'mudroom' || state.roomId === 'solarium') ? 5.8 : 0.8;
+      stormFlashLight.position.set(heroX - 2.5, heroY + 2.8, 0.5);
       stormFlashLight.intensity = lMult * pulse;
     } else {
       stormFlashLight.intensity = 0;
     }
 
-    // Rain inside Solarium glass conservatory
-    if (activeRoomId === 'solarium' && solRainGeo) {
-      var srArr = solRainGeo.attributes.position.array;
-      for (var sri = 0; sri < solRainSeeds.length; sri++) {
-        var srs = solRainSeeds[sri];
-        srs.y -= srs.spd * dt;
-        srs.x -= 0.95 * dt;
-        if (srs.y < 0.92) {
-          srs.y = 4.40;
-          srs.x = -6.8 + Math.random() * 13.6;
-        }
-        var si6 = sri * 6;
-        srArr[si6] = srs.x; srArr[si6 + 1] = srs.y; srArr[si6 + 2] = srs.z;
-        srArr[si6 + 3] = srs.x + 0.05; srArr[si6 + 4] = srs.y + 0.26; srArr[si6 + 5] = srs.z;
-      }
-      solRainGeo.attributes.position.needsUpdate = true;
-    }
-
-    // Foyer Fogged Mirror frost clue glows ONLY when lantern is OFF & power is OFF!
     if (mirrorClueMat) {
-      var showMirror = (activeRoomId === 'foyer') && !state.lightOn && !state.powered;
+      var showMirror = (activeWingId === 'front_wing') && !state.lightOn && !state.powered;
       var targetOp = showMirror ? (0.76 + 0.14 * Math.sin(elapsed * 2.1)) : 0.0;
       mirrorClueMat.opacity += (targetOp - mirrorClueMat.opacity) * Math.min(1, dt * 4.5);
     }
 
-    // Portrait Gallery individually toggled brass picture lights
     if (portraitLights.length === 4 && state.portraitsLit) {
       for (var pi = 0; pi < 4; pi++) {
-        var pTarget = (activeRoomId === 'gallery' && state.portraitsLit[pi]) ? 2.45 : 0.0;
+        var pTarget = (activeWingId === 'front_wing' && state.portraitsLit[pi]) ? 2.45 : 0.0;
         portraitLights[pi].intensity += (pTarget - portraitLights[pi].intensity) * Math.min(1, dt * 7.0);
       }
     }
 
-    if (ledgerGlint) {
-      ledgerGlint.visible = !state.readLedger;
-      if (ledgerGlint.visible) ledgerGlint.scale.setScalar(0.85 + 0.32 * Math.sin(elapsed * 4.5));
-    }
-    if (bellGlint) {
-      bellGlint.scale.setScalar(0.82 + 0.30 * Math.sin(elapsed * 3.8 + 0.7));
-    }
-
-    // Dust drift
+    // Floating dust follows active Hero window
     var dArr = dustGeo.attributes.position.array;
     for (var di = 0; di < dustSeeds.length; di++) {
       var ds = dustSeeds[di];
-      dArr[di * 3] = ds.x + Math.sin(elapsed * 0.28 + ds.ph) * 0.14;
-      dArr[di * 3 + 1] = ds.y + Math.cos(elapsed * 0.22 + ds.ph) * 0.10;
+      dArr[di * 3]     = heroX + ds.ox + Math.sin(elapsed * 0.28 + ds.ph) * 0.14;
+      dArr[di * 3 + 1] = heroY + ds.oy + Math.cos(elapsed * 0.22 + ds.ph) * 0.10;
+      dArr[di * 3 + 2] = ds.oz;
     }
     dustGeo.attributes.position.needsUpdate = true;
 
-    // Splash physics
+    // Cellar splashes
     var anySplash = false;
     var sArr = splashGeo.attributes.position.array;
     for (var si = 0; si < splashCount; si++) {
       var sv = splashVel[si];
       if (sv.life > 0) {
         anySplash = true;
-        sv.life -= dt;
-        sv.y -= 9.8 * dt;
-        sArr[si * 3] += sv.x * dt;
-        sArr[si * 3 + 1] += sv.y * dt;
-        sArr[si * 3 + 2] += sv.z * dt;
-        if (sArr[si * 3 + 1] < -0.36) sv.life = 0;
-      } else {
-        sArr[si * 3 + 1] = -99;
-      }
+        sv.life -= dt; sv.y -= 9.8 * dt;
+        sArr[si * 3] += sv.x * dt; sArr[si * 3 + 1] += sv.y * dt; sArr[si * 3 + 2] += sv.z * dt;
+        if (sArr[si * 3 + 1] < cOy - 0.36) sv.life = 0;
+      } else sArr[si * 3 + 1] = -99;
     }
     if (anySplash) splashGeo.attributes.position.needsUpdate = true;
 
     if (keySpark && props.key.visible) keySpark.scale.setScalar(0.85 + 0.35 * Math.sin(elapsed * 5.0));
     if (matchGlint && props.matches.visible) matchGlint.scale.setScalar(0.82 + 0.32 * Math.sin(elapsed * 4.2 + 1.0));
+    if (ledgerGlint) {
+      ledgerGlint.visible = !state.readLedger;
+      if (ledgerGlint.visible) ledgerGlint.scale.setScalar(0.85 + 0.32 * Math.sin(elapsed * 4.5));
+    }
+    if (bellGlint) bellGlint.scale.setScalar(0.82 + 0.30 * Math.sin(elapsed * 3.8 + 0.7));
   }
 
   return {
     root: root,
     props: props,
     rooms: ROOM_DEFS,
-    setActiveRoom: setActiveRoom,
-    getActiveRoom: function () { return activeRoomId; },
+    wings: WING_DEFS,
+    setActiveWing: setActiveWing,
+    getActiveWing: function () { return activeWingId; },
+    getWingDef: getWingDef,
     getRoomDef: getRoomDef,
+    getRoomAtX: getRoomAtX,
     getFloorY: getFloorY,
     resolveWalkPos: resolveWalkPos,
+    findObstacleById: findObstacleById,
     findNearbyPerch: findNearbyPerch,
     isInShadowAlcove: isInShadowAlcove,
     isHiddenFrom: isHiddenFrom,
@@ -4156,11 +4265,13 @@ function build(scene) {
 window.StillwaterStage = { build: build };
 })();
 
-/* Stillwater House 2.5D Dollhouse Engine — Modular Multi-Room 1:1 Metric Architecture.
-   Smooth cinema-fade room transitions (Left/Right/Back-Wall/Stairs), +8% natural Hero scale (1.09x on 1:1 rooms),
-   360 deg WASD + floor-click movement, crouch/stealth cover behind furniture, climbable perches,
-   Victorian Cellar Stairway with Hero & Dog stair-lean cycles, Dog Bark (B) command, 2D steerable raft,
-   and 2D patrol/LOS Ghost Staff AI. */
+/* Stillwater House 2.5D Dollhouse Engine — V7 Continuous 3D Side-Scrolling Wings.
+   Features:
+   - True continuous Left<->Right 3D side-scrolling across multi-room Wings with cutaway dividing walls (zero flash/button!)
+   - Automatic walk-through Front<->Back Wing doorway transitions (push Up/W into back doors; E still works)
+   - Tap-to-turn-in-place controls (tap any direction to pivot Hero without stepping; hold to walk)
+   - Menacing 2D patrol/LOS Ghost Staff with continuous icy life-drain, Health/Warmth bar & dynamic spectral moan audio
+   - Alive 4-stage German Shepherd AI (ghost excitement/protection, idle floor sniffing, & clue-finding nose/bark guide) */
 (function () {
 'use strict';
 var T = THREE;
@@ -4203,9 +4314,12 @@ var FilmDitherShader = {
   ].join('\n')
 };
 
+function angleDiff(a, b) {
+  return ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+}
+
 function lerpAngle(a, b, t) {
-  var d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-  return a + d * t;
+  return a + angleDiff(a, b) * t;
 }
 
 function startPrototype(opts) {
@@ -4222,16 +4336,15 @@ function startPrototype(opts) {
   renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.localClippingEnabled = true; // Cleanly clips adjacent room back-plates behind cutaway walls!
 
   var scene = new T.Scene();
   scene.background = new T.Color(0x030609);
-  scene.fog = new T.FogExp2(0x050b11, 0.014);
+  scene.fog = new T.FogExp2(0x050b11, 0.012);
 
-  // Standardized 32 deg vertical FOV matching Blender 5.2 guides identically
-  var camera = new T.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.25, 65);
-  camera.position.set(0.0, 2.38, 10.60);
+  var camera = new T.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.25, 70);
+  camera.position.set(0.0, 2.42, 10.95);
 
-  // Post-processing composer (UnrealBloom + Interleaved-Gradient Film Dither Pass)
   var composer = null, filmPass = null, bloomPass = null;
   var qualityMode = isTouch ? 'balanced' : 'high';
   function rebuildComposer() {
@@ -4241,24 +4354,27 @@ function startPrototype(opts) {
       composer = new T.EffectComposer(renderer);
       composer.addPass(new T.RenderPass(scene, camera));
       if (T.UnrealBloomPass && qualityMode === 'high') {
-        bloomPass = new T.UnrealBloomPass(new T.Vector2(window.innerWidth, window.innerHeight), 0.25, 0.50, 0.78);
+        bloomPass = new T.UnrealBloomPass(new T.Vector2(window.innerWidth, window.innerHeight), 0.24, 0.48, 0.78);
         composer.addPass(bloomPass);
       }
       filmPass = new T.ShaderPass(FilmDitherShader);
       composer.addPass(filmPass);
-    } catch (e) {
-      composer = null;
-    }
+    } catch (e) { composer = null; }
   }
   rebuildComposer();
 
   var stage = window.StillwaterStage.build(scene);
   var audio = window.StillwaterAudio;
 
-  // Game State (pure 1:1 meters inside activeRoom!)
+  var cOx = stage.rooms.cellar.ox, cOy = stage.rooms.cellar.oy;
+
   var state = {
     started: false,
+    wingId: 'service_wing',
     roomId: 'mudroom',
+    health: 100.0,
+    drainActive: false,
+    safeRegenTimer: 0.0,
     hasMatches: false,
     hasLantern: false,
     hasCamera: false,
@@ -4268,21 +4384,19 @@ function startPrototype(opts) {
     perchId: null,
     hiddenLabel: '',
     gateOpen: false,
-    trunkState: 'pier',   // 'pier' | 'falling' | 'water'
-    trunkX: -3.45,
-    trunkY: 0.0,
+    trunkState: 'pier',
+    trunkX: cOx - 3.45,
+    trunkY: cOy,
     trunkZ: 0.15,
-    trunkVX: 0,
-    trunkVY: 0,
-    trunkVZ: 0,
+    trunkVX: 0, trunkVY: 0, trunkVZ: 0,
     onRaft: false,
     powered: false,
     dogFollow: true,
+    dogBehavior: 'follow', // 'follow' | 'excited' | 'sniff' | 'clue' | 'bark'
     barkCooldown: 0,
     barkTimer: 0,
     flashCooldown: 0,
     flashBurst: 0,
-    grazeCooldown: 0,
     sayTimer: 0,
     readLedger: false,
     portraitsLit: [false, false, false, false],
@@ -4292,7 +4406,6 @@ function startPrototype(opts) {
     mirrorChecked: false
   };
 
-  // True 1:1 metric cast with Cam's +8% height boost (Hero ~1.80m / 5'11", Dog ~0.73m, Ghosts ~1.90m)
   var HERO_SCALE = 1.09;
   var DOG_SCALE = 1.08;
   var GHOST_SCALE = 1.12;
@@ -4312,129 +4425,65 @@ function startPrototype(opts) {
   var cameraFlashLight = new T.PointLight(0xfff4df, 0, 20, 1.15);
   scene.add(cameraFlashLight);
 
+  // Cold spectral aura light attached to the nearest stalking/draining ghost!
+  var ghostAuraLight = new T.PointLight(0x66d4ff, 0, 9.5, 1.55);
+  scene.add(ghostAuraLight);
+
   var dog = S.Dog.build({ toon: false });
   dog.group.scale.setScalar(DOG_SCALE);
   dog.group.position.set(-4.15, 0.0, -0.20);
   dog.group.rotation.y = 1.45;
   scene.add(dog.group);
 
-  // Room-Scoped 2D Patrol Ghost Staff (pure 1:1 metric coordinates per room!)
+  // All 5 Ghost Staff placed in Wing World Space!
+  function makeGhost(id, roomId, lx, ly, lz, wps, minLX, maxLX, minZ, maxZ) {
+    var rd = stage.rooms[roomId];
+    return {
+      id: id,
+      wingId: rd.wingId,
+      roomId: roomId,
+      inst: S.Ghost.build({ toon: false }, id),
+      x: rd.ox + lx, y: rd.oy + ly, z: lz,
+      baseY: rd.oy + ly,
+      yaw: -1.57,
+      state: 'glide',
+      aiMode: 'patrol',
+      investX: rd.ox, investZ: 0.5, investTimer: 0,
+      waypoints: wps.map(function (w) { return { x: rd.ox + w.x, z: w.z }; }),
+      wpIdx: 0,
+      pauseTimer: 0,
+      barkStunTimer: 0,
+      dissolvedTimer: 0,
+      minX: rd.ox + minLX, maxX: rd.ox + maxLX, minZ: minZ, maxZ: maxZ
+    };
+  }
+
   var ghosts = [
-    {
-      id: 'cook',
-      roomId: 'kitchen',
-      inst: S.Ghost.build({ toon: false }, 'cook'),
-      x: 3.15, y: 0.0, z: -1.10,
-      yaw: -1.57,
-      state: 'glide',
-      aiMode: 'patrol',
-      investX: 0.0, investZ: 0.8, investTimer: 0,
-      waypoints: [
-        { x: -3.25, z: -1.15 }, // Stove back aisle
-        { x:  3.25, z: -1.15 }, // Pantry back aisle
-        { x:  3.25, z:  1.25 }, // Front-right rug
-        { x: -3.25, z:  1.25 }  // Front-left rug
-      ],
-      wpIdx: 0,
-      pauseTimer: 0,
-      barkStunTimer: 0,
-      dissolvedTimer: 0,
-      minX: -4.25, maxX: 4.25, minZ: -1.45, maxZ: 1.65
-    },
-    {
-      id: 'housekeeper',
-      roomId: 'cellar',
-      inst: S.Ghost.build({ toon: false }, 'housekeeper'),
-      x: 1.25, y: -0.22, z: -0.95,
-      yaw: -1.57,
-      state: 'glide',
-      aiMode: 'patrol',
-      investX: 0.0, investZ: 0.0, investTimer: 0,
-      waypoints: [
-        { x: -2.15, z: -1.25 },
-        { x:  2.15, z: -1.25 },
-        { x:  2.15, z:  1.05 },
-        { x: -2.15, z:  1.05 }
-      ],
-      wpIdx: 0,
-      pauseTimer: 0,
-      barkStunTimer: 0,
-      dissolvedTimer: 0,
-      minX: -2.55, maxX: 2.55, minZ: -1.55, maxZ: 1.35
-    },
-    {
-      id: 'maid',
-      roomId: 'gallery',
-      inst: S.Ghost.build({ toon: false }, 'maid'),
-      x: -0.45, y: 0.0, z: 1.25,
-      yaw: -1.57,
-      state: 'glide',
-      aiMode: 'patrol',
-      investX: 0.0, investZ: 0.0, investTimer: 0,
-      waypoints: [
-        { x: -5.40, z: -1.35 },
-        { x:  5.40, z: -1.35 },
-        { x:  5.40, z:  1.35 },
-        { x: -5.40, z:  1.35 }
-      ],
-      wpIdx: 0,
-      pauseTimer: 0,
-      barkStunTimer: 0,
-      dissolvedTimer: 0,
-      minX: -6.40, maxX: 6.40, minZ: -1.75, maxZ: 1.65
-    },
-    {
-      id: 'butler',
-      roomId: 'dining',
-      inst: S.Ghost.build({ toon: false }, 'butler'),
-      x: -3.85, y: 0.0, z: 1.35,
-      yaw: 1.57,
-      state: 'glide',
-      aiMode: 'patrol',
-      investX: 0.0, investZ: 0.0, investTimer: 0,
-      waypoints: [
-        { x: -4.60, z: -1.45 },
-        { x:  4.60, z: -1.45 },
-        { x:  4.60, z:  1.48 },
-        { x: -4.60, z:  1.48 }
-      ],
-      wpIdx: 0,
-      pauseTimer: 0,
-      barkStunTimer: 0,
-      dissolvedTimer: 0,
-      minX: -6.20, maxX: 6.20, minZ: -1.80, maxZ: 1.75
-    },
-    {
-      id: 'groundskeeper',
-      roomId: 'solarium',
-      inst: S.Ghost.build({ toon: false }, 'groundskeeper'),
-      x: 4.55, y: 0.0, z: 1.15,
-      yaw: -1.57,
-      state: 'glide',
-      aiMode: 'patrol',
-      investX: 0.0, investZ: 0.0, investTimer: 0,
-      waypoints: [
-        { x: -4.60, z: -1.35 },
-        { x:  4.80, z: -1.35 },
-        { x:  4.80, z:  1.35 },
-        { x: -4.60, z:  1.35 }
-      ],
-      wpIdx: 0,
-      pauseTimer: 0,
-      barkStunTimer: 0,
-      dissolvedTimer: 0,
-      minX: -6.00, maxX: 6.00, minZ: -1.65, maxZ: 1.65
-    }
+    makeGhost('cook', 'kitchen', 3.15, 0.0, -1.10,
+      [{ x: -3.25, z: -1.15 }, { x: 3.25, z: -1.15 }, { x: 3.25, z: 1.25 }, { x: -3.25, z: 1.25 }],
+      -4.25, 4.25, -1.45, 1.65),
+    makeGhost('housekeeper', 'cellar', 1.25, -0.22, -0.95,
+      [{ x: -2.15, z: -1.25 }, { x: 2.15, z: -1.25 }, { x: 2.15, z: 1.05 }, { x: -2.15, z: 1.05 }],
+      -2.55, 2.55, -1.55, 1.35),
+    makeGhost('maid', 'gallery', -0.45, 0.0, 1.25,
+      [{ x: -5.40, z: -1.35 }, { x: 5.40, z: -1.35 }, { x: 5.40, z: 1.35 }, { x: -5.40, z: 1.35 }],
+      -6.40, 6.40, -1.75, 1.65),
+    makeGhost('butler', 'dining', -3.85, 0.0, 1.35,
+      [{ x: -4.60, z: -1.45 }, { x: 4.60, z: -1.45 }, { x: 4.60, z: 1.48 }, { x: -4.60, z: 1.48 }],
+      -6.20, 6.20, -1.80, 1.75),
+    makeGhost('groundskeeper', 'solarium', 4.55, 0.0, 1.15,
+      [{ x: -4.60, z: -1.35 }, { x: 4.80, z: -1.35 }, { x: 4.80, z: 1.35 }, { x: -4.60, z: 1.35 }],
+      -6.00, 6.00, -1.65, 1.65)
   ];
   ghosts.forEach(function (g) {
     g.inst.group.scale.setScalar(GHOST_SCALE);
     g.inst.group.position.set(g.x, g.y, g.z);
     g.inst.group.rotation.y = g.yaw;
-    g.inst.group.visible = (g.roomId === state.roomId);
+    g.inst.group.visible = (g.wingId === state.wingId);
     scene.add(g.inst.group);
   });
 
-  // Hero, Dog & Camera state
+  // Hero, Dog, Turn-in-place & Camera state
   var hx = -3.35, hy = 0.0, hz = 0.25, hvx = 0.0, hvz = 0.0, hyaw = 1.45;
   var crouchScaleY = 1.0, crouchSinkY = 0.0;
   var jumpArc = null;
@@ -4442,15 +4491,28 @@ function startPrototype(opts) {
   var walkClickTarget = null;
   var stepTimer = 0, paddleRippleTimer = 0;
 
-  var camPos = new T.Vector3(0.0, 2.38, 10.60);
+  // Tap-to-Turn-in-Place state (pivot cleanly without moving for first 0.18s!)
+  var turnHoldTimer = 0;
+  var turnOnlyActive = false;
+
+  // Alive German Shepherd idle sniffing & clue-finding state
+  var heroIdleTimer = 0;
+  var dogSniffTarget = null;
+  var dogSniffSfxCd = 0;
+  var dogClueTarget = null;
+  var dogClueBarkedId = '';
+  var dogClueBarkCd = 0;
+  var dogExcitedBarkCd = 0;
+
+  var camPos = new T.Vector3(0.0, 2.42, 10.95);
   var camLook = new T.Vector3(0.0, 1.48, -0.35);
   var shakeAmt = 0;
   var roomHideTimer = 0;
   var elapsed = 0;
 
-  // Smooth Cinema Room Crossfade State
-  var fadeState = null; // { phase:'out'|'in', t, dur, targetRoom, spawnX, spawnZ, spawnYaw }
+  var fadeState = null; // Used ONLY for Front<->Back Wing changes & 0-health recovery
   var exitGraceTimer = 0;
+  var backDoorPushTimer = 0;
 
   // DOM HUD refs
   var $say = document.getElementById('say');
@@ -4459,8 +4521,12 @@ function startPrototype(opts) {
   var $exits = document.getElementById('exits');
   var $stealth = document.getElementById('stealth');
   var $dread = document.getElementById('dread');
+  var $frost = document.getElementById('frost');
   var $flash = document.getElementById('flash');
   var $fade = document.getElementById('fade');
+  var $healthWrap = document.getElementById('healthWrap');
+  var $healthFill = document.getElementById('healthFill');
+  var $healthLabel = document.getElementById('healthLabel');
   var $btnLight = document.getElementById('tLight');
   var $btnCrouch = document.getElementById('tCrouch');
   var $btnBark = document.getElementById('tBark');
@@ -4478,70 +4544,88 @@ function startPrototype(opts) {
 
   function updateRoomHeader(rid) {
     var rd = stage.getRoomDef(rid);
-    if ($room) {
-      $room.textContent = rd.name;
-      $room.style.opacity = '1';
-      roomHideTimer = 4.0;
-    }
-    if ($exits) {
-      $exits.textContent = rd.exitHint || '';
-      $exits.hidden = !rd.exitHint;
+    if (!rd) return;
+    if ($room) { $room.textContent = rd.name; $room.style.opacity = '1'; roomHideTimer = 3.8; }
+    if ($exits) { $exits.textContent = rd.exitHint || ''; $exits.hidden = !rd.exitHint; }
+  }
+
+  function updateHealthUI() {
+    if (!$healthWrap || !$healthFill) return;
+    var pct = Math.max(0, Math.min(100, state.health));
+    $healthFill.style.width = pct.toFixed(1) + '%';
+    $healthWrap.classList.toggle('cold', pct < 60 && pct >= 28);
+    $healthWrap.classList.toggle('crit', pct < 28);
+    if ($healthLabel) {
+      $healthLabel.textContent = state.drainActive ? 'DRAINING' : (pct < 35 ? 'FREEZING' : 'Warmth');
     }
   }
 
-  function computeCamPan(rd) {
-    var plateAspect = rd.aspect || (16 / 9);
-    var extraHalf = Math.max(0, (plateAspect - Math.max(1.2, camera.aspect)) * rd.camPos[2] * Math.tan(16 * Math.PI / 180) * 0.88);
-    var effPan = plateAspect > 2.0 ? Math.min(rd.camPan, Math.max(0.60, extraHalf)) : rd.camPan;
-    return Math.max(-effPan, Math.min(effPan, hx * (rd.panGain || 0.14)));
-  }
-
-  function snapCameraToRoom(rid) {
-    var rd = stage.getRoomDef(rid);
+  function computeWingCameraTargets() {
+    var wdef = stage.getWingDef(state.wingId);
+    var rd = stage.getRoomAtX(state.wingId, hx);
     var aspectPad = Math.min(1.22, 1.0 + Math.max(0, ((16 / 9) / Math.max(0.95, camera.aspect)) - 1.0) * 0.62);
-    var pan = computeCamPan(rd);
-    var lookTrack = (rd.aspect && rd.aspect > 2.0) ? 0.90 : 0.72;
-    var yLift = (rd.hasFoyerStairs && hy > 0.35) ? Math.min(0.65, hy * 0.24) : 0.0;
-    camPos.set(rd.camPos[0] + pan, rd.camPos[1] + yLift, (rd.camPos[2] + hz * 0.14) * aspectPad);
-    camLook.set(rd.lookAt[0] + pan * lookTrack, rd.lookAt[1] + yLift * 0.85, rd.lookAt[2]);
+    // Smooth continuous lateral tracking across the entire multi-room Wing!
+    var targetX = Math.max(wdef.camMinX, Math.min(wdef.camMaxX, hx));
+    // Smooth elevation tracking down Cellar Stairway (-2.15m) and up Foyer Grand Staircase (+2.75m)!
+    var floorBaseY = (rd.hasFoyerStairs && hy > 0.35) ? Math.min(0.85, hy * 0.32) : hy;
+    var targetY = floorBaseY + wdef.camYOff + (state.perchId ? 0.14 : 0);
+    var targetLookY = floorBaseY + wdef.lookYOff;
+    var targetZ = (wdef.camZ + hz * 0.14) * aspectPad;
+    return { x: targetX, y: targetY, z: targetZ, lx: targetX, ly: targetLookY, lz: -0.35 };
+  }
+
+  function snapCameraToWing() {
+    var t = computeWingCameraTargets();
+    camPos.set(t.x, t.y, t.z);
+    camLook.set(t.lx, t.ly, t.lz);
     camera.position.copy(camPos);
     camera.lookAt(camLook);
   }
 
-  function enterRoomImmediate(rid, sx, sz, syaw) {
+  function enterRoomImmediate(rid, localX, sz, syaw) {
+    var rd = stage.getRoomDef(rid);
+    if (!rd) return;
+    state.wingId = rd.wingId;
     state.roomId = rid;
     state.perchId = null;
     state.onRaft = false;
     jumpArc = null;
     walkClickTarget = null;
-    stage.setActiveRoom(rid);
+    dogSniffTarget = null;
+    dogClueTarget = null;
+    dogClueBarkedId = '';
+    heroIdleTimer = 0;
+    stage.setActiveWing(rd.wingId);
 
-    hx = sx; hz = sz; hvx = 0; hvz = 0;
-    hy = stage.getFloorY(hx, rid, hz);
+    hx = rd.ox + (localX || 0);
+    hz = (typeof sz === 'number') ? sz : 0.2;
+    hvx = 0; hvz = 0;
+    hy = stage.getFloorY(hx, rd.wingId, hz);
     if (typeof syaw === 'number') hyaw = syaw;
 
-    // Place German Shepherd cleanly behind Hero inside the new room
     var dogBehindX = hx - Math.sin(hyaw) * 0.95;
     var dogBehindZ = hz - Math.cos(hyaw) * 0.45;
-    var dRes = stage.resolveWalkPos(rid, hx, hz, dogBehindX, dogBehindZ, { gateOpen: state.gateOpen, perchId: null }, 0.25);
-    dx = dRes.x; dz = dRes.z; dy = stage.getFloorY(dx, rid, dz); dyaw = hyaw;
+    var dRes = stage.resolveWalkPos(rd.wingId, hx, hz, dogBehindX, dogBehindZ, { gateOpen: state.gateOpen, perchId: null }, 0.25);
+    dx = dRes.x; dz = dRes.z; dy = stage.getFloorY(dx, rd.wingId, dz); dyaw = hyaw;
 
     ghosts.forEach(function (g) {
-      g.inst.group.visible = (g.roomId === rid) && !state.powered;
+      g.inst.group.visible = (g.wingId === rd.wingId) && !state.powered;
     });
 
     exitGraceTimer = 0.85;
-    snapCameraToRoom(rid);
+    backDoorPushTimer = 0;
+    snapCameraToWing();
     updateRoomHeader(rid);
   }
 
-  function transitionToRoom(rid, sx, sz, syaw) {
+  function transitionToWingRoom(rid, localX, sz, syaw, customMsg) {
     if (fadeState || !stage.rooms[rid]) return;
     walkClickTarget = null;
     if (audio) audio.playFootstep('wood', false);
     fadeState = {
-      phase: 'out', t: 0, dur: 0.24,
-      targetRoom: rid, spawnX: sx, spawnZ: sz, spawnYaw: syaw
+      phase: 'out', t: 0, dur: 0.22,
+      targetRoom: rid, spawnLX: localX, spawnZ: sz, spawnYaw: syaw,
+      msg: customMsg || ''
     };
   }
 
@@ -4556,15 +4640,11 @@ function startPrototype(opts) {
       $btnCrouch.textContent = state.crouching ? 'Sneak: On (C)' : 'Sneak (C)';
     }
     if ($btnBark) {
-      $btnBark.textContent = state.barkCooldown > 0
-        ? ('Bark ' + Math.ceil(state.barkCooldown) + 's')
-        : 'Dog Bark (B)';
+      $btnBark.textContent = state.barkCooldown > 0 ? ('Bark ' + Math.ceil(state.barkCooldown) + 's') : 'Dog Bark (B)';
     }
     if ($btnFlash) {
       $btnFlash.hidden = !state.hasCamera;
-      $btnFlash.textContent = state.flashCooldown > 0
-        ? ('Recharging ' + Math.ceil(state.flashCooldown) + 's')
-        : 'Flash Camera (F)';
+      $btnFlash.textContent = state.flashCooldown > 0 ? ('Recharging ' + Math.ceil(state.flashCooldown) + 's') : 'Flash Camera (F)';
     }
     if ($btnPower) {
       $btnPower.setAttribute('aria-pressed', state.powered ? 'true' : 'false');
@@ -4575,18 +4655,15 @@ function startPrototype(opts) {
       $btnMute.setAttribute('aria-pressed', m ? 'true' : 'false');
       $btnMute.textContent = m ? 'Audio: Muted (M)' : 'Audio: On (M)';
     }
-    if ($btnQual) {
-      $btnQual.textContent = 'Quality: ' + qualityMode[0].toUpperCase() + qualityMode.slice(1);
-    }
-    var tf = document.getElementById('touchFlash');
-    var tl = document.getElementById('touchLight');
-    var tc = document.getElementById('touchCrouch');
+    if ($btnQual) $btnQual.textContent = 'Quality: ' + qualityMode[0].toUpperCase() + qualityMode.slice(1);
+    var tf = document.getElementById('touchFlash'), tl = document.getElementById('touchLight'), tc = document.getElementById('touchCrouch');
     if (tf) tf.hidden = !state.hasCamera;
     if (tl) tl.hidden = !state.hasLantern;
     if (tc) tc.classList.toggle('active', state.crouching);
+    updateHealthUI();
   }
 
-  // ---- Input Handling (WASD X+Z + Crouch + Climb + Bark + Click-on-Floor + 4-Way Touch) ----
+  // ---- Input Handling ----
   var keys = { left: false, right: false, up: false, down: false, run: false };
   var currentInteract = null;
   function unlockAudio() { if (audio) audio.unlock(); }
@@ -4629,7 +4706,6 @@ function startPrototype(opts) {
     else if (c === 'ShiftLeft' || c === 'ShiftRight') keys.run = false;
   });
 
-  // Click / Tap anywhere on the 3D floor walks smoothly to (x, z)
   var ray = new T.Raycaster();
   var floorPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
   var rayPt = new T.Vector3();
@@ -4642,13 +4718,13 @@ function startPrototype(opts) {
       -((e.clientY - rect.top) / rect.height) * 2 + 1
     );
     ray.setFromCamera(ndc, camera);
-    var rd = stage.getRoomDef(state.roomId);
-    var targetY = state.onRaft ? -0.34 : (rd.isStairRoom ? hy : 0.0);
+    var wdef = stage.getWingDef(state.wingId);
+    var targetY = state.onRaft ? (cOy - 0.34) : hy;
     floorPlane.constant = -targetY;
     if (ray.ray.intersectPlane(floorPlane, rayPt)) {
       walkClickTarget = {
-        x: Math.max(rd.bounds.xMin, Math.min(rd.bounds.xMax, rayPt.x)),
-        z: Math.max(rd.bounds.zMin, Math.min(rd.bounds.zMax, rayPt.z))
+        x: Math.max(wdef.xMin, Math.min(wdef.xMax, rayPt.x)),
+        z: Math.max(-2.1, Math.min(2.0, rayPt.z))
       };
     }
   });
@@ -4656,27 +4732,18 @@ function startPrototype(opts) {
   function bindHoldButton(id, prop) {
     var el = document.getElementById(id);
     if (!el) return;
-    el.addEventListener('pointerdown', function (e) {
-      e.preventDefault(); unlockAudio(); keys[prop] = true; walkClickTarget = null;
-    });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
-      el.addEventListener(ev, function () { keys[prop] = false; });
-    });
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); unlockAudio(); keys[prop] = true; walkClickTarget = null; });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { el.addEventListener(ev, function () { keys[prop] = false; }); });
   }
   bindHoldButton('touchLeft', 'left');
   bindHoldButton('touchRight', 'right');
   bindHoldButton('touchUp', 'up');
   bindHoldButton('touchDown', 'down');
-  var tAct = document.getElementById('touchInteract');
-  if (tAct) tAct.addEventListener('click', function () { unlockAudio(); if (!fadeState) doInteract(); });
-  var tCr = document.getElementById('touchCrouch');
-  if (tCr) tCr.addEventListener('click', function () { unlockAudio(); toggleCrouch(); });
-  var tBk = document.getElementById('touchBark');
-  if (tBk) tBk.addEventListener('click', function () { unlockAudio(); if (!fadeState) triggerDogBark(); });
-  var tFl = document.getElementById('touchFlash');
-  if (tFl) tFl.addEventListener('click', function () { unlockAudio(); triggerFlash(); });
-  var tLt = document.getElementById('touchLight');
-  if (tLt) tLt.addEventListener('click', function () { unlockAudio(); toggleLight(); });
+  var tAct = document.getElementById('touchInteract'); if (tAct) tAct.addEventListener('click', function () { unlockAudio(); if (!fadeState) doInteract(); });
+  var tCr = document.getElementById('touchCrouch'); if (tCr) tCr.addEventListener('click', function () { unlockAudio(); toggleCrouch(); });
+  var tBk = document.getElementById('touchBark'); if (tBk) tBk.addEventListener('click', function () { unlockAudio(); if (!fadeState) triggerDogBark(); });
+  var tFl = document.getElementById('touchFlash'); if (tFl) tFl.addEventListener('click', function () { unlockAudio(); triggerFlash(); });
+  var tLt = document.getElementById('touchLight'); if (tLt) tLt.addEventListener('click', function () { unlockAudio(); toggleLight(); });
 
   function toggleLight() {
     if (!state.hasLantern) return;
@@ -4704,19 +4771,14 @@ function startPrototype(opts) {
     hero.setItem('camera');
     hero.triggerCameraFlash();
     hero.playOnce('use_camera', function () {
-      if (state.hasLantern) {
-        hero.setItem('lantern');
-        hero.setLightOn(state.lightOn);
-      } else {
-        hero.setItem(prevItem);
-      }
+      if (state.hasLantern) { hero.setItem('lantern'); hero.setLightOn(state.lightOn); }
+      else hero.setItem(prevItem);
     });
     if (audio) audio.playFlashBurst();
 
     ghosts.forEach(function (g) {
-      if (g.roomId !== state.roomId || g.dissolvedTimer > 0) return;
-      var dist = Math.hypot(g.x - hx, g.z - hz);
-      if (dist < 10.0) {
+      if (g.wingId !== state.wingId || g.dissolvedTimer > 0) return;
+      if (Math.hypot(g.x - hx, g.z - hz) < 10.5) {
         g.inst.triggerFlashDissolve();
         g.dissolvedTimer = 15.0;
         g.state = 'recoil';
@@ -4733,14 +4795,13 @@ function startPrototype(opts) {
     shakeAmt = Math.max(shakeAmt, 0.055);
     if (audio) audio.playDogBark();
 
-    var startled = 0;
-    var nearestG = null, bestD = 999;
+    var startled = 0, nearestG = null, bestD = 999;
     ghosts.forEach(function (g) {
-      if (state.powered || g.roomId !== state.roomId || g.dissolvedTimer > 0) return;
+      if (state.powered || g.wingId !== state.wingId || g.dissolvedTimer > 0) return;
       var d = Math.hypot(g.x - dx, g.z - dz);
       if (d < bestD) { bestD = d; nearestG = g; }
-      if (d < 8.5) {
-        g.barkStunTimer = 3.8;
+      if (d < 8.8) {
+        g.barkStunTimer = 4.0;
         g.aiMode = 'recoil';
         g.state = 'retreat';
         startled++;
@@ -4748,9 +4809,9 @@ function startPrototype(opts) {
     });
     if (nearestG) dyaw = Math.atan2(nearestG.x - dx, nearestG.z - dz);
     if (startled > 0) {
-      say('Your shepherd erupts with a fierce warning bark—driving the apparition back for a few precious seconds!', 4.2);
+      say('Your shepherd erupts with a fierce warning bark—driving the apparition back and breaking its chill!', 4.4);
     } else {
-      say('A sharp bark echoes off the dark paneling.', 3.2);
+      say('A sharp bark echoes through the halls.', 3.2);
     }
     refreshToolUI();
   }
@@ -4780,8 +4841,7 @@ function startPrototype(opts) {
       t: 0, dur: 0.42,
       x0: hx, y0: hy, z0: hz,
       x1: tx, y1: ty, z1: tz,
-      peak: peak,
-      targetPerch: targetPerch
+      peak: peak, targetPerch: targetPerch
     };
     state.crouching = false;
     walkClickTarget = null;
@@ -4792,9 +4852,8 @@ function startPrototype(opts) {
 
   function tryClimbOrDrop() {
     if (jumpArc || state.onRaft) return false;
-    var rd = stage.getRoomDef(state.roomId);
     if (state.perchId) {
-      var pb = (rd.obstacles || []).find(function (o) { return o.id === state.perchId; });
+      var pb = stage.findObstacleById(state.wingId, state.perchId);
       if (!pb) { state.perchId = null; return false; }
       var fx = Math.sin(hyaw), fz = Math.cos(hyaw);
       var dropX = hx + fx * 0.72, dropZ = hz + fz * 0.72;
@@ -4802,41 +4861,77 @@ function startPrototype(opts) {
         if (Math.abs(fz) >= Math.abs(fx)) dropZ = fz >= 0 ? (pb.z1 + 0.36) : (pb.z0 - 0.36);
         else dropX = fx >= 0 ? (pb.x1 + 0.36) : (pb.x0 - 0.36);
       }
-      var res = stage.resolveWalkPos(state.roomId, hx, hz, dropX, dropZ, { gateOpen: state.gateOpen, perchId: null }, 0.28);
-      startJumpArc(res.x, 0.0, res.z, Math.max(hy + 0.28, 0.65), null, 'jump');
+      var res = stage.resolveWalkPos(state.wingId, hx, hz, dropX, dropZ, { gateOpen: state.gateOpen, perchId: null }, 0.28);
+      var landY = stage.getFloorY(res.x, state.wingId, res.z);
+      startJumpArc(res.x, landY, res.z, Math.max(hy + 0.28, landY + 0.65), null, 'jump');
       return true;
     }
 
-    var perch = stage.findNearbyPerch(state.roomId, hx, hz, hy, state.perchId);
+    var perch = stage.findNearbyPerch(state.wingId, hx, hz, hy, state.perchId);
     if (perch) {
       var tx = Math.max(perch.x0 + 0.28, Math.min(perch.x1 - 0.28, hx));
       var tz = (perch.z0 + perch.z1) * 0.5;
-      startJumpArc(tx, perch.topY, tz, perch.topY + 0.34, perch.id, perch.topY > 0.6 ? 'climb_up' : 'jump');
+      startJumpArc(tx, perch.topY, tz, perch.topY + 0.34, perch.id, (perch.topY - hy) > 0.6 ? 'climb_up' : 'jump');
       return true;
     }
     return false;
   }
 
-  // ---- Room-Scoped Interactive Triggers (Props + Exits + Perches) ----
+  // ---- Clue-Finder List for our German Shepherd (sniffs out uncollected/unsolved objects when Hero pauses!) ----
+  function findRoomClue(rid) {
+    var rd = stage.rooms[rid];
+    if (!rd) return null;
+    var ox = rd.ox;
+    if (rid === 'mudroom') {
+      if (!state.hasMatches) return { id: 'matches', wx: ox - 2.35, z: -1.10, hint: 'Your shepherd noses the dry matches on the boot bench and lets out a quiet bark.' };
+      if (!state.hasLantern) return { id: 'lantern', wx: ox + 3.35, z: -1.25, hint: 'Your shepherd sniffs toward the brass oil lantern on the walnut side table.' };
+      if (!state.hasCamera)  return { id: 'camera',  wx: ox + 2.75, z: 0.72,  hint: 'Your shepherd paws gently beside the leather satchel holding a press flash camera.' };
+    } else if (rid === 'kitchen') {
+      if (!state.hasKey) return { id: 'key', wx: ox - 2.65, z: -1.10, hint: 'Your shepherd sniffs intently beneath the cast-iron stove—a brass cellar key glints on the hook!' };
+      if (!state.gateOpen) return { id: 'gate', wx: ox + 4.75, z: 0.0, hint: 'Your shepherd noses the padlocked iron cellar gate on the east wall.' };
+    } else if (rid === 'cellar') {
+      if (state.trunkState === 'pier') return { id: 'trunk', wx: ox - 3.45, z: 0.15, hint: 'Your shepherd scratches at the brass-bound steamer trunk beside the black water.' };
+      if (!state.powered) return { id: 'breaker', wx: ox + 4.85, z: -0.45, hint: 'Your shepherd stares across the flooded basin toward the blinking red breaker switch.' };
+    } else if (rid === 'foyer') {
+      if (!state.mirrorChecked) return { id: 'mirror', wx: ox - 4.20, z: -1.35, hint: 'Your shepherd tilts his head at the fogged mirror and gives a soft bark—try cutting your lantern (L)!' };
+    } else if (rid === 'gallery') {
+      if (!state.portraitSolved) {
+        var pXs = [-4.65, -1.55, 1.55, 4.65];
+        for (var i = 0; i < 4; i++) {
+          if (!state.portraitsLit[i]) return { id: 'portrait_' + i, wx: ox + pXs[i], z: -1.45, hint: 'Your shepherd whines softly beneath one of the unlit family oil portraits.' };
+        }
+      }
+      if (!state.pianoPlayed) return { id: 'piano', wx: ox - 3.75, z: 0.10, hint: 'Your shepherd sniffs along the ebony grand piano keys.' };
+    } else if (rid === 'library') {
+      if (!state.readLedger) return { id: 'ledger', wx: ox + 0.15, z: 0.72, hint: 'Your shepherd rests his chin near the open Household Ledger on the mahogany desk and barks softly.' };
+    } else if (rid === 'dining') {
+      if (!state.bellRung) return { id: 'bell', wx: ox + 2.35, z: -1.55, hint: 'Your shepherd noses the crimson tassel service bell cord on the back wall.' };
+    }
+    return null;
+  }
+
+  // ---- Interactive Triggers (World Space -> Local Room Coordinates!) ----
   function computeInteractable() {
     if (jumpArc || fadeState) return null;
-    var rid = state.roomId;
-    var rd = stage.getRoomDef(rid);
+    var rd = stage.getRoomAtX(state.wingId, hx);
+    var rid = rd.id;
+    var lx = hx - rd.ox;
+    var ly = hy - rd.oy;
 
     if (state.onRaft && rid === 'cellar') {
-      if (state.trunkX <= -1.95) return { id: 'disembark_west', label: 'E · Step onto West Cellar Pier' };
-      if (state.trunkX >=  1.95) return { id: 'disembark_east', label: 'E · Step onto East Breaker Pier' };
+      var trunkLX = state.trunkX - cOx;
+      if (trunkLX <= -1.95) return { id: 'disembark_west', label: 'E · Step onto West Cellar Pier' };
+      if (trunkLX >=  1.95) return { id: 'disembark_east', label: 'E · Step onto East Breaker Pier' };
       return null;
     }
 
-    // Room-specific pickups & mechanisms
     if (rid === 'mudroom') {
-      if (!state.hasMatches && Math.hypot(hx - (-2.35), hz - (-1.42)) < 1.15) return { id: 'matches', label: 'E · Take Dry Matches' };
-      if (!state.hasLantern && Math.hypot(hx - 3.35, hz - (-1.72)) < 1.25) return { id: 'lantern', label: 'E · Take Brass Oil Lantern' };
-      if (!state.hasCamera && Math.hypot(hx - 2.75, hz - 1.05) < 1.15) return { id: 'camera', label: 'E · Take Press Flash Camera' };
+      if (!state.hasMatches && Math.hypot(lx - (-2.35), hz - (-1.42)) < 1.15) return { id: 'matches', label: 'E · Take Dry Matches' };
+      if (!state.hasLantern && Math.hypot(lx - 3.35, hz - (-1.72)) < 1.25) return { id: 'lantern', label: 'E · Take Brass Oil Lantern' };
+      if (!state.hasCamera && Math.hypot(lx - 2.75, hz - 1.05) < 1.15) return { id: 'camera', label: 'E · Take Press Flash Camera' };
     } else if (rid === 'kitchen') {
-      if (!state.hasKey && Math.hypot(hx - (-2.65), hz - (-1.45)) < 1.25) return { id: 'key', label: 'E · Take Tarnished Cellar Key' };
-      if (!state.gateOpen && hx > 3.55 && Math.abs(hz) < 1.15) {
+      if (!state.hasKey && Math.hypot(lx - (-2.65), hz - (-1.45)) < 1.25) return { id: 'key', label: 'E · Take Tarnished Cellar Key' };
+      if (!state.gateOpen && lx > 3.65 && Math.abs(hz) < 1.15) {
         return state.hasKey
           ? { id: 'gate', label: 'E · Unlock Cellar Stair Gate' }
           : { id: 'gate_locked', label: 'Locked · Cellar Key hangs by the cast-iron stove' };
@@ -4846,72 +4941,54 @@ function startPrototype(opts) {
         return { id: 'push_trunk', label: 'E · Push Steamer Trunk into Floodwater' };
       }
       if (state.trunkState === 'water' && !state.onRaft) {
-        if (hx <= -2.75 && Math.hypot(hx - state.trunkX, hz - state.trunkZ) < 2.65) {
-          return { id: 'board_west', label: 'E · Board Floating Steamer Trunk' };
-        }
-        if (hx >= 2.75 && Math.hypot(hx - state.trunkX, hz - state.trunkZ) < 2.65) {
-          return { id: 'board_east', label: 'E · Board Floating Steamer Trunk' };
-        }
+        if (lx <= -2.75 && Math.hypot(hx - state.trunkX, hz - state.trunkZ) < 2.65) return { id: 'board_west', label: 'E · Board Floating Steamer Trunk' };
+        if (lx >=  2.75 && Math.hypot(hx - state.trunkX, hz - state.trunkZ) < 2.65) return { id: 'board_east', label: 'E · Board Floating Steamer Trunk' };
       }
-      if (!state.powered && hx > 4.05 && Math.abs(hz - (-0.45)) < 1.35) {
-        return { id: 'breaker', label: 'E · Throw Main Estate Breaker' };
-      }
+      if (!state.powered && lx > 4.05 && Math.abs(hz - (-0.45)) < 1.35) return { id: 'breaker', label: 'E · Throw Main Estate Breaker' };
     } else if (rid === 'rear_hall') {
-      if (Math.hypot(hx - (-2.60), hz - (-1.65)) < 1.15) return { id: 'pier_lamp', label: 'E · Inspect Pier Table Oil Lamp' };
-      if (Math.hypot(hx - 4.40, hz - (-1.65)) < 1.35) return { id: 'hall_window', label: 'E · Peer Through Hall Rain Window' };
+      if (Math.hypot(lx - (-2.60), hz - (-1.65)) < 1.15) return { id: 'pier_lamp', label: 'E · Inspect Pier Table Oil Lamp' };
+      if (Math.hypot(lx - 4.40, hz - (-1.65)) < 1.35) return { id: 'hall_window', label: 'E · Peer Through Hall Rain Window' };
     } else if (rid === 'foyer') {
-      if (Math.hypot(hx - (-2.35), hz - (-1.85)) < 1.15 && hy < 0.5) return { id: 'foyer_clock', label: 'E · Examine Grandfather Clock (4:20)' };
-      if (Math.hypot(hx - (-4.20), hz - (-1.65)) < 1.30 && hy < 0.5) {
+      if (Math.hypot(lx - (-2.35), hz - (-1.85)) < 1.15 && ly < 0.5) return { id: 'foyer_clock', label: 'E · Examine Grandfather Clock (4:20)' };
+      if (Math.hypot(lx - (-4.20), hz - (-1.65)) < 1.30 && ly < 0.5) {
         return { id: 'foyer_mirror', label: state.lightOn ? 'E · Inspect Fogged Mirror (Try Lantern Off)' : 'E · Read Frost Inscription in Mirror' };
       }
-      if (Math.hypot(hx - (-6.05), hz - (-1.75)) < 1.15 && hy < 0.5) return { id: 'foyer_closet', label: 'E · Check Carved Coat Closet' };
-      if (hy > 2.2 && hx > 5.8) return { id: 'foyer_upper', label: 'E · Inspect Sealed 2nd-Floor Gallery Wing' };
+      if (Math.hypot(lx - (-6.05), hz - (-1.75)) < 1.15 && ly < 0.5) return { id: 'foyer_closet', label: 'E · Check Carved Coat Closet' };
+      if (ly > 2.2 && lx > 5.8) return { id: 'foyer_upper', label: 'E · Inspect Sealed 2nd-Floor Gallery Wing' };
     } else if (rid === 'gallery') {
       var pXs = [-4.65, -1.55, 1.55, 4.65];
       var pNames = ['Patriarch Arthur Stillwater', 'Eleanor Stillwater', 'The Stillwater Twins', 'Captain Thomas Stillwater'];
       for (var pi = 0; pi < 4; pi++) {
-        if (Math.hypot(hx - pXs[pi], hz - (-1.75)) < 1.18) {
-          return {
-            id: 'portrait', idx: pi,
-            label: (state.portraitsLit[pi] ? 'E · Dim Picture Light: ' : 'E · Switch On Picture Light: ') + pNames[pi]
-          };
+        if (Math.hypot(lx - pXs[pi], hz - (-1.75)) < 1.18) {
+          return { id: 'portrait', idx: pi, label: (state.portraitsLit[pi] ? 'E · Dim Picture Light: ' : 'E · Switch On Picture Light: ') + pNames[pi] };
         }
       }
-      if (Math.hypot(hx - (-3.75), hz - 0.05) < 1.35 && !state.perchId) {
+      if (Math.hypot(lx - (-3.75), hz - 0.05) < 1.35 && !state.perchId) {
         return { id: 'play_piano', label: 'E · Strike Grand Piano Keys (Distracts Maid)' };
       }
     } else if (rid === 'library') {
-      if (Math.hypot(hx - 0.15, hz - 0.05) < 1.50) {
+      if (Math.hypot(lx - 0.15, hz - 0.05) < 1.50) {
         return { id: 'read_ledger', label: state.readLedger ? 'E · Re-read Stillwater Household Ledger' : 'E · Read Open Household Ledger' };
       }
-      if (Math.hypot(hx - 1.72, hz - 0.10) < 1.10) {
-        return { id: 'spin_globe', label: 'E · Spin Antique Brass Globe' };
-      }
+      if (Math.hypot(lx - 1.72, hz - 0.10) < 1.10) return { id: 'spin_globe', label: 'E · Spin Antique Brass Globe' };
     } else if (rid === 'dining') {
-      if (Math.hypot(hx - 2.35, hz - (-1.85)) < 1.25) {
-        return { id: 'ring_bell', label: 'E · Pull Service Bell Cord (Lures Butler)' };
-      }
-      if (Math.hypot(hx - (-6.05), hz - (-1.85)) < 1.25) {
-        return { id: 'dumbwaiter', label: 'E · Inspect Kitchen Dumbwaiter Hatch' };
-      }
+      if (Math.hypot(lx - 2.35, hz - (-1.85)) < 1.25) return { id: 'ring_bell', label: 'E · Pull Service Bell Cord (Lures Butler)' };
+      if (Math.hypot(lx - (-6.05), hz - (-1.85)) < 1.25) return { id: 'dumbwaiter', label: 'E · Inspect Kitchen Dumbwaiter Hatch' };
     } else if (rid === 'solarium') {
-      if (hx > 5.65 && Math.abs(hz) < 1.45) {
-        return { id: 'garden_doors', label: 'E · Inspect Chained Iron Garden Doors' };
-      }
+      if (lx > 5.65 && Math.abs(hz) < 1.45) return { id: 'garden_doors', label: 'E · Inspect Chained Iron Garden Doors' };
     }
 
-    // Doorway exits (especially Back-Wall doors & side thresholds!)
-    var exits = rd.exits || [];
-    for (var ei = 0; ei < exits.length; ei++) {
-      var ex = exits[ei];
-      if (ex.lockedByGate && !state.gateOpen) continue;
-      if (Math.hypot(hx - ex.x, hz - ex.z) < (ex.radius + 0.35)) {
-        return { id: 'exit', exit: ex, label: ex.label };
+    // Back-Wall Wing Doorways (walking up auto-triggers too, E shown as subtle backup!)
+    var bds = rd.backDoors || [];
+    for (var bi = 0; bi < bds.length; bi++) {
+      var bd = bds[bi];
+      if (Math.hypot(lx - bd.lx, hz - bd.z) < (bd.radius + 0.35)) {
+        return { id: 'back_door', door: bd, label: bd.label };
       }
     }
 
     if (state.perchId) return { id: 'drop_perch', label: 'Space / E · Drop Down' };
-    var nearPerch = stage.findNearbyPerch(rid, hx, hz, hy, state.perchId);
+    var nearPerch = stage.findNearbyPerch(state.wingId, hx, hz, hy, state.perchId);
     if (nearPerch) return { id: 'climb_perch', label: 'Space / E · Climb onto ' + nearPerch.label };
     return null;
   }
@@ -4921,49 +4998,37 @@ function startPrototype(opts) {
     if (!act) return;
     walkClickTarget = null;
 
-    if (act.id === 'exit') {
-      var ex = act.exit;
-      if (ex.targetRoom) {
-        transitionToRoom(ex.targetRoom, ex.spawnX, ex.spawnZ, ex.spawnYaw);
-      } else if (ex.comingSoon) {
-        say(ex.comingSoon, 5.5);
-      }
+    if (act.id === 'back_door') {
+      var bd = act.door;
+      if (bd.targetRoom) transitionToWingRoom(bd.targetRoom, bd.spawnLX, bd.spawnZ, bd.spawnYaw);
+      else if (bd.comingSoon) say(bd.comingSoon, 5.5);
       return;
     }
 
     if (act.id === 'matches') {
       state.hasMatches = true; stage.props.matches.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-      if (state.hasLantern && !state.lightOn) {
-        state.lightOn = true; hero.setLightOn(true);
-        say('Match flares cleanly. Warm lantern light sweeps across the mudroom damask.', 5.5);
-      } else {
-        say('Dry parlor matches—use them to light the brass lantern on the back walnut table.', 4.8);
-      }
+      if (state.hasLantern && !state.lightOn) { state.lightOn = true; hero.setLightOn(true); say('Match flares cleanly. Warm lantern light sweeps across the mudroom damask.', 5.5); }
+      else say('Dry parlor matches—use them to light the brass lantern on the back walnut table.', 4.8);
     } else if (act.id === 'lantern') {
       state.hasLantern = true; stage.props.lantern.visible = false;
       hero.setItem('lantern'); hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-      if (state.hasMatches) {
-        state.lightOn = true; hero.setLightOn(true);
-        say('Brass lantern lit. Hold it toward ghosts—or cut it (L) and crouch (C) behind cover to hide.', 6.2);
-      } else {
-        state.lightOn = false; hero.setLightOn(false);
-        say('Cold brass lantern. Grab the matches on the boot bench under the window.', 5.0);
-      }
+      if (state.hasMatches) { state.lightOn = true; hero.setLightOn(true); say('Brass lantern lit. Aim it at ghosts—or cut it (L) and crouch (C) behind cover to hide.', 6.2); }
+      else { state.lightOn = false; hero.setLightOn(false); say('Cold brass lantern. Grab the matches on the boot bench under the window.', 5.0); }
     } else if (act.id === 'camera') {
       state.hasCamera = true; stage.props.camera.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-      say('1890s magnesium press flash camera (F). Dissolves nearby ghosts—or press B to have your dog bark them back!', 6.2);
+      say('1890s magnesium press flash camera (F). Dissolves ghosts—or press B to have your dog bark them back!', 6.2);
     } else if (act.id === 'key') {
       state.hasKey = true; stage.props.key.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-      say('Tarnished brass key stamped CELLAR. Loop back around the island to the east stairway gate.', 5.5);
+      say('Tarnished brass key stamped CELLAR. Walk right to the east stairway gate.', 5.5);
     } else if (act.id === 'gate_locked') {
       if (audio) audio.playTone('gate');
       say('Padlocked iron gate down to the stone cellar. Sneak behind the kitchen island to check the cast-iron stove.', 5.5);
     } else if (act.id === 'gate') {
       state.gateOpen = true; hero.playOnce('use_tool'); if (audio) audio.playTone('gate');
-      say('The rusty padlock gives way. Walk through the east doorway to descend the Victorian cellar stairs.', 6.0);
+      say('The rusty padlock gives way! Walk straight right down the Victorian cellar stairs.', 6.0);
     } else if (act.id === 'push_trunk') {
       state.trunkState = 'falling'; state.trunkVX = 2.65; state.trunkVY = 0.72; state.trunkVZ = 0.0;
       hero.playOnce('use_tool'); if (audio) audio.playTone('gate');
@@ -4973,30 +5038,26 @@ function startPrototype(opts) {
       hx = state.trunkX - 0.14; hz = state.trunkZ; hvx = 0; hvz = 0;
       say('Steady on the raft. Steer in all directions (WASD) across the black water—weave around the Housekeeper.', 6.0);
     } else if (act.id === 'disembark_west') {
-      state.onRaft = false; hx = -3.25; hy = 0.0; hz = Math.max(-1.4, Math.min(1.2, state.trunkZ)); hvx = 0; hvz = 0;
+      state.onRaft = false; hx = cOx - 3.25; hy = cOy; hz = Math.max(-1.4, Math.min(1.2, state.trunkZ)); hvx = 0; hvz = 0;
       stage.triggerRipple(state.trunkX, state.trunkZ); if (audio) audio.playFootstep('stone', true);
     } else if (act.id === 'disembark_east') {
-      state.onRaft = false; hx = 3.25; hy = 0.0; hz = Math.max(-1.4, Math.min(1.2, state.trunkZ)); hvx = 0; hvz = 0;
+      state.onRaft = false; hx = cOx + 3.25; hy = cOy; hz = Math.max(-1.4, Math.min(1.2, state.trunkZ)); hvx = 0; hvz = 0;
       stage.triggerRipple(state.trunkX, state.trunkZ); if (audio) audio.playFootstep('stone', true);
       say('Across! Throw the riveted electrical breaker cabinet on the east stone wall.', 5.8);
     } else if (act.id === 'breaker') {
       hero.playOnce('use_tool'); setPowerState(true);
     } else if (act.id === 'pier_lamp') {
       if (audio) audio.playTone('pickup');
-      say('Cold kerosene lamp beside the rear archway. Beyond the wide center doors lies the Grand Foyer.', 5.4);
+      say('Cold kerosene lamp beside the rear archway. Walk ↑ through the center arch for the Grand Foyer, or walk left/right to Dining & Solarium.', 6.0);
     } else if (act.id === 'hall_window') {
-      say('Rain sheets across the leaded glass. To the east glows the storm-lashed Solarium; west leads to the Dining Room.', 5.8);
+      say('Rain sheets across the leaded glass. Walk right into the Solarium or left into the Grand Dining Room.', 5.6);
     } else if (act.id === 'foyer_clock') {
       if (audio) audio.playTone('gate');
       say('The Stillwater grandfather clock stopped dead at 4:20 — salt water still crusts the brass pendulum from Sept. 8, 1900.', 6.5);
     } else if (act.id === 'foyer_mirror') {
       state.mirrorChecked = true;
-      if (state.lightOn) {
-        say('Your brass lantern throws blind glare across the fogged silver glass. Cut the lantern (L) to read what hides in the frost.', 6.2);
-      } else {
-        if (audio) audio.playTone('pickup');
-        say('Traced through icy condensation from inside the glass: "4 · 2 · 0 — FIND THE LEDGER IN THE LIBRARY."', 7.0);
-      }
+      if (state.lightOn) say('Your brass lantern throws blind glare across the fogged glass. Cut the lantern (L) to read what hides in the frost.', 6.2);
+      else { if (audio) audio.playTone('pickup'); say('Traced through icy condensation from inside the glass: "4 · 2 · 0 — FIND THE LEDGER IN THE LIBRARY."', 7.0); }
     } else if (act.id === 'foyer_closet') {
       say('Moth-eaten oilskin slickers hang in deep shadow. Crouch here (C) with your lantern off to vanish completely.', 5.4);
     } else if (act.id === 'foyer_upper') {
@@ -5014,44 +5075,31 @@ function startPrototype(opts) {
         'Captain Thomas Stillwater — brass plaque beneath reads: "THE HOUR THE CLOCKS STOPPED OPENS THE VAULT."'
       ];
       if (allLit && !state.portraitSolved) {
-        state.portraitSolved = true;
-        if (audio) audio.playBell();
+        state.portraitSolved = true; if (audio) audio.playBell();
         say('All four brass portrait lamps burn warm gold! A brass chime echoes — "Check the Household Ledger in the East Library."', 7.2);
-      } else {
-        say(lore[pi], 5.8);
-      }
+      } else say(lore[pi], 5.8);
     } else if (act.id === 'play_piano') {
-      state.pianoPlayed = true;
-      hero.playOnce('use_tool');
-      if (audio) audio.playPianoChord();
+      state.pianoPlayed = true; hero.playOnce('use_tool'); if (audio) audio.playPianoChord();
       var maid = ghosts.find(function (g) { return g.id === 'maid'; });
       if (maid && !state.powered && maid.dissolvedTimer <= 0) {
         maid.aiMode = 'investigate';
-        maid.investX = -3.75; maid.investZ = 0.95; maid.investTimer = 6.5;
+        maid.investX = stage.rooms.gallery.ox - 3.75; maid.investZ = 0.95; maid.investTimer = 6.5;
         say('A haunting minor chord rings across the Gallery—drawing the Ghost Maid toward the ebony piano!', 6.0);
-      } else {
-        say('Damp felt hammers strike a hollow, lingering chord through the dusty gallery.', 5.0);
-      }
+      } else say('Damp felt hammers strike a hollow, lingering chord through the dusty gallery.', 5.0);
     } else if (act.id === 'read_ledger') {
-      state.readLedger = true;
-      hero.playOnce('pick_up');
-      if (audio) audio.playTone('pickup');
+      state.readLedger = true; hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
       say('HOUSEHOLD LEDGER — Sept. 8, 1900, 4:20 PM: "Surge broke the cellar bulkhead. Master breaker tripped. Vault code locked to 4-2-0."', 8.0);
     } else if (act.id === 'spin_globe') {
       if (audio) audio.playTone('pickup');
       say('An 1898 brass-ringed terrestrial globe. A rusted pin marks Galveston Bay right where Stillwater House stands.', 5.8);
     } else if (act.id === 'ring_bell') {
-      state.bellRung = true;
-      hero.playOnce('use_tool');
-      if (audio) audio.playBell();
+      state.bellRung = true; hero.playOnce('use_tool'); if (audio) audio.playBell();
       var butler = ghosts.find(function (g) { return g.id === 'butler'; });
       if (butler && !state.powered && butler.dissolvedTimer <= 0) {
         butler.aiMode = 'investigate';
-        butler.investX = 2.35; butler.investZ = -1.55; butler.investTimer = 7.5;
+        butler.investX = stage.rooms.dining.ox + 2.35; butler.investZ = -1.55; butler.investTimer = 7.5;
         say('The brass service bell chimes sharply! The Ghost Butler glides to answer it—slip past behind the banquet table!', 6.4);
-      } else {
-        say('A crisp brass service bell echoes across the empty banquet hall.', 4.6);
-      }
+      } else say('A crisp brass service bell echoes across the empty banquet hall.', 4.6);
     } else if (act.id === 'dumbwaiter') {
       if (audio) audio.playTone('gate');
       say('Wooden dumbwaiter shaft running straight down to the kitchen scullery. Cold salt mist rises from the flooded cellar.', 5.8);
@@ -5074,9 +5122,10 @@ function startPrototype(opts) {
       state.started = true;
       if (startCard) startCard.hidden = true;
       if (toolsEl) toolsEl.hidden = false;
+      if ($healthWrap) $healthWrap.hidden = false;
       if (isTouch) { var tc = document.getElementById('touchPad'); if (tc) tc.hidden = false; }
       updateRoomHeader('mudroom');
-      say('Explore the full floor depth with WASD (or click anywhere). Gather matches, lantern & camera—then head right into the Kitchen.', 7.2);
+      say('Tap a direction to turn in place, hold to walk continuously into adjacent rooms, or push ↑ into back doorways. Pause a few seconds if you want your dog to sniff out clues.', 7.6);
       refreshToolUI();
     });
   }
@@ -5097,17 +5146,19 @@ function startPrototype(opts) {
 
   function stepFrame(dt) {
     elapsed += dt;
-    if (state.grazeCooldown > 0) state.grazeCooldown = Math.max(0, state.grazeCooldown - dt);
     if (exitGraceTimer > 0) exitGraceTimer = Math.max(0, exitGraceTimer - dt);
 
-    // Handle smooth cinema room transition fade
+    // Handle Front<->Back Wing Crossfade (and 0-Health blackout recovery)
     if (fadeState) {
       fadeState.t += dt;
       var frac = Math.min(1, fadeState.t / fadeState.dur);
       if (fadeState.phase === 'out') {
         if ($fade) $fade.style.opacity = frac.toFixed(3);
         if (frac >= 1) {
-          enterRoomImmediate(fadeState.targetRoom, fadeState.spawnX, fadeState.spawnZ, fadeState.spawnYaw);
+          enterRoomImmediate(fadeState.targetRoom, fadeState.spawnLX, fadeState.spawnZ, fadeState.spawnYaw);
+          if (fadeState.restoreHealth) state.health = 100.0;
+          if (fadeState.msg) say(fadeState.msg, 5.5);
+          updateHealthUI();
           fadeState.phase = 'in';
           fadeState.t = 0;
         }
@@ -5120,24 +5171,55 @@ function startPrototype(opts) {
       }
     }
 
-    var rd = stage.getRoomDef(state.roomId);
+    var rd = stage.getRoomAtX(state.wingId, hx);
+    if (rd.id !== state.roomId) {
+      state.roomId = rd.id;
+      dogClueBarkedId = '';
+      dogClueTarget = null;
+      updateRoomHeader(rd.id);
+    }
 
-    // 2D input vector (X left/right, Z deep/foreground)
-    var inX = 0, inZ = 0;
+    // 2D input vector (keyboard + touch + floor-click)
+    var rawInX = 0, rawInZ = 0, usingKeys = false;
     if (state.started && !jumpArc && !fadeState) {
-      if (keys.left) inX -= 1;
-      if (keys.right) inX += 1;
-      if (keys.up) inZ -= 1;
-      if (keys.down) inZ += 1;
-      var inLen = Math.hypot(inX, inZ);
-      if (inLen > 1e-4) {
-        inX /= inLen; inZ /= inLen;
+      if (keys.left) rawInX -= 1;
+      if (keys.right) rawInX += 1;
+      if (keys.up) rawInZ -= 1;
+      if (keys.down) rawInZ += 1;
+      var kLen = Math.hypot(rawInX, rawInZ);
+      if (kLen > 1e-4) {
+        rawInX /= kLen; rawInZ /= kLen; usingKeys = true;
       } else if (walkClickTarget !== null) {
         var dcx = walkClickTarget.x - hx, dcz = walkClickTarget.z - hz;
         var dcl = Math.hypot(dcx, dcz);
-        if (dcl > 0.18) { inX = dcx / dcl; inZ = dcz / dcl; }
+        if (dcl > 0.18) { rawInX = dcx / dcl; rawInZ = dcz / dcl; }
         else walkClickTarget = null;
       }
+    }
+
+    // Tap-to-Turn-in-Place: when standing still and pressing a new direction (>22 deg away),
+    // pivot smoothly in place for the first 0.18s without stepping forward!
+    var inX = rawInX, inZ = rawInZ;
+    if (usingKeys && !state.onRaft) {
+      var desiredYaw = Math.atan2(rawInX, rawInZ);
+      var diff = Math.abs(angleDiff(hyaw, desiredYaw));
+      var curSpd = Math.hypot(hvx, hvz);
+      if (curSpd < 0.18 && diff > 0.38 && !turnOnlyActive) {
+        turnOnlyActive = true;
+        turnHoldTimer = 0.0;
+      }
+      if (turnOnlyActive) {
+        turnHoldTimer += dt;
+        hyaw = lerpAngle(hyaw, desiredYaw, Math.min(1, dt * 16.0));
+        if (turnHoldTimer < 0.18) {
+          inX = 0; inZ = 0; // Pure pivot in place!
+        } else {
+          turnOnlyActive = false;
+        }
+      }
+    } else {
+      turnOnlyActive = false;
+      turnHoldTimer = 0;
     }
 
     var heroMode = 'idle', dogMode = 'idle', heroNoiseRadius = 0;
@@ -5164,14 +5246,14 @@ function startPrototype(opts) {
       var raftAccel = 4.2;
       state.trunkVX += (inX * 2.10 - state.trunkVX) * Math.min(1, dt * raftAccel);
       state.trunkVZ += (inZ * 1.55 - state.trunkVZ) * Math.min(1, dt * raftAccel);
-      state.trunkX = Math.max(-2.15, Math.min(2.15, state.trunkX + state.trunkVX * dt));
+      state.trunkX = Math.max(cOx - 2.15, Math.min(cOx + 2.15, state.trunkX + state.trunkVX * dt));
       state.trunkZ = Math.max(-1.45, Math.min(1.15, state.trunkZ + state.trunkVZ * dt));
 
       var bob = Math.sin(elapsed * 2.2) * 0.02 + Math.cos(elapsed * 3.7) * 0.01;
-      stage.props.trunk.position.set(state.trunkX, -0.44 + bob, state.trunkZ);
+      stage.props.trunk.position.set(state.trunkX, cOy - 0.44 + bob, state.trunkZ);
       stage.props.trunk.rotation.set(state.trunkVZ * 0.025, 0, -state.trunkVX * 0.032);
 
-      hx = state.trunkX - 0.14; hy = -0.44 + bob + 0.44; hz = state.trunkZ;
+      hx = state.trunkX - 0.14; hy = cOy - 0.44 + bob + 0.44; hz = state.trunkZ;
       var rSpd = Math.hypot(state.trunkVX, state.trunkVZ);
       if (rSpd > 0.18) hyaw = lerpAngle(hyaw, Math.atan2(state.trunkVX, state.trunkVZ), Math.min(1, dt * 7.5));
       heroMode = rSpd > 0.24 ? 'raft_paddle' : 'raft_sit';
@@ -5191,24 +5273,25 @@ function startPrototype(opts) {
       dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 6.0));
       dogMode = 'raft_ride';
     } else {
-      // Weighted 1:1 metric 2D movement
-      var maxSpeed = state.crouching ? 1.05 : (keys.run ? 3.15 : 1.72);
+      // Cold-shock slow when a ghost is actively draining Hero's warmth!
+      var chillSlow = state.drainActive ? 0.56 : 1.0;
+      var maxSpeed = (state.crouching ? 1.05 : (keys.run ? 3.15 : 1.78)) * chillSlow;
       var accel = (inX !== 0 || inZ !== 0) ? 11.0 : 14.0;
       hvx += (inX * maxSpeed - hvx) * Math.min(1, dt * accel);
       hvz += (inZ * maxSpeed * 0.88 - hvz) * Math.min(1, dt * accel);
 
-      var resolved = stage.resolveWalkPos(state.roomId, hx, hz, hx + hvx * dt, hz + hvz * dt, state, 0.28);
+      var resolved = stage.resolveWalkPos(state.wingId, hx, hz, hx + hvx * dt, hz + hvz * dt, state, 0.28);
       if (Math.abs(resolved.x - (hx + hvx * dt)) > 0.002) hvx *= 0.25;
       if (Math.abs(resolved.z - (hz + hvz * dt)) > 0.002) hvz *= 0.25;
       hx = resolved.x; hz = resolved.z;
 
-      var pbObj = state.perchId ? (rd.obstacles || []).find(function (o) { return o.id === state.perchId; }) : null;
-      hy = pbObj ? pbObj.topY : stage.getFloorY(hx, state.roomId, hz);
+      var pbObj = state.perchId ? stage.findObstacleById(state.wingId, state.perchId) : null;
+      hy = pbObj ? pbObj.topY : stage.getFloorY(hx, state.wingId, hz);
 
       var spd = Math.hypot(hvx, hvz);
       if (spd > 0.12) hyaw = lerpAngle(hyaw, Math.atan2(hvx, hvz), Math.min(1, dt * 11.5));
 
-      var heroSlope = stage.getFloorY(hx + 0.15, state.roomId, hz) - stage.getFloorY(hx - 0.15, state.roomId, hz);
+      var heroSlope = stage.getFloorY(hx + 0.15, state.wingId, hz) - stage.getFloorY(hx - 0.15, state.wingId, hz);
       var onStairSlope = !pbObj && Math.abs(heroSlope) > 0.03;
       if (spd > 0.14) {
         if (onStairSlope) heroMode = (hvx * heroSlope) > 0 ? 'stairs_up' : 'stairs_down';
@@ -5221,78 +5304,56 @@ function startPrototype(opts) {
           stepTimer = 0.44;
           if (!state.crouching && audio) audio.playFootstep(pbObj ? 'wood' : rd.surface, spd > 2.20);
         }
+        heroIdleTimer = 0;
+        dogClueTarget = null;
+        dogSniffTarget = null;
       } else {
         heroMode = state.crouching ? 'freeze' : 'idle';
+        if (state.started && !fadeState) heroIdleTimer += dt;
       }
 
-      // Auto-trigger side doorway transitions cleanly when walking into threshold
+      // Auto-trigger Front<->Back Wing doorways simply by pushing Up (W) into the doorway — NO button needed!
       if (state.started && !fadeState && exitGraceTimer <= 0 && !state.perchId) {
-        var exits = rd.exits || [];
-        for (var ei = 0; ei < exits.length; ei++) {
-          var ex = exits[ei];
-          if (!ex.autoWalk || !ex.targetRoom) continue;
-          if (ex.lockedByGate && !state.gateOpen) continue;
-          var pushingOut = (ex.dir === 'right' && hvx > 0.25 && hx >= ex.x - 0.12 && Math.abs(hz - ex.z) < 0.88)
-                        || (ex.dir === 'left'  && hvx < -0.25 && hx <= ex.x + 0.12 && Math.abs(hz - ex.z) < 0.88);
-          if (pushingOut) {
-            transitionToRoom(ex.targetRoom, ex.spawnX, ex.spawnZ, ex.spawnYaw);
-            break;
+        var bds = rd.backDoors || [];
+        var pushingBack = (rawInZ < -0.55) || (walkClickTarget && walkClickTarget.z < rd.bounds.zMin + 0.30);
+        var nearAnyBack = false;
+        for (var bi = 0; bi < bds.length; bi++) {
+          var bd = bds[bi];
+          if (!bd.targetRoom) continue;
+          var distB = Math.hypot((hx - rd.ox) - bd.lx, hz - bd.z);
+          if (distB < bd.radius && pushingBack) {
+            nearAnyBack = true;
+            backDoorPushTimer += dt;
+            if (backDoorPushTimer > 0.16) {
+              backDoorPushTimer = 0;
+              transitionToWingRoom(bd.targetRoom, bd.spawnLX, bd.spawnZ, bd.spawnYaw);
+              break;
+            }
           }
         }
+        if (!nearAnyBack) backDoorPushTimer = 0;
       }
 
-      // Steamer trunk fall/bob physics when in Cellar
-      if (state.roomId === 'cellar') {
+      // Steamer trunk fall/bob physics in Service Wing Cellar
+      if (state.wingId === 'service_wing') {
         if (state.trunkState === 'falling') {
           state.trunkVY -= 9.8 * dt;
           state.trunkX += state.trunkVX * dt;
           state.trunkY += state.trunkVY * dt;
           stage.props.trunk.position.set(state.trunkX, state.trunkY, state.trunkZ);
           stage.props.trunk.rotation.z -= 0.65 * dt;
-          if (state.trunkY <= -0.36) {
-            state.trunkY = -0.36; state.trunkState = 'water';
+          if (state.trunkY <= cOy - 0.36) {
+            state.trunkY = cOy - 0.36; state.trunkState = 'water';
             state.trunkVX = 0; state.trunkVY = 0; state.trunkVZ = 0;
             stage.props.trunk.rotation.set(0, 0, 0);
-            stage.spawnSplash(state.trunkX, -0.34, state.trunkZ, 1.35);
+            stage.spawnSplash(state.trunkX, cOy - 0.34, state.trunkZ, 1.35);
             if (audio) audio.playSplash();
             shakeAmt = Math.max(shakeAmt, 0.22);
             say('A heavy splash echoes under the stone vaults. The brass-bound trunk floats level.', 5.5);
           }
         } else if (state.trunkState === 'water') {
-          stage.props.trunk.position.set(state.trunkX, -0.36 + Math.sin(elapsed * 1.9) * 0.018, state.trunkZ);
+          stage.props.trunk.position.set(state.trunkX, cOy - 0.36 + Math.sin(elapsed * 1.9) * 0.018, state.trunkZ);
         }
-      }
-
-      // 2D Companion Dog Follow AI (with real stairs_up / stairs_down / bark!)
-      var behindX = hx - Math.sin(hyaw) * 1.05;
-      var behindZ = hz - Math.cos(hyaw) * 0.72;
-      var targetDX = state.dogFollow ? behindX : dx;
-      var targetDZ = state.dogFollow ? behindZ : dz;
-      if (rd.hasWaterBasin && targetDX > -2.75 && targetDX < 2.75) {
-        targetDX = hx < 0 ? -3.15 : 3.15;
-      }
-      var ddx = targetDX - dx, ddz = targetDZ - dz;
-      var dDist = Math.hypot(ddx, ddz);
-      var dogSlope = stage.getFloorY(dx + 0.15, state.roomId, dz) - stage.getFloorY(dx - 0.15, state.roomId, dz);
-      var dogOnStairs = Math.abs(dogSlope) > 0.03;
-
-      if (state.barkTimer > 0) {
-        dogMode = 'bark';
-        dy = stage.getFloorY(dx, state.roomId, dz);
-      } else if (state.dogFollow && dDist > 0.22) {
-        var dSpd = dDist > 2.1 ? 3.2 : 1.55;
-        var stepD = Math.min(dDist, dSpd * dt);
-        var prevDX = dx;
-        var dogRes = stage.resolveWalkPos(state.roomId, dx, dz, dx + (ddx / dDist) * stepD, dz + (ddz / dDist) * stepD, { gateOpen: state.gateOpen, perchId: null }, 0.24);
-        dx = dogRes.x; dz = dogRes.z;
-        dy = stage.getFloorY(dx, state.roomId, dz);
-        dyaw = lerpAngle(dyaw, Math.atan2(ddx, ddz), Math.min(1, dt * 9.0));
-        if (dogOnStairs) dogMode = ((dx - prevDX) * dogSlope) > 0 ? 'stairs_up' : 'stairs_down';
-        else dogMode = dDist > 2.1 ? 'trot' : 'walk';
-      } else {
-        dogMode = state.dogFollow ? 'idle' : 'sit';
-        dy = stage.getFloorY(dx, state.roomId, dz);
-        dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 4.5));
       }
     }
 
@@ -5305,24 +5366,23 @@ function startPrototype(opts) {
     hero.group.rotation.y = hyaw;
     hero.update(dt, heroMode);
 
-    // Bark timer & cooldown decay
     if (state.barkTimer > 0) state.barkTimer = Math.max(0, state.barkTimer - dt);
     if (state.barkCooldown > 0) {
       state.barkCooldown = Math.max(0, state.barkCooldown - dt);
       if (state.barkCooldown === 0 || Math.ceil(state.barkCooldown + dt) !== Math.ceil(state.barkCooldown)) refreshToolUI();
     }
+    if (dogSniffSfxCd > 0) dogSniffSfxCd = Math.max(0, dogSniffSfxCd - dt);
+    if (dogClueBarkCd > 0) dogClueBarkCd = Math.max(0, dogClueBarkCd - dt);
+    if (dogExcitedBarkCd > 0) dogExcitedBarkCd = Math.max(0, dogExcitedBarkCd - dt);
 
-    // Lantern bounce light in real 1:1 3D space
+    // Lantern bounce light
     var lPos = hero.getItemWorldPos();
     if (state.hasLantern && state.lightOn) {
       var flk = 1.0 + 0.08 * Math.sin(elapsed * 19.0) + 0.04 * Math.cos(elapsed * 31.0);
       lanternBounce.position.set(lPos.x + Math.sin(hyaw) * 0.35, Math.max(hy + 0.78, lPos.y), lPos.z + Math.cos(hyaw) * 0.35 + 0.25);
       lanternBounce.intensity = 3.15 * flk;
-    } else {
-      lanternBounce.intensity = 0;
-    }
+    } else lanternBounce.intensity = 0;
 
-    // Flash decay
     if (state.flashCooldown > 0) {
       state.flashCooldown = Math.max(0, state.flashCooldown - dt);
       if (state.flashCooldown === 0 || Math.ceil(state.flashCooldown + dt) !== Math.ceil(state.flashCooldown)) refreshToolUI();
@@ -5331,36 +5391,27 @@ function startPrototype(opts) {
       state.flashBurst = Math.max(0, state.flashBurst - dt * 2.8);
       cameraFlashLight.position.set(hx + Math.sin(hyaw) * 0.5, hy + 1.15, hz + 0.8);
       cameraFlashLight.intensity = state.flashBurst * 11.5;
-    } else {
-      cameraFlashLight.intensity = 0;
-    }
-    if ($flash) $flash.style.opacity = (state.flashBurst * 0.85).toFixed(3);
-    if (filmPass) {
-      filmPass.uniforms.uTime.value = elapsed;
-      filmPass.uniforms.uFlash.value = state.flashBurst;
-    }
+    } else cameraFlashLight.intensity = 0;
 
-    // Stealth status feedback
-    var alcove = stage.isInShadowAlcove(state.roomId, hx, hz);
-    if (!state.lightOn && state.crouching && !state.onRaft && alcove) {
-      state.hiddenLabel = 'HIDDEN · ' + alcove.label;
-    } else if (!state.lightOn && state.crouching && !state.onRaft) {
-      state.hiddenLabel = 'SNEAKING · Silent Footsteps';
-    } else {
-      state.hiddenLabel = '';
-    }
+    if ($flash) $flash.style.opacity = (state.flashBurst * 0.85).toFixed(3);
+    if (filmPass) { filmPass.uniforms.uTime.value = elapsed; filmPass.uniforms.uFlash.value = state.flashBurst; }
+
+    // Stealth status HUD
+    var alcove = stage.isInShadowAlcove(state.wingId, hx, hz);
+    if (!state.lightOn && state.crouching && !state.onRaft && alcove) state.hiddenLabel = 'HIDDEN · ' + alcove.label;
+    else if (!state.lightOn && state.crouching && !state.onRaft) state.hiddenLabel = 'SNEAKING · Silent Footsteps';
+    else state.hiddenLabel = '';
     if ($stealth) {
       if (state.hiddenLabel) { $stealth.textContent = state.hiddenLabel; $stealth.hidden = false; }
       else $stealth.hidden = true;
     }
 
-    // ---- Room-Scoped Smart 2D Stealth Ghost AI ----
-    var nearestDanger = 0, nearestGhostDir = null;
+    // ---- Menacing Wing-Scoped Ghost AI + Continuous Life-Drain + Spectral Moan Audio ----
+    var nearestDanger = 0, nearestGhost = null, nearestGhostDist = 999;
+    var moanIntensity = 0, anyHunting = false, anyDraining = false;
+
     ghosts.forEach(function (g) {
-      if (g.roomId !== state.roomId) {
-        g.inst.group.visible = false;
-        return;
-      }
+      if (g.wingId !== state.wingId) { g.inst.group.visible = false; return; }
       if (state.powered) {
         g.vis = Math.max(0, (g.vis == null ? 1 : g.vis) - dt * 1.4);
         g.state = 'retreat';
@@ -5382,17 +5433,21 @@ function startPrototype(opts) {
       var heroDirX = Math.sin(hyaw), heroDirZ = Math.cos(hyaw);
       var toGhostDot = distXZ > 0.01 ? (((g.x - hx) * heroDirX + (g.z - hz) * heroDirZ) / distXZ) : 1;
 
+      var gRoom = stage.rooms[g.roomId];
       var losBlocked = false;
-      (rd.obstacles || []).forEach(function (obs) {
-        if (obs.blocksLOS && hy < 0.55 && stage.segmentHitsBoxXZ(hx, hz, g.x, g.z, obs)) losBlocked = true;
+      (gRoom.worldObstacles || []).forEach(function (obs) {
+        if (obs.blocksLOS && (hy - gRoom.oy) < 0.55 && stage.segmentHitsBoxXZ(hx, hz, g.x, g.z, obs)) losBlocked = true;
       });
-      var litAtGhost = state.hasLantern && state.lightOn && toGhostDot > 0.42 && distXZ < 5.5 && !losBlocked;
-      var heroHidden = stage.isHiddenFrom(state.roomId, hx, hz, hy, state.crouching, state.lightOn, g.x, g.z);
+      // Adjacent rooms separated by closed cutaway wall block LOS unless aligned near doorway!
+      if (g.roomId !== state.roomId && Math.abs(hz) > 0.85) losBlocked = true;
+
+      var litAtGhost = state.hasLantern && state.lightOn && toGhostDot > 0.42 && distXZ < 5.8 && !losBlocked;
+      var heroHidden = stage.isHiddenFrom(state.wingId, hx, hz, hy, state.crouching, state.lightOn, g.x, g.z);
       var ghostDirX = Math.sin(g.yaw), ghostDirZ = Math.cos(g.yaw);
-      var inGhostCone = distXZ > 0.01 ? ((dgx * ghostDirX + dgz * ghostDirZ) / distXZ) > 0.15 : true;
-      var sightRange = state.lightOn ? 7.4 : (state.crouching ? 2.2 : 4.4);
-      var canSee = !heroHidden && !losBlocked && distXZ < sightRange && (inGhostCone || distXZ < 1.8) && (!state.perchId || state.lightOn);
-      var canHear = heroNoiseRadius > 0 && distXZ < heroNoiseRadius;
+      var inGhostCone = distXZ > 0.01 ? ((dgx * ghostDirX + dgz * ghostDirZ) / distXZ) > 0.10 : true;
+      var sightRange = state.lightOn ? 8.2 : (state.crouching ? 2.4 : 5.0);
+      var canSee = !heroHidden && !losBlocked && distXZ < sightRange && (inGhostCone || distXZ < 2.2) && (!state.perchId || state.lightOn);
+      var canHear = heroNoiseRadius > 0 && distXZ < heroNoiseRadius && g.roomId === state.roomId;
 
       var moveX = g.x, moveZ = g.z, targetYaw = g.yaw;
 
@@ -5400,34 +5455,33 @@ function startPrototype(opts) {
         g.barkStunTimer = Math.max(0, g.barkStunTimer - dt);
         g.aiMode = 'recoil';
         g.state = g.barkStunTimer > 1.8 ? 'retreat' : 'recoil';
-        var bdx = g.x - dx, bdz = g.z - dz;
-        var bd = Math.max(0.01, Math.hypot(bdx, bdz));
-        var pSpd = g.barkStunTimer > 1.8 ? 1.55 : 0.38;
-        moveX = g.x + (bdx / bd) * pSpd * dt;
-        moveZ = g.z + (bdz / bd) * pSpd * dt;
+        var bdx = g.x - dx, bdz = g.z - dz, bd = Math.max(0.01, Math.hypot(bdx, bdz));
+        var pSpd = g.barkStunTimer > 1.8 ? 1.65 : 0.42;
+        moveX = g.x + (bdx / bd) * pSpd * dt; moveZ = g.z + (bdz / bd) * pSpd * dt;
         targetYaw = Math.atan2(dx - g.x, dz - g.z);
       } else if (litAtGhost) {
         g.aiMode = 'recoil';
-        g.state = distXZ < 2.8 ? 'retreat' : 'recoil';
-        var awayX = distXZ > 0.01 ? (g.x - hx) / distXZ : 1;
-        var awayZ = distXZ > 0.01 ? (g.z - hz) / distXZ : 0;
-        moveX = g.x + awayX * 1.40 * dt;
-        moveZ = g.z + awayZ * 1.40 * dt;
+        g.state = distXZ < 3.0 ? 'retreat' : 'recoil';
+        var awayX = distXZ > 0.01 ? (g.x - hx) / distXZ : 1, awayZ = distXZ > 0.01 ? (g.z - hz) / distXZ : 0;
+        moveX = g.x + awayX * 1.45 * dt; moveZ = g.z + awayZ * 1.45 * dt;
         targetYaw = Math.atan2(dgx, dgz);
       } else if (canSee) {
-        g.aiMode = 'chase'; g.investX = hx; g.investZ = hz; g.investTimer = 3.0;
-        g.state = distXZ < 1.7 ? 'pull' : (distXZ < 3.6 ? 'reach' : 'creep');
-        var cSpd = distXZ < 2.8 ? 1.25 : 0.98;
+        g.aiMode = 'chase'; g.investX = hx; g.investZ = hz; g.investTimer = 3.5;
+        g.state = distXZ < 1.8 ? 'pull' : (distXZ < 4.0 ? 'reach' : 'creep');
+        var cSpd = distXZ < 3.2 ? 1.52 : 1.15;
         moveX = g.x + (dgx / Math.max(0.01, distXZ)) * cSpd * dt;
         moveZ = g.z + (dgz / Math.max(0.01, distXZ)) * cSpd * dt;
         targetYaw = Math.atan2(dgx, dgz);
-        nearestDanger = Math.max(nearestDanger, Math.max(0, 1 - distXZ / 6.0));
-        nearestGhostDir = Math.atan2(g.x - dx, g.z - dz);
+        anyHunting = true;
+        var dScore = Math.max(0, 1 - distXZ / 7.5);
+        nearestDanger = Math.max(nearestDanger, dScore);
+        moanIntensity = Math.max(moanIntensity, 0.35 + dScore * 0.65);
       } else if (canHear) {
-        g.aiMode = 'investigate'; g.investX = hx; g.investZ = hz; g.investTimer = 3.2;
+        g.aiMode = 'investigate'; g.investX = hx; g.investZ = hz; g.investTimer = 3.6;
         g.state = 'creep';
-        nearestDanger = Math.max(nearestDanger, Math.max(0, 0.55 * (1 - distXZ / 6.0)));
-        nearestGhostDir = Math.atan2(g.x - dx, g.z - dz);
+        var hScore = Math.max(0, 0.55 * (1 - distXZ / 6.5));
+        nearestDanger = Math.max(nearestDanger, hScore);
+        moanIntensity = Math.max(moanIntensity, 0.25 + hScore * 0.35);
       }
 
       if (g.barkStunTimer <= 0 && !litAtGhost && !canSee) {
@@ -5435,10 +5489,10 @@ function startPrototype(opts) {
           g.investTimer -= dt;
           var ix = g.investX - g.x, iz = g.investZ - g.z, iDist = Math.hypot(ix, iz);
           if (iDist > 0.35) {
-            moveX = g.x + (ix / iDist) * 0.88 * dt;
-            moveZ = g.z + (iz / iDist) * 0.88 * dt;
+            moveX = g.x + (ix / iDist) * 0.96 * dt; moveZ = g.z + (iz / iDist) * 0.96 * dt;
             targetYaw = Math.atan2(ix, iz); g.state = 'creep';
           } else g.state = 'idle';
+          moanIntensity = Math.max(moanIntensity, Math.max(0, (1 - distXZ / 8.0) * 0.35));
           if (g.investTimer <= 0) g.aiMode = 'patrol';
         } else {
           g.aiMode = 'patrol';
@@ -5448,19 +5502,20 @@ function startPrototype(opts) {
             g.pauseTimer += dt; g.state = 'idle';
             if (g.pauseTimer > 1.1) { g.pauseTimer = 0; g.wpIdx = (g.wpIdx + 1) % g.waypoints.length; }
           } else {
-            moveX = g.x + (wx / wDist) * 0.88 * dt;
-            moveZ = g.z + (wz / wDist) * 0.88 * dt;
+            moveX = g.x + (wx / wDist) * 0.90 * dt; moveZ = g.z + (wz / wDist) * 0.90 * dt;
             targetYaw = Math.atan2(wx, wz); g.state = 'glide';
           }
-        }
-        if (distXZ < 4.4 && !heroHidden) {
-          nearestDanger = Math.max(nearestDanger, Math.max(0, 0.45 * (1 - distXZ / 4.4)));
-          nearestGhostDir = Math.atan2(g.x - dx, g.z - dz);
+          if (distXZ < 6.0 && !heroHidden) {
+            var pD = Math.max(0, (1 - distXZ / 6.0) * 0.42);
+            nearestDanger = Math.max(nearestDanger, pD);
+            moanIntensity = Math.max(moanIntensity, pD * 0.55);
+          }
         }
       }
 
-      // Keep Kitchen Cook gliding smoothly around the Kitchen Island
-      (rd.obstacles || []).forEach(function (box) {
+      if (distXZ < nearestGhostDist) { nearestGhostDist = distXZ; nearestGhost = g; }
+
+      (gRoom.worldObstacles || []).forEach(function (box) {
         var cx = Math.max(box.x0, Math.min(box.x1, moveX));
         var cz = Math.max(box.z0, Math.min(box.z1, moveZ));
         var ox = moveX - cx, oz = moveZ - cz, od = Math.hypot(ox, oz);
@@ -5472,65 +5527,197 @@ function startPrototype(opts) {
 
       g.x = Math.max(g.minX, Math.min(g.maxX, moveX));
       g.z = Math.max(g.minZ, Math.min(g.maxZ, moveZ));
-      g.y = (g.roomId === 'cellar') ? -0.22 : 0.0;
-      g.yaw = lerpAngle(g.yaw, targetYaw, Math.min(1, dt * 6.0));
+      g.y = g.baseY;
+      g.yaw = lerpAngle(g.yaw, targetYaw, Math.min(1, dt * 6.5));
       g.inst.group.position.set(g.x, g.y, g.z);
       g.inst.group.rotation.y = g.yaw;
-      g.inst.update(dt, elapsed, g.state, 0.94, nearestDanger);
+      g.inst.update(dt, elapsed, g.state, anyHunting ? 1.0 : 0.94, Math.max(nearestDanger, anyDraining ? 1.0 : 0));
 
-      if (!heroHidden && !state.perchId && distXZ < 0.78 && state.grazeCooldown <= 0) {
-        state.grazeCooldown = 2.6;
-        var pLen = Math.max(0.01, distXZ);
-        var px = dgx / pLen, pz = dgz / pLen;
-        if (state.onRaft) { state.trunkVX = px * 1.8; state.trunkVZ = pz * 1.4; }
-        else { hvx = px * 2.8; hvz = pz * 2.4; }
-        g.x = Math.max(g.minX, Math.min(g.maxX, g.x - px * 0.9));
-        g.z = Math.max(g.minZ, Math.min(g.maxZ, g.z - pz * 0.9));
-        shakeAmt = Math.max(shakeAmt, 0.20);
-        hero.playOnce('startle');
-        say('Spectral hands brush your coat! Press B for a warning bark, duck behind cover (C), or fire the flash (F)!', 5.0);
+      // Continuous Spectral Life-Drain when ghost touches Hero!
+      if (!heroHidden && !state.perchId && g.barkStunTimer <= 0 && !litAtGhost && distXZ < 1.48 && !fadeState) {
+        anyDraining = true;
+        anyHunting = true;
+        moanIntensity = 1.0;
+        nearestDanger = 1.0;
+        state.health = Math.max(0, state.health - 24.0 * dt);
+        shakeAmt = Math.max(shakeAmt, 0.095);
+        g.state = 'pull';
       }
     });
 
-    if (nearestDanger > 0.22 && (dogMode === 'idle' || dogMode === 'raft_ride') && state.barkTimer <= 0) {
-      dogMode = state.onRaft ? 'raft_alert' : 'alert_growl';
-      if (nearestGhostDir !== null) dyaw = lerpAngle(dyaw, nearestGhostDir, Math.min(1, dt * 6.0));
-      dog.setLookAt(0.35);
+    // Update cold spectral aura light around nearest active ghost
+    if (nearestGhost && !state.powered && nearestGhost.dissolvedTimer <= 0 && nearestGhostDist < 9.5) {
+      var auraPulse = 1.0 + 0.25 * Math.sin(elapsed * (anyDraining ? 18.0 : 7.5));
+      ghostAuraLight.position.set(nearestGhost.x, nearestGhost.y + 1.25, nearestGhost.z + 0.4);
+      ghostAuraLight.intensity = (anyDraining ? 3.2 : (anyHunting ? 1.95 : 0.75)) * auraPulse;
     } else {
-      dog.setLookAt(0);
+      ghostAuraLight.intensity = 0;
     }
+
+    // Health / Warmth drain vs slow warmth recovery
+    state.drainActive = anyDraining;
+    if (anyDraining) {
+      state.safeRegenTimer = 0;
+      if (state.sayTimer <= 0.1) {
+        say('Icy spectral hands drain your warmth! Aim your lantern (L), command Dog Bark (B), or fire the flash (F)!', 3.4);
+      }
+      if (state.health <= 0 && !fadeState) {
+        if (audio) audio.playFlashBurst();
+        var curRd = stage.rooms[state.roomId];
+        transitionToWingRoom(state.roomId, curRd.id === 'mudroom' ? -3.35 : 0.0, 0.45, 1.45,
+          'Freezing darkness overwhelms you... Your shepherd drags you back to the doorway as warmth returns.');
+        fadeState.restoreHealth = true;
+      }
+    } else {
+      state.safeRegenTimer += dt;
+      if (state.health < 100 && state.safeRegenTimer > 3.2) {
+        var regenRate = state.powered ? 18.0 : 6.5;
+        state.health = Math.min(100, state.health + regenRate * dt);
+      }
+    }
+    updateHealthUI();
+
+    if ($dread) $dread.style.opacity = (nearestDanger * 0.76).toFixed(3);
+    if ($frost) {
+      var frostAmt = anyDraining
+        ? Math.min(1.0, 0.55 + (1 - state.health / 100) * 0.45)
+        : Math.max(0, (1 - state.health / 80) * 0.65);
+      $frost.style.opacity = frostAmt.toFixed(3);
+    }
+    if (audio) audio.updateGhostMoan(moanIntensity, anyHunting, anyDraining, elapsed);
+
+    // ---- Alive 4-Stage German Shepherd Companion AI ----
+    if (!state.onRaft) {
+      var dogTargetX = dx, dogTargetZ = dz, dogMaxSpd = 1.55;
+      var lookHead = 0;
+      var ghostClose = nearestGhost && !state.powered && nearestGhost.dissolvedTimer <= 0 && nearestGhostDist < 5.8;
+
+      if (state.barkTimer > 0) {
+        state.dogBehavior = 'bark';
+        dogMode = 'bark';
+        dy = stage.getFloorY(dx, state.wingId, dz);
+      } else if (ghostClose && state.dogFollow) {
+        // STAGE 1: EXCITED / PROTECTIVE AGITATION when ghost gets close!
+        state.dogBehavior = 'excited';
+        var gxVec = nearestGhost.x - hx, gzVec = nearestGhost.z - hz;
+        var gLen = Math.max(0.1, Math.hypot(gxVec, gzVec));
+        // Pace eagerly between Hero and the ghost!
+        var flank = Math.sin(elapsed * 4.5) * 0.42;
+        dogTargetX = hx + (gxVec / gLen) * 1.15 - (gzVec / gLen) * flank;
+        dogTargetZ = hz + (gzVec / gLen) * 0.85 + (gxVec / gLen) * flank;
+        dogMaxSpd = 3.10;
+        lookHead = 0.42;
+        if (nearestGhostDist < 3.0 && dogExcitedBarkCd <= 0) {
+          dogExcitedBarkCd = 3.6;
+          state.barkTimer = 0.45;
+          if (audio) audio.playSoftBark();
+        }
+      } else if (state.dogFollow && heroIdleTimer > 6.5 && !state.crouching) {
+        // STAGE 3: CLUE-FINDER INSTINCT — slowly sniff over to an undiscovered clue/puzzle & soft-bark!
+        if (!dogClueTarget) dogClueTarget = findRoomClue(state.roomId);
+        if (dogClueTarget) {
+          state.dogBehavior = 'clue';
+          dogTargetX = dogClueTarget.wx;
+          dogTargetZ = dogClueTarget.z;
+          dogMaxSpd = 1.25;
+          lookHead = -0.45; // nose down tracking scent!
+          if (Math.hypot(dogTargetX - dx, dogTargetZ - dz) < 0.45) {
+            dyaw = lerpAngle(dyaw, Math.atan2(hx - dx, hz - dz), Math.min(1, dt * 6.0));
+            lookHead = 0.30;
+            if (dogClueBarkedId !== dogClueTarget.id && dogClueBarkCd <= 0) {
+              dogClueBarkedId = dogClueTarget.id;
+              dogClueBarkCd = 8.0;
+              state.barkTimer = 0.55;
+              if (audio) audio.playSoftBark();
+              say(dogClueTarget.hint, 6.2);
+            }
+          } else if (dogSniffSfxCd <= 0) {
+            dogSniffSfxCd = 1.9;
+            if (audio) audio.playDogSniff();
+          }
+        } else {
+          // No clues left in this room — fall back to relaxed idle sniffing
+          state.dogBehavior = 'sniff';
+        }
+      } else if (state.dogFollow && heroIdleTimer > 2.8 && !state.crouching) {
+        // STAGE 2: IDLE CURIOUS SNIFFING around Hero's feet & rug
+        state.dogBehavior = 'sniff';
+      } else {
+        state.dogBehavior = 'follow';
+        dogTargetX = state.dogFollow ? (hx - Math.sin(hyaw) * 1.05) : dx;
+        dogTargetZ = state.dogFollow ? (hz - Math.cos(hyaw) * 0.72) : dz;
+        dogMaxSpd = Math.hypot(dogTargetX - dx, dogTargetZ - dz) > 2.1 ? 3.2 : 1.55;
+      }
+
+      if (state.dogBehavior === 'sniff') {
+        if (!dogSniffTarget || Math.hypot(dogSniffTarget.x - dx, dogSniffTarget.z - dz) < 0.25 || Math.random() < dt * 0.35) {
+          var ang = Math.random() * Math.PI * 2;
+          var rad = 1.1 + Math.random() * 1.4;
+          dogSniffTarget = { x: hx + Math.cos(ang) * rad, z: Math.max(-1.55, Math.min(1.55, hz + Math.sin(ang) * 0.9)) };
+          if (dogSniffSfxCd <= 0) { dogSniffSfxCd = 2.4; if (audio) audio.playDogSniff(); }
+        }
+        dogTargetX = dogSniffTarget.x;
+        dogTargetZ = dogSniffTarget.z;
+        dogMaxSpd = 0.78;
+        lookHead = -0.58; // nose dipped to floor!
+      }
+
+      if (state.barkTimer <= 0) {
+        if (rd.hasWaterBasin && (dogTargetX - cOx) > -2.75 && (dogTargetX - cOx) < 2.75) {
+          dogTargetX = hx < cOx ? (cOx - 3.15) : (cOx + 3.15);
+        }
+        var ddx = dogTargetX - dx, ddz = dogTargetZ - dz, dDist = Math.hypot(ddx, ddz);
+        var dogSlope = stage.getFloorY(dx + 0.15, state.wingId, dz) - stage.getFloorY(dx - 0.15, state.wingId, dz);
+        var dogOnStairs = Math.abs(dogSlope) > 0.03;
+
+        if (state.dogFollow && dDist > 0.24) {
+          var stepD = Math.min(dDist, dogMaxSpd * dt);
+          var prevDX = dx;
+          var dogRes = stage.resolveWalkPos(state.wingId, dx, dz, dx + (ddx / dDist) * stepD, dz + (ddz / dDist) * stepD, { gateOpen: state.gateOpen, perchId: null }, 0.24);
+          dx = dogRes.x; dz = dogRes.z;
+          dy = stage.getFloorY(dx, state.wingId, dz);
+          dyaw = lerpAngle(dyaw, Math.atan2(ddx, ddz), Math.min(1, dt * 9.0));
+          if (dogOnStairs) dogMode = ((dx - prevDX) * dogSlope) > 0 ? 'stairs_up' : 'stairs_down';
+          else dogMode = dogMaxSpd > 2.0 ? 'trot' : 'walk';
+        } else {
+          dy = stage.getFloorY(dx, state.wingId, dz);
+          if (ghostClose) {
+            dogMode = 'alert_growl';
+            dyaw = lerpAngle(dyaw, Math.atan2(nearestGhost.x - dx, nearestGhost.z - dz), Math.min(1, dt * 8.0));
+          } else if (state.dogBehavior === 'sniff') {
+            dogMode = 'idle';
+            dyaw += Math.sin(elapsed * 2.4) * dt * 0.65; // gentle nose sweep!
+          } else {
+            dogMode = state.dogFollow ? 'idle' : 'sit';
+            if (state.dogBehavior !== 'clue') dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 4.5));
+          }
+        }
+      }
+      dog.setLookAt(lookHead);
+    }
+
     dog.group.position.set(dx, dy, dz);
     dog.group.rotation.y = dyaw;
     dog.update(dt, dogMode);
 
-    if ($dread) $dread.style.opacity = (nearestDanger * 0.78).toFixed(3);
-
-    // Stage & Audio updates
-    stage.update(dt, elapsed, state, lPos, state.hasLantern && state.lightOn, state.flashBurst, function () {
+    // Stage & Audio environment updates
+    stage.update(dt, elapsed, state, lPos, state.hasLantern && state.lightOn, state.flashBurst, hx, hy, function () {
       shakeAmt = Math.max(shakeAmt, 0.06);
       if (audio) audio.playThunder(state.roomId !== 'mudroom' && state.roomId !== 'solarium');
     });
     if (audio) audio.updateEnvironment((state.roomId === 'mudroom' || state.roomId === 'solarium') ? 2.0 : 25.0, rd.inCellar, state.powered);
 
-    // Interact prompt
     currentInteract = state.started ? computeInteractable() : null;
     if ($prompt) {
       if (currentInteract) { $prompt.textContent = currentInteract.label; $prompt.hidden = false; }
       else $prompt.hidden = true;
     }
 
-    // Exact 1:1 Blender-Locked Camera with 21:9 lateral dolly pan + 4:3/iPad aspect compensation
-    var panOff = computeCamPan(rd);
-    var lookTrack = (rd.aspect && rd.aspect > 2.0) ? 0.90 : 0.72;
-    var yLift = (rd.hasFoyerStairs && hy > 0.35) ? Math.min(0.65, hy * 0.24) : 0.0;
-    var aspectPad = Math.min(1.22, 1.0 + Math.max(0, ((16 / 9) / Math.max(0.95, camera.aspect)) - 1.0) * 0.62);
-    var tCamX = rd.camPos[0] + panOff;
-    var tCamY = rd.camPos[1] + yLift + (state.perchId ? 0.16 : 0);
-    var tCamZ = (rd.camPos[2] + hz * 0.14) * aspectPad;
-
-    camPos.x += (tCamX - camPos.x) * Math.min(1, dt * 3.6);
-    camPos.y += (tCamY - camPos.y) * Math.min(1, dt * 3.6);
-    camPos.z += (tCamZ - camPos.z) * Math.min(1, dt * 2.8);
+    // Smooth Continuous 3D Multi-Room Camera Tracking (glides seamlessly past cutaway dividing walls!)
+    var ct = computeWingCameraTargets();
+    camPos.x += (ct.x - camPos.x) * Math.min(1, dt * 3.8);
+    camPos.y += (ct.y - camPos.y) * Math.min(1, dt * 3.4);
+    camPos.z += (ct.z - camPos.z) * Math.min(1, dt * 2.8);
 
     var sx = 0, sy = 0;
     if (shakeAmt > 0.002) {
@@ -5540,9 +5727,9 @@ function startPrototype(opts) {
     }
     camera.position.set(camPos.x + sx, camPos.y + sy, camPos.z);
 
-    camLook.x += (rd.lookAt[0] + panOff * lookTrack - camLook.x) * Math.min(1, dt * 4.4);
-    camLook.y += (rd.lookAt[1] + yLift * 0.85 - camLook.y) * Math.min(1, dt * 4.4);
-    camLook.z += (rd.lookAt[2] - camLook.z) * Math.min(1, dt * 4.4);
+    camLook.x += (ct.lx - camLook.x) * Math.min(1, dt * 4.6);
+    camLook.y += (ct.ly - camLook.y) * Math.min(1, dt * 3.8);
+    camLook.z += (ct.lz - camLook.z) * Math.min(1, dt * 4.4);
     camera.lookAt(camLook);
 
     if (state.sayTimer > 0) {
@@ -5579,20 +5766,26 @@ function startPrototype(opts) {
       state.started = true;
       if (startCard) startCard.hidden = true;
       if (toolsEl) toolsEl.hidden = false;
+      if ($healthWrap) $healthWrap.hidden = false;
       updateRoomHeader(state.roomId);
       refreshToolUI();
     },
-    goRoom: function (rid, x, z, onRaftMode, crouching, yaw) {
-      enterRoomImmediate(rid, x || 0, (typeof z === 'number') ? z : 0.2, typeof yaw === 'number' ? yaw : 1.45);
+    goRoom: function (rid, localX, z, onRaftMode, crouching, yaw) {
+      enterRoomImmediate(rid, localX || 0, (typeof z === 'number') ? z : 0.2, typeof yaw === 'number' ? yaw : 1.45);
       state.crouching = !!crouching;
       if (onRaftMode && rid === 'cellar') {
         state.trunkState = 'water'; state.onRaft = true;
-        state.trunkX = x || 0; state.trunkZ = (typeof z === 'number') ? z : 0.2;
-        stage.props.trunk.position.set(state.trunkX, -0.44, state.trunkZ);
-        hx = state.trunkX - 0.14; hy = 0.0; hz = state.trunkZ;
-        dx = state.trunkX + 0.45; dy = 0.03; dz = state.trunkZ + 0.05;
+        state.trunkX = cOx + (localX || 0); state.trunkZ = (typeof z === 'number') ? z : 0.2;
+        stage.props.trunk.position.set(state.trunkX, cOy - 0.44, state.trunkZ);
+        hx = state.trunkX - 0.14; hy = cOy; hz = state.trunkZ;
+        dx = state.trunkX + 0.45; dy = cOy + 0.03; dz = state.trunkZ + 0.05;
       }
       refreshToolUI();
+      stepFrame(0.016);
+    },
+    goWorldX: function (rid, worldX, z, yaw) {
+      var rd = stage.rooms[rid];
+      enterRoomImmediate(rid, worldX - rd.ox, z, yaw);
       stepFrame(0.016);
     },
     giveGear: function (lanternLit, cameraReady) {
@@ -5604,18 +5797,33 @@ function startPrototype(opts) {
       hero.setItem('lantern'); hero.setLightOn(!!lanternLit);
       refreshToolUI(); stepFrame(0.016);
     },
-    placeGhost: function (id, x, z) {
+    placeGhost: function (id, localX, z) {
       var g = ghosts.find(function (it) { return it.id === id; });
-      if (g) { g.x = x; g.z = z; g.yaw = -1.45; g.aiMode = 'patrol'; }
+      if (g) {
+        var gr = stage.rooms[g.roomId];
+        g.x = gr.ox + localX; g.z = z; g.yaw = -1.45; g.aiMode = 'patrol';
+      }
       stepFrame(0.016);
     },
     setPowerInstant: function (on) {
       state.powered = !!on; refreshToolUI();
       for (var i = 0; i < 16; i++) stepFrame(0.1);
     },
+    simIdleForClue: function (secs) {
+      heroIdleTimer = secs || 7.2;
+      for (var i = 0; i < 45; i++) stepFrame(0.05);
+    },
+    simTapTurnDown: function () {
+      keys.down = true;
+      for (var i = 0; i < 5; i++) stepFrame(0.025);
+      keys.down = false;
+      stepFrame(0.016);
+    },
+    simDrainTicks: function (n) {
+      for (var i = 0; i < (n || 20); i++) stepFrame(0.05);
+    },
     triggerBark: function () { state.barkCooldown = 0; triggerDogBark(); stepFrame(0.016); },
     triggerFlash: function () { state.flashCooldown = 0; triggerFlash(); stepFrame(0.016); },
-    interactNow: function () { currentInteract = computeInteractable(); doInteract(); for (var i = 0; i < 6; i++) stepFrame(0.05); },
     setPortraitsLit: function (arr) { state.portraitsLit = arr.slice(0, 4); for (var i = 0; i < 10; i++) stepFrame(0.08); },
     dogClips: function () { return { bark: dog.hasClip('bark'), stairs_up: dog.hasClip('stairs_up'), stairs_down: dog.hasClip('stairs_down') }; },
     heroReady: function () { return hero.ready(); },
@@ -5623,14 +5831,18 @@ function startPrototype(opts) {
     ghostsReady: function () { return ghosts.every(function (g) { return g.inst.ready(); }); },
     roomList: function () { return Object.keys(stage.rooms); },
     getState: function () {
+      var rd = stage.rooms[state.roomId];
       var cook = ghosts[0];
       var butler = ghosts.find(function (g) { return g.id === 'butler'; });
       return {
-        roomId: state.roomId, x: +hx.toFixed(2), y: +hy.toFixed(2), z: +hz.toFixed(2),
+        wingId: state.wingId, roomId: state.roomId,
+        x: +(hx - rd.ox).toFixed(2), wx: +hx.toFixed(2), y: +hy.toFixed(2), z: +hz.toFixed(2),
+        yaw: +hyaw.toFixed(2), health: +state.health.toFixed(1), drainActive: state.drainActive,
+        dogBehavior: state.dogBehavior, dogClueBarkedId: dogClueBarkedId,
         lightOn: state.lightOn, crouching: state.crouching, hidden: state.hiddenLabel,
-        powered: state.powered, onRaft: state.onRaft, readLedger: state.readLedger,
-        cookHidden: state.roomId === 'kitchen' ? stage.isHiddenFrom('kitchen', hx, hz, hy, state.crouching, state.lightOn, cook.x, cook.z) : false,
-        butlerHidden: (state.roomId === 'dining' && butler) ? stage.isHiddenFrom('dining', hx, hz, hy, state.crouching, state.lightOn, butler.x, butler.z) : false
+        powered: state.powered, onRaft: state.onRaft,
+        cookHidden: state.roomId === 'kitchen' ? stage.isHiddenFrom(state.wingId, hx, hz, hy, state.crouching, state.lightOn, cook.x, cook.z) : false,
+        butlerHidden: (state.roomId === 'dining' && butler) ? stage.isHiddenFrom(state.wingId, hx, hz, hy, state.crouching, state.lightOn, butler.x, butler.z) : false
       };
     }
   };
