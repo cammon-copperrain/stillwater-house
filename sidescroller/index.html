@@ -32,11 +32,34 @@ html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);font-fam
 #room{position:fixed;right:max(20px,env(safe-area-inset-right,0px));top:calc(16px + env(safe-area-inset-top,0px));font-family:var(--display);font-weight:800;font-size:28px;letter-spacing:.06em;text-transform:uppercase;opacity:0;transition:opacity 1.1s;pointer-events:none;text-shadow:0 2px 14px #000}
 #exits{position:fixed;right:max(20px,env(safe-area-inset-right,0px));top:calc(52px + env(safe-area-inset-top,0px));font-size:11px;letter-spacing:.10em;text-transform:uppercase;color:var(--dim);pointer-events:none;text-shadow:0 1px 8px #000}
 #stealth{position:fixed;right:max(20px,env(safe-area-inset-right,0px));top:calc(74px + env(safe-area-inset-top,0px));font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:5px 10px;border:1px solid rgba(118,201,190,.5);background:rgba(4,12,14,.78);color:var(--teal);pointer-events:none;backdrop-filter:blur(4px)}
-#say{position:fixed;left:50%;bottom:max(54px,calc(7% + 18px + env(safe-area-inset-bottom,0px)));transform:translateX(-50%);width:min(660px,calc(100% - 40px));text-align:center;font-size:14px;line-height:1.5;text-shadow:0 2px 10px #000,0 0 22px rgba(0,0,0,.9);opacity:0;transition:opacity .65s;pointer-events:none}
-#prompt{position:fixed;left:50%;bottom:max(106px,calc(14% + 22px + env(safe-area-inset-bottom,0px)));transform:translateX(-50%);font-size:12.5px;letter-spacing:.06em;padding:7px 14px;border:1px solid rgba(255,155,66,.45);background:rgba(4,9,11,.76);color:var(--amber);white-space:nowrap;cursor:pointer;backdrop-filter:blur(4px)}
-#tools{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;gap:6px;opacity:.76;transition:opacity .25s}
+#say{position:fixed;left:50%;bottom:max(76px,calc(7% + 36px + env(safe-area-inset-bottom,0px)));transform:translateX(-50%);width:min(660px,calc(100% - 40px));text-align:center;font-size:14px;line-height:1.5;text-shadow:0 2px 10px #000,0 0 22px rgba(0,0,0,.9);opacity:0;transition:opacity .65s;pointer-events:none}
+#prompt{position:fixed;left:50%;bottom:max(126px,calc(14% + 38px + env(safe-area-inset-bottom,0px)));transform:translateX(-50%);font-size:12.5px;letter-spacing:.06em;padding:7px 14px;border:1px solid rgba(255,155,66,.45);background:rgba(4,9,11,.76);color:var(--amber);white-space:nowrap;cursor:pointer;backdrop-filter:blur(4px)}
+#invBar{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 10px;background:rgba(4,9,12,.82);border:1px solid var(--line);backdrop-filter:blur(6px);max-width:calc(100vw - 24px);overflow-x:auto;z-index:12}
+.invTag{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding-right:4px;white-space:nowrap}
+#invSlots{display:flex;gap:5px;align-items:center}
+.invSlot{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;padding:5px 9px;background:rgba(12,18,22,.85);color:var(--paper);border:1px solid rgba(220,229,223,.18);cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s}
+.invSlot .k{font-size:9.5px;color:var(--dim);border:1px solid rgba(255,255,255,.16);padding:0 4px}
+.invSlot.active{border-color:var(--amber);background:rgba(255,155,66,.16);color:#fff;box-shadow:0 0 12px rgba(255,155,66,.22)}
+.invSlot.active .k{color:var(--ink);background:var(--amber);border-color:var(--amber)}
+.invSlot.invCard{border-color:rgba(214,188,120,.35)}
+.invSlot.invCard.decoded{border-color:rgba(60,255,122,.55)}
+#useEquippedBtn{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:5px 11px;background:rgba(255,155,66,.18);color:var(--amber);border:1px solid rgba(255,155,66,.6);cursor:pointer;white-space:nowrap}
+#useEquippedBtn:hover{background:var(--amber);color:var(--ink)}
+#crtModal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(1,6,3,.82);backdrop-filter:blur(5px);z-index:30;padding:18px}
+.crtBezel{position:relative;width:min(720px,100%);background:#141a18;border:6px solid #26302d;border-radius:16px;padding:16px;box-shadow:0 28px 80px rgba(0,0,0,.92),inset 0 0 28px rgba(0,0,0,.85)}
+.crtScreen{position:relative;background:radial-gradient(ellipse at center,#072210 0%,#020d05 78%,#010602 100%);border:2px solid #163b22;border-radius:10px;padding:22px 24px;color:#4eff8c;font-family:var(--mono);text-shadow:0 0 8px rgba(60,255,128,.55);overflow:hidden}
+.crtScreen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0px,rgba(0,0,0,.22) 1px,transparent 2px,transparent 4px)}
+.crtHead{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8bffb3;border-bottom:1px solid rgba(78,255,140,.35);padding-bottom:8px;margin-bottom:14px;display:flex;justify-content:space-between;gap:12px}
+#crtBody{font-size:13.5px;line-height:1.68;white-space:pre-wrap;min-height:132px;margin:0 0 16px}
+.crtCursor{display:inline-block;width:9px;height:15px;background:#4eff8c;vertical-align:middle;margin-left:4px;animation:crtBlink .9s steps(2,start) infinite}
+@keyframes crtBlink{to{opacity:0}}
+.crtFooter{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid rgba(78,255,140,.28);padding-top:12px}
+#crtCardBtns{display:flex;flex-wrap:wrap;gap:6px}
+.crtBtn{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:6px 11px;background:rgba(20,78,40,.35);color:#66ff9e;border:1px solid rgba(78,255,140,.55);cursor:pointer}
+.crtBtn:hover,.crtBtn.active{background:#4eff8c;color:#021006;text-shadow:none}
+#tools{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100vw - 370px);opacity:.78;transition:opacity .25s}
 #tools:hover{opacity:1}
-#tools button{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:6px 10px;background:rgba(4,8,10,.68);color:var(--paper);border:1px solid var(--line);cursor:pointer;min-height:30px}
+#tools button{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;padding:5px 8px;background:rgba(4,8,10,.68);color:var(--paper);border:1px solid var(--line);cursor:pointer;min-height:28px}
 #tools button[aria-pressed=true]{color:var(--amber);border-color:rgba(255,155,66,.6)}
 #tools button.devBtn{color:var(--teal);border-color:rgba(118,201,190,.35)}
 #tools button.devBtn[aria-pressed=true]{color:var(--ink);background:var(--teal);border-color:var(--teal)}
@@ -85,6 +108,26 @@ dt{color:var(--paper)} dd{margin:0}
 <div id="stealth" hidden></div>
 <div id="prompt" hidden role="button" tabindex="-1"></div>
 <div id="say"></div>
+<div id="invBar" hidden>
+  <span class="invTag">On Deck</span>
+  <div id="invSlots"></div>
+  <button id="useEquippedBtn" type="button" hidden>Use Item (U)</button>
+</div>
+<div id="crtModal" hidden>
+  <div class="crtBezel">
+    <div class="crtScreen">
+      <div class="crtHead">
+        <span id="crtTitle">IBM SYSTEM/360 · SUB-LEVEL 04 TERMINAL</span>
+        <span id="crtCount">CARDS DECODED: 0/5</span>
+      </div>
+      <pre id="crtBody"></pre>
+      <div class="crtFooter">
+        <div id="crtCardBtns"></div>
+        <button id="crtCloseBtn" class="crtBtn" type="button">Close Terminal (Esc)</button>
+      </div>
+    </div>
+  </div>
+</div>
 <div id="tools" hidden>
   <button id="tLight" type="button" hidden aria-pressed="false">Lantern: Off (L)</button>
   <button id="tCrouch" type="button" aria-pressed="false">Sneak (C)</button>
@@ -114,15 +157,15 @@ dt{color:var(--paper)} dd{margin:0}
 </div>
 <div class="card" id="startcard"><div>
   <h1>Stillwater House</h1>
-  <p class="sub">2.5D Dollhouse Prototype &middot; 13 Connected Rooms &middot; 64m Flooded Cavern</p>
-  <p>True 3D camera-projected Victorian dollhouse rooms with continuous Left&harr;Right scrolling, a massive 64-meter flooded underground canal for steamer-trunk paddling, storm lightning flashes, survival stamina &amp; warmth, and your clue-sniffing German Shepherd.</p>
+  <p class="sub">2.5D Dollhouse Prototype &middot; 14 Connected Rooms &middot; 64m Cavern &amp; 1960s Mainframe Bunker</p>
+  <p>True 3D camera-projected Victorian dollhouse rooms, a 64-meter flooded underground canal, a secret 1960s nuclear-bunker IBM mainframe hidden behind the Library bookcase, collectible Hollerith punch cards with a green-phosphor CRT terminal, and your clue-sniffing German Shepherd.</p>
   <dl>
     <dt>W A S D / Arrows</dt><dd>Tap to turn in place; hold to walk smoothly through funneled side doorways &amp; back doors (Shift to sprint ~7s)</dd>
-    <dt>C or Ctrl</dt><dd>Sneak &amp; Hide behind furniture (lantern lights your path but does NOT repel ghosts — hide, bark, or flash!)</dd>
-    <dt>B / F</dt><dd>Dog Bark (B, 3 barks before tired/scared) &middot; Flash Camera (F, 3 bulbs — find spare packs, or press <strong>I</strong> for Dev &infin; Bulbs)</dd>
-    <dt>Space / E</dt><dd>Climb perches (Space) &middot; Board/dock 64m canal raft, grab Ceramic Fuse, crack 4-2-0 Safe &amp; throw Master Breaker (E)</dd>
+    <dt>1–9 / Q / U</dt><dd>Select On-Deck Inventory Item (Keys, Fuse, IBM Punch Cards) &middot; Press <strong>U</strong> (or E) to use equipped item on object in front of you</dd>
+    <dt>C / B / F</dt><dd>Sneak &amp; Hide (C) &middot; Dog Bark (B, 3 barks) &middot; Flash Camera (F, 3 bulbs — or press <strong>I</strong> for Dev &infin; Bulbs)</dd>
+    <dt>Space / E</dt><dd>Climb perches (Space) &middot; Interact, board/dock raft, trigger Library secret bookcase, feed Punch Cards to Mainframe (E)</dd>
     <dt>L / P / M</dt><dd>Toggle oil lantern (L) &middot; Preview full power (P) &middot; Mute audio (M)</dd>
-    <dt>F5 / F9 / I</dt><dd>Quick-Save (F5) &middot; Quick-Load (F9) &middot; Auto-saves on room &amp; item progress &middot; Dev &infin; Flash Bulbs (I)</dd>
+    <dt>F5 / F9 / I</dt><dd>Quick-Save (F5) &middot; Quick-Load (F9) &middot; Auto-saves on progress &middot; Dev &infin; Flash Bulbs (I)</dd>
   </dl>
   <div class="startActions">
     <button id="resumeBtn" type="button" hidden disabled>Resume Saved Game</button>
@@ -2932,6 +2975,67 @@ function playBell() {
   });
 }
 
+function playSecretDoor() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  // Deep mechanical counterweights + walnut bookcase grinding open
+  var osc = ctx.createOscillator(), g = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(68, now);
+  osc.frequency.exponentialRampToValueAtTime(38, now + 1.45);
+  var lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(160, now);
+  g.gain.setValueAtTime(0.001, now);
+  g.gain.linearRampToValueAtTime(0.18, now + 0.14);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 1.55);
+  osc.connect(lp); lp.connect(g); g.connect(masterGain);
+  osc.start(now); osc.stop(now + 1.6);
+
+  var nb = ctx.createBufferSource();
+  nb.buffer = makeNoiseBuffer(1.4);
+  var bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass'; bp.frequency.setValueAtTime(210, now); bp.Q.value = 1.6;
+  var ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.001, now);
+  ng.gain.linearRampToValueAtTime(0.11, now + 0.25);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+  nb.connect(bp); bp.connect(ng); ng.connect(masterGain);
+  nb.start(now); nb.stop(now + 1.45);
+}
+
+function playCardRead() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  // Rapid IBM Hollerith card-hopper feed clacks + retro 1960s mainframe relay bleeps!
+  for (var i = 0; i < 8; i++) {
+    var t0 = now + i * 0.075;
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = (i % 2 === 0) ? 'square' : 'triangle';
+    osc.frequency.setValueAtTime(i < 5 ? (520 + (i % 3) * 185) : (880 + (i - 5) * 220), t0);
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(0.055, t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.055);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0 + 0.06);
+  }
+}
+
+function playPinballChime() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  [784, 1046.5, 1318.5].forEach(function (f, i) {
+    var t0 = now + i * 0.085;
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(f, t0);
+    g.gain.setValueAtTime(0.001, t0);
+    g.gain.linearRampToValueAtTime(0.08, t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.35);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0 + 0.38);
+  });
+}
+
 window.StillwaterAudio = {
   unlock: unlock,
   setMuted: setMuted,
@@ -2947,6 +3051,9 @@ window.StillwaterAudio = {
   updateGhostMoan: updateGhostMoan,
   playPianoChord: playPianoChord,
   playBell: playBell,
+  playSecretDoor: playSecretDoor,
+  playCardRead: playCardRead,
+  playPinballChime: playPinballChime,
   playTone: playTone
 };
 })();
@@ -3435,6 +3542,18 @@ var WING_DEFS = {
       { wx: -8.20, floorY: 0.0, roomH: 5.1, doorHalfZ: 0.95, doorH: 2.55 },
       { wx:  8.20, floorY: 0.0, roomH: 5.1, doorHalfZ: 0.95, doorH: 2.55 }
     ]
+  },
+  bunker_wing: {
+    id: 'bunker_wing',
+    rooms: ['computer_bunker'],
+    camYOff: 2.75,
+    lookYOff: 1.50,
+    camZ: 13.60,
+    xMin: -8.35,
+    xMax: 8.35,
+    camMinX: -1.85,
+    camMaxX: 1.85,
+    dividers: []
   }
 };
 
@@ -3832,8 +3951,53 @@ var ROOM_DEFS = {
     hideSpots: [
       { id: 'behind_desk', x0: -1.25, x1: 1.55, z0: -1.75, z1: -0.50, label: 'Behind Reading Desk' }
     ],
-    backDoors: [],
-    exitHint: '← Walk to Grand Foyer · Rolling Ladder · Household Ledger'
+    backDoors: [
+      {
+        id: 'to_bunker', lx: 3.35, z: -1.92, radius: 1.12, requiresSecret: true,
+        targetRoom: 'computer_bunker', spawnLX: -7.15, spawnZ: -1.20, spawnYaw: 1.50,
+        label: 'Walk ↑ / E · Enter Secret Mainframe Bunker', spillColor: 0x45d896
+      }
+    ],
+    exitHint: '← Grand Foyer · Bronze Mantel Bust · Hidden East Bookcase'
+  },
+
+  // ---- WING 4: SECRET 1960s NUCLEAR-BUNKER IBM MAINFRAME & REC-ROOM (18m x 5.6m x 4.7m!) ----
+  computer_bunker: {
+    id: 'computer_bunker', wingId: 'bunker_wing',
+    ox: 0.0, oy: 0.0, roomW: 18.0, roomD: 5.6, roomH: 4.70, openLeft: false, openRight: false,
+    spanX: [-9.2, 9.2], stormScale: 0.08, aspect: 21 / 9,
+    name: 'Mainframe Bunker', surface: 'stone', inCellar: true, isBunker: true,
+    camPos: [0.0, 2.75, 13.60], lookAt: [0.0, 1.50, -0.35],
+    assets: 'computer_bunker',
+    fgCutouts: [
+      { assets: 'bunker_sorter',  z: 0.60, uv: { u0: 0.18857, u1: 0.32381, v0: 0.26222, v1: 0.46444 } },
+      { assets: 'bunker_pool',    z: 0.25, uv: { u0: 0.57143, u1: 0.75429, v0: 0.26444, v1: 0.49556 } },
+      { assets: 'bunker_pinball', z: 0.55, uv: { u0: 0.83143, u1: 0.95333, v0: 0.26444, v1: 0.54222 } }
+    ],
+    bounds: { xMin: -8.35, xMax: 8.35, zMin: -2.05, zMax: 2.25 },
+    powerLights: [
+      { pos: [-5.5, 4.05, 0.25], maxI: 2.6, dist: 15, col: 0xd8f5ec },
+      { pos: [-1.2, 4.05, 0.25], maxI: 2.8, dist: 16, col: 0xdcf7ee },
+      { pos: [ 3.4, 4.05, 0.25], maxI: 2.6, dist: 15, col: 0xffe2b0 },
+      { pos: [ 6.8, 4.05, 0.25], maxI: 2.4, dist: 14, col: 0xffd294 }
+    ],
+    obstacles: [
+      { id: 'bunker_sorter',  x0: -5.18, x1: -3.32, z0:  0.18, z1: 1.02, topY: 0.96, blocksLOS: true, label: 'Punch-Card Sorter Desk' },
+      { id: 'bunker_pool',    x0:  1.48, x1:  4.22, z0: -0.45, z1: 0.95, topY: 0.88, blocksLOS: true, label: 'Vintage Pool Table' },
+      { id: 'bunker_pinball', x0:  6.15, x1:  7.58, z0:  0.12, z1: 0.98, topY: 0.96, blocksLOS: true, noClimb: true, label: '1960s Pinball Machine' }
+    ],
+    hideSpots: [
+      { id: 'behind_pool',   x0:  1.30, x1:  4.35, z0: -1.85, z1: -0.50, label: 'Behind Pool Table' },
+      { id: 'behind_sorter', x0: -5.30, x1: -3.20, z0: -1.55, z1:  0.10, label: 'Behind Card Sorter' }
+    ],
+    backDoors: [
+      {
+        id: 'to_library', lx: -7.25, z: -2.02, radius: 1.25,
+        targetRoom: 'library', spawnLX: 3.35, spawnZ: -1.10, spawnYaw: 0.0,
+        label: 'Walk ↑ / E · Return to Library Bookcase', spillColor: 0x62d9a8
+      }
+    ],
+    exitHint: '↑ Blast Door (Library) · IBM Mainframe & CRT · Pool / Skee-Ball / Pinball'
   }
 };
 
@@ -3910,6 +4074,8 @@ function build(scene) {
   var props = {};
   var gatePivot = null, leverPivot = null, breakerLedMat = null, keySpark = null, matchGlint = null;
   var mirrorClueMat = null, ledgerGlint = null, bellGlint = null, fuseGlint = null, vaultLedMat = null;
+  var libraryClosedShell = null, libraryOpenShell = null, secretSpillLight = null;
+  var tapeReels = [], bunkerLeds = [], crtGlowLight = null, pinballLight = null;
   var portraitLights = [];
   var rainGeo = null, rainSeeds = [];
   var solRainGeo = null, solRainSeeds = [];
@@ -3954,6 +4120,24 @@ function build(scene) {
       var roomShell = buildProjectedRoomShell(def, rMat);
       roomShell.position.set(ox, oy, 0);
       wg.add(roomShell);
+
+      // Library Secret Open Bookcase alternate 3D projected shell (swaps in cleanly when hidden bookcase opens!)
+      if (rid === 'library') {
+        libraryClosedShell = roomShell;
+        var openMat = makeRoomMaterial(
+          'assets/rooms/library_secret_open_dark.webp',
+          'assets/rooms/library_secret_open_lit.webp',
+          'assets/rooms/library_secret_open_normal.webp',
+          'assets/rooms/library_secret_open_rough.webp',
+          shared,
+          { bakeVP: bakeVP, stormScale: def.stormScale }
+        );
+        extraDisposables.push(openMat);
+        libraryOpenShell = buildProjectedRoomShell(def, openMat);
+        libraryOpenShell.position.set(ox, oy, 0);
+        libraryOpenShell.visible = false;
+        wg.add(libraryOpenShell);
+      }
 
       // Upright Floor-Anchored Foreground Cutouts (legs glued to real 3D floor at exact z — ZERO sliding!)
       (def.fgCutouts || []).forEach(function (fg) {
@@ -4138,6 +4322,98 @@ function build(scene) {
   var lOx = ROOM_DEFS.library.ox;
   ledgerGlint = new T.Mesh(new T.SphereGeometry(0.028, 8, 8), glintMat);
   ledgerGlint.position.set(lOx + 0.15, 0.89, 0.08); frontG.add(ledgerGlint);
+
+  // LIBRARY SECRET BOOKCASE TRIGGER PROPS: Bronze Mantel Bust (lx=+1.15) + Protruding Crimson Volume (lx=+3.35)
+  var bustGroup = new T.Group();
+  bustGroup.position.set(lOx + 1.15, 1.46, -2.14);
+  var bustBase = new T.Mesh(new T.CylinderGeometry(0.08, 0.10, 0.08, 12), brassMat); bustBase.position.y = 0.04;
+  var bustTorso = new T.Mesh(new T.CylinderGeometry(0.075, 0.055, 0.16, 12), brassMat); bustTorso.position.y = 0.16;
+  var bustHead = new T.Mesh(new T.SphereGeometry(0.068, 12, 12), brassMat); bustHead.position.y = 0.28;
+  var bustNose = new T.Mesh(new T.BoxGeometry(0.024, 0.024, 0.06), brassMat); bustNose.position.set(0, 0.28, 0.065);
+  bustGroup.add(bustBase, bustTorso, bustHead, bustNose);
+  frontG.add(bustGroup); props.libraryBust = bustGroup;
+
+  var secretBook = new T.Mesh(
+    new T.BoxGeometry(0.06, 0.24, 0.18),
+    new T.MeshStandardMaterial({ color: 0x7b1818, roughness: 0.55, emissive: 0x260606, emissiveIntensity: 0.55 })
+  );
+  secretBook.position.set(lOx + 3.35, 1.42, -2.16);
+  frontG.add(secretBook); props.secretBook = secretBook;
+
+  secretSpillLight = new T.PointLight(0x45e69a, 0.0, 5.5, 1.55);
+  secretSpillLight.position.set(lOx + 3.35, 1.35, -1.70);
+  frontG.add(secretSpillLight);
+
+  // BUNKER WING PROPS: Animated 6x 2-Inch Magnetic Reel-to-Reel Tape Drives + 18 Blinking LEDs + CRT Glow + Pinball Light!
+  var bunkerG = wingGroups.bunker_wing;
+  var reelMetalMat = new T.MeshStandardMaterial({ color: 0x566066, metalness: 0.85, roughness: 0.36 });
+  var reelTapeMat = new T.MeshStandardMaterial({ color: 0x161210, roughness: 0.72, metalness: 0.12 });
+  var reelSpecs = [
+    { x: -4.83, y: 1.74, z: -1.94, dir:  1, speed: 2.8, ph: 0.0 },
+    { x: -4.27, y: 1.74, z: -1.94, dir: -1, speed: 2.8, ph: 0.0 },
+    { x: -3.33, y: 1.74, z: -1.94, dir:  1, speed: 3.4, ph: 1.7 },
+    { x: -2.77, y: 1.74, z: -1.94, dir: -1, speed: 3.4, ph: 1.7 },
+    { x:  0.37, y: 1.74, z: -1.94, dir:  1, speed: 2.3, ph: 3.1 },
+    { x:  0.93, y: 1.74, z: -1.94, dir: -1, speed: 2.3, ph: 3.1 }
+  ];
+  reelSpecs.forEach(function (rs) {
+    var rg = new T.Group();
+    rg.position.set(rs.x, rs.y, rs.z);
+    var hub = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 0.05, 14), reelMetalMat); hub.rotation.x = Math.PI / 2;
+    var spool = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.032, 20), reelTapeMat); spool.rotation.x = Math.PI / 2;
+    var rim = new T.Mesh(new T.TorusGeometry(0.20, 0.015, 8, 22), reelMetalMat);
+    rg.add(hub, spool, rim);
+    for (var sp = 0; sp < 3; sp++) {
+      var spoke = new T.Mesh(new T.BoxGeometry(0.035, 0.38, 0.012), reelMetalMat);
+      spoke.rotation.z = sp * (Math.PI / 3);
+      spoke.position.z = 0.018;
+      rg.add(spoke);
+    }
+    bunkerG.add(rg);
+    tapeReels.push({ group: rg, dir: rs.dir, speed: rs.speed, ph: rs.ph });
+  });
+
+  // Blinking Amber/Red/Green 1960s Mainframe Indicator LEDs
+  var ledCabs = [-4.55, -3.05, -1.20, 0.65];
+  var ledColors = [0xff8828, 0xff3b28, 0x3cff7a, 0xffcc44];
+  ledCabs.forEach(function (cx, ci) {
+    for (var li = 0; li < 4; li++) {
+      var lMat = new T.MeshBasicMaterial({ color: ledColors[(ci + li) % ledColors.length] });
+      var led = new T.Mesh(new T.BoxGeometry(0.055, 0.042, 0.02), lMat);
+      led.position.set(cx - 0.32 + li * 0.21, 2.24, -1.93);
+      bunkerG.add(led);
+      bunkerLeds.push({ mesh: led, mat: lMat, col: ledColors[(ci + li) % ledColors.length], ph: ci * 1.9 + li * 0.85 });
+    }
+  });
+
+  crtGlowLight = new T.PointLight(0x38ff7a, 0.55, 5.8, 1.60);
+  crtGlowLight.position.set(-1.55, 1.15, -0.95);
+  bunkerG.add(crtGlowLight);
+
+  pinballLight = new T.PointLight(0xffaa44, 0.0, 4.5, 1.65);
+  pinballLight.position.set(6.95, 1.35, 0.35);
+  bunkerG.add(pinballLight);
+
+  // 5 COLLECTIBLE 3D MANILA IBM 80-COLUMN PUNCH CARDS SCATTERED ACROSS BUNKER & MANSION!
+  var cardMat = new T.MeshStandardMaterial({ color: 0xe6d4a2, roughness: 0.70, emissive: 0x5c481c, emissiveIntensity: 0.45 });
+  var cardStripeMat = new T.MeshBasicMaterial({ color: 0xc84630 });
+  var punchCardSpots = [
+    { id: 'card_01', wing: bunkerG, x: -1.45, y: 0.025, z: -0.35 },
+    { id: 'card_02', wing: frontG,  x: lOx + 2.30, y: 0.025, z: -0.95 },
+    { id: 'card_03', wing: frontG,  x: -2.15, y: 0.025, z: -1.25 },
+    { id: 'card_04', wing: svcG,    x: ROOM_DEFS.wine_cellar.ox - 1.15, y: bOy + 0.03, z: -1.30 },
+    { id: 'card_05', wing: svcG,    x: pvOx + 1.35, y: bOy + 0.03, z: -1.45 }
+  ];
+  props.punchCards = {};
+  punchCardSpots.forEach(function (pc) {
+    var cg = new T.Group(); cg.position.set(pc.x, pc.y, pc.z); cg.rotation.y = 0.28;
+    var sheet = new T.Mesh(new T.BoxGeometry(0.24, 0.012, 0.11), cardMat);
+    var stripe = new T.Mesh(new T.BoxGeometry(0.24, 0.014, 0.018), cardStripeMat); stripe.position.z = -0.038;
+    var gl = new T.Mesh(new T.SphereGeometry(0.024, 8, 8), glintMat); gl.position.y = 0.075;
+    cg.add(sheet, stripe, gl);
+    pc.wing.add(cg);
+    props.punchCards[pc.id] = cg;
+  });
 
   // REAR WING PROPS: Dining Bell Glint + Solarium Rain Streaks
   var dOx = ROOM_DEFS.dining.ox;
@@ -4482,6 +4758,53 @@ function build(scene) {
       vaultLedMat.color.setHex(state.safeOpen ? 0x66ff99 : 0xff5a36);
     }
 
+    // Secret Library Bookcase Swap + Bronze Bust Rotation + Green Bunker Light Spill!
+    if (libraryClosedShell && libraryOpenShell) {
+      var isOpen = !!state.secretLibraryOpen;
+      libraryClosedShell.visible = !isOpen;
+      libraryOpenShell.visible = isOpen;
+      if (props.secretBook) props.secretBook.visible = !isOpen;
+      if (secretSpillLight) {
+        var sTarget = (activeWingId === 'front_wing' && isOpen) ? (1.35 + 0.22 * Math.sin(elapsed * 3.1)) : 0.0;
+        secretSpillLight.intensity += (sTarget - secretSpillLight.intensity) * Math.min(1, dt * 5.0);
+      }
+    }
+    if (props.libraryBust) {
+      var targetBustYaw = state.libraryBustTurned ? 1.55 : 0.0;
+      props.libraryBust.rotation.y += (targetBustYaw - props.libraryBust.rotation.y) * Math.min(1, dt * 6.5);
+    }
+
+    // Animated 1960s IBM Mainframe 2-Inch Tape Reels + Blinking LEDs + CRT Glow + Pinball Lights!
+    if (activeWingId === 'bunker_wing') {
+      var readingBoost = state.cardReadingTimer > 0 ? 3.8 : 1.0;
+      for (var tr = 0; tr < tapeReels.length; tr++) {
+        var r = tapeReels[tr];
+        if (state.powered) {
+          // Authentic IBM 729 start-stop burst reel movement (spins, jerks, reverses briefly!)
+          var burst = Math.sin(elapsed * 1.45 + r.ph) + 0.45 * Math.sin(elapsed * 4.3 + r.ph * 2.0);
+          var drive = state.cardReadingTimer > 0 ? 1.0 : (burst > -0.25 ? (burst > 0.2 ? 1.0 : 0.15) : -0.45);
+          r.group.rotation.z += r.dir * r.speed * drive * readingBoost * dt;
+        }
+      }
+      for (var bl = 0; bl < bunkerLeds.length; bl++) {
+        var l = bunkerLeds[bl];
+        if (state.powered) {
+          var on = Math.sin(elapsed * (5.5 + (bl % 4) * 2.2) * readingBoost + l.ph) > -0.15;
+          l.mat.color.setHex(on ? l.col : 0x161210);
+        } else {
+          l.mat.color.setHex(0x0b0e10);
+        }
+      }
+      if (crtGlowLight) {
+        crtGlowLight.intensity = state.powered
+          ? (1.75 + 0.25 * Math.sin(elapsed * 9.0) + (state.cardReadingTimer > 0 ? 0.65 : 0))
+          : (0.42 + 0.08 * Math.sin(elapsed * 2.2));
+      }
+      if (pinballLight) {
+        pinballLight.intensity = state.powered ? (1.15 + 0.45 * Math.sin(elapsed * 11.5)) : 0.0;
+      }
+    }
+
     if (activeWingId === 'service_wing' && rainGeo) {
       var rArr = rainGeo.attributes.position.array;
       for (var ri = 0; ri < rainSeeds.length; ri++) {
@@ -4737,7 +5060,16 @@ function startPrototype(opts) {
     portraitSolved: false,
     pianoPlayed: false,
     bellRung: false,
-    mirrorChecked: false
+    mirrorChecked: false,
+    libraryBustTurned: false,
+    secretLibraryOpen: false,
+    punchCards: {},
+    cardsDecoded: {},
+    equippedItem: '',
+    cardReadingTimer: 0,
+    crtOpen: false,
+    activeCrtCard: '',
+    pinballBulbTaken: false
   };
 
   var HERO_SCALE = 1.09;
@@ -4877,9 +5209,82 @@ function startPrototype(opts) {
   var $btnLoad = document.getElementById('tLoad');
   var $resumeBtn = document.getElementById('resumeBtn');
   var $clearSaveBtn = document.getElementById('clearSaveBtn');
+  var $invBar = document.getElementById('invBar');
+  var $invSlots = document.getElementById('invSlots');
+  var $useEquippedBtn = document.getElementById('useEquippedBtn');
+  var $crtModal = document.getElementById('crtModal');
+  var $crtTitle = document.getElementById('crtTitle');
+  var $crtCount = document.getElementById('crtCount');
+  var $crtBody = document.getElementById('crtBody');
+  var $crtCardBtns = document.getElementById('crtCardBtns');
+  var $crtCloseBtn = document.getElementById('crtCloseBtn');
 
   var MAX_FLASH_BULBS = 6;
   var SAVE_KEY = 'stillwater_25d_save_v1';
+  var PUNCH_CARD_DEFS = [
+    {
+      id: 'card_01', shortName: 'Card #01', roomId: 'computer_bunker', lx: -1.45, z: -0.35,
+      label: 'E · Pick Up IBM Punch Card #01 (Bunker Floor)',
+      hint: 'Your shepherd paws at a manila IBM punch card scattered across the concrete bunker floor!',
+      crtHeader: 'IBM SYSTEM/360 · HOLLERITH CARD #01 · PROJECT STILLWATER',
+      crtText: 'DATE: 14-OCT-1962  //  FACILITY: SUB-LEVEL 04 (GALVESTON ANNEX)\n' +
+               'SUBJECT: GEOMAGNETIC RESONANCE RECORDED BENEATH 1891 PILINGS.\n\n' +
+               '> TAPE REELS 01-03 CAPTURED AUDITORY IMPRINTS FROM THE 1900 STORM.\n' +
+               '> FOUR ADDITIONAL PUNCH CARDS ARCHIVED ACROSS THE UPPER HOUSE:\n' +
+               '  [CARD #02] LIBRARY   [CARD #03] GRAND FOYER\n' +
+               '  [CARD #04] WINE CELLAR   [CARD #05] SAFE POWER VAULT\n\n' +
+               'STATUS: FEED REMAINING PUNCH CARDS TO RECONSTRUCT FULL LOG_'
+    },
+    {
+      id: 'card_02', shortName: 'Card #02', roomId: 'library', lx: 2.30, z: -0.95,
+      label: 'E · Pick Up IBM Punch Card #02 (Library Floor)',
+      hint: 'Your shepherd sniffs a stiff manila punch card slipped out beside the east bookcase!',
+      crtHeader: 'IBM SYSTEM/360 · HOLLERITH CARD #02 · ACCESS LOG',
+      crtText: 'DATE: 19-OCT-1962  //  OPERATOR: DR. A. STILLWATER III\n' +
+               'ENTRY TIME: 04:20 HRS\n\n' +
+               '> REEL #03 PLAYBACK CAUSED TEMPERATURE DROP OF 28 DEGREES F.\n' +
+               '> SEALED HIDDEN LIBRARY BOOKCASE BEHIND MANTEL BUST COUNTERWEIGHT.\n' +
+               '> INSTALLED REC-ROOM COVER (POOL / SKEE-BALL / PINBALL) IN CASE\n' +
+               '  INSPECTORS DISCOVERED THE SUB-LEVEL CONCRETE ANNEX.\n\n' +
+               'WARNING: DO NOT LEAVE MAGNETIC TAPES RUNNING UNATTENDED_'
+    },
+    {
+      id: 'card_03', shortName: 'Card #03', roomId: 'foyer', lx: -2.15, z: -1.25,
+      label: 'E · Pick Up IBM Punch Card #03 (By Grandfather Clock)',
+      hint: 'Your shepherd noses a dusty IBM punch card wedged beside the 4:20 Grandfather Clock!',
+      crtHeader: 'IBM SYSTEM/360 · HOLLERITH CARD #03 · FIELD SAFETY MEMO',
+      crtText: 'DATE: 22-OCT-1962  //  CONTAINMENT DIRECTIVE 7-B\n\n' +
+               '> OIL LANTERNS & TUNGSTEN BULBS DO NOT DISRUPT RESIDUAL ENTITIES.\n' +
+               '> ENTITIES TRACK INCANDESCENT SOURCES AT DISTANCES UP TO 9 METERS.\n' +
+               '> ONLY HIGH-INTENSITY MAGNESIUM PRESS FLASH SPECTRUM BREAKS\n' +
+               '  COHESION FOR ~15 SECONDS. CONSERVE SPARE BULB PACKS.\n\n' +
+               'ADDENDUM: CANINE COMPANIONS DETECT RESONANCE BEFORE VISUAL CONTACT_'
+    },
+    {
+      id: 'card_04', shortName: 'Card #04', roomId: 'wine_cellar', lx: -1.15, z: -1.30,
+      label: 'E · Pick Up IBM Punch Card #04 (Wine Cellar Island)',
+      hint: 'Your shepherd paws at a dry IBM punch card tucked on the brick Wine Cellar island!',
+      crtHeader: 'IBM SYSTEM/360 · HOLLERITH CARD #04 · HYDROLOGY TELEMETRY',
+      crtText: 'DATE: 02-NOV-1962  //  SUB-BASEMENT BULKHEAD REPORT\n\n' +
+               '> TIDAL SURGE BREACHED EAST CISTERN WALL — 64 METERS FLOODED.\n' +
+               '> OAK STEAMER TRUNK REPURPOSED AS EMERGENCY MAINTENANCE RAFT.\n' +
+               '> SPARE 100-AMP CERAMIC MASTER FUSE CACHED ON STORAGE ISLAND.\n' +
+               '> SAFE ROOM COMBINATION REMAINS LOCKED TO 1900 STORM HOUR: 4-2-0.\n\n' +
+               'NOTE: MAINFRAME TAPE DRIVES REQUIRE FULL 100A BREAKER RESTORATION_'
+    },
+    {
+      id: 'card_05', shortName: 'Card #05', roomId: 'power_vault', lx: 1.35, z: -1.45,
+      label: 'E · Pick Up IBM Punch Card #05 (Beside 4-2-0 Safe)',
+      hint: 'Your shepherd barks softly at a pristine IBM punch card lying beside the 4-2-0 Steel Safe!',
+      crtHeader: 'IBM SYSTEM/360 · HOLLERITH CARD #05 · FINAL DECRYPTION',
+      crtText: 'DATE: 08-NOV-1962  //  REEL 05 MASTER ARCHIVE [DECODED]\n\n' +
+               '> THE HOUSE DOES NOT HAUNT OUT OF MALICE — IT REPLAYS THE\n' +
+               '  LAST NIGHT BEFORE THE 1900 GALVESTON HURRICANE MADE LANDFALL.\n' +
+               '> WITH ALL FIVE HOLLERITH CARDS LOGGED AND FULL POWER RESTORED,\n' +
+               '  THE MAGNETIC RECORDERS CAN FINALLY RELEASE THE LOOP.\n\n' +
+               '>>> STILLWATER HOUSE ARCHIVE COMPLETE · READY FOR CHAPTER TWO <<<_'
+    }
+  ];
   var BULB_LOCS = [
     { id: 'bulb_kitchen', roomId: 'kitchen',        lx:  2.55, z: -1.32, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a box of spare magnesium flash bulbs on the kitchen counter!' },
     { id: 'bulb_wine',    roomId: 'wine_cellar',    lx:  1.15, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd paws at a dry tin of spare flash bulbs on the wine cellar island!' },
@@ -5038,6 +5443,7 @@ function startPrototype(opts) {
     if (tl) tl.hidden = !state.hasLantern;
     if (tc) tc.classList.toggle('active', state.crouching);
     updateMetersUI();
+    renderInventoryUI();
   }
 
   // ---- Input Handling ----
@@ -5065,9 +5471,15 @@ function startPrototype(opts) {
       if (state.started && !fadeState) { e.preventDefault(); if (!tryClimbOrDrop()) doInteract(); }
     }
     else if (c === 'KeyL') toggleLight();
-    else if (c === 'KeyB') { if (state.started && !fadeState) triggerDogBark(); }
-    else if (c === 'KeyF') triggerFlash();
+    else if (c === 'KeyB') { if (state.started && !fadeState && !state.crtOpen) triggerDogBark(); }
+    else if (c === 'KeyF') { if (!state.crtOpen) triggerFlash(); }
     else if (c === 'KeyI') toggleDevInfFlash();
+    else if (c === 'KeyQ') { if (state.started && !state.crtOpen) cycleInventory(1); }
+    else if (c === 'KeyU') { if (state.started && !fadeState && !state.crtOpen) useEquippedItem(); }
+    else if (c === 'Escape') { if (state.crtOpen) closeCrtModal(); }
+    else if (c >= 'Digit1' && c <= 'Digit9') {
+      if (state.started && !state.crtOpen) selectInventorySlot(parseInt(c.slice(5), 10) - 1);
+    }
     else if (c === 'KeyV') toggleDog();
     else if (c === 'KeyM') { if (audio) { audio.setMuted(!audio.isMuted()); refreshToolUI(); } }
     else if (c === 'KeyP') togglePowerPreview();
@@ -5196,12 +5608,214 @@ function startPrototype(opts) {
         stage.props.bulbPacks[bid].visible = !state.bulbsCollected[bid];
       });
     }
+    if (stage.props.punchCards) {
+      Object.keys(stage.props.punchCards).forEach(function (cid) {
+        stage.props.punchCards[cid].visible = !state.punchCards[cid];
+      });
+    }
     if (stage.props.trunk) {
       stage.props.trunk.position.set(state.trunkX, state.trunkState === 'water' ? (bOy - 0.36) : state.trunkY, state.trunkZ);
       stage.props.trunk.rotation.set(0, 0, 0);
     }
     hero.setItem(state.hasLantern ? 'lantern' : 'empty');
     hero.setLightOn(!!(state.hasLantern && state.lightOn));
+  }
+
+  // ---- Hero Inventory & On-Deck Item System + 1960s Green-on-Black CRT Terminal ----
+  function getInventoryList() {
+    var list = [];
+    if (state.hasLantern) list.push({ id: 'lantern', name: state.lightOn ? 'Lantern (Lit)' : 'Lantern' });
+    if (state.hasCamera)  list.push({ id: 'camera',  name: 'Camera (' + (state.devInfFlash ? '∞' : state.flashBulbs) + ')' });
+    if (state.hasMatches) list.push({ id: 'matches', name: 'Matches' });
+    if (state.hasKey && !state.gateOpen) list.push({ id: 'key', name: 'Cellar Key' });
+    if (state.hasFuse && !state.powered) list.push({ id: 'fuse', name: '100A Fuse' });
+    PUNCH_CARD_DEFS.forEach(function (pc) {
+      if (state.punchCards[pc.id]) {
+        list.push({ id: pc.id, name: pc.shortName + (state.cardsDecoded[pc.id] ? ' ✓' : ''), isCard: true, decoded: !!state.cardsDecoded[pc.id] });
+      }
+    });
+    return list;
+  }
+
+  function ensureValidEquipped() {
+    var list = getInventoryList();
+    if (!list.length) { state.equippedItem = ''; return list; }
+    if (!list.some(function (it) { return it.id === state.equippedItem; })) {
+      state.equippedItem = list[0].id;
+    }
+    return list;
+  }
+
+  function equipItem(itemId, announce) {
+    var list = getInventoryList();
+    var found = list.find(function (it) { return it.id === itemId; });
+    if (!found) return false;
+    state.equippedItem = found.id;
+    if (announce) say('On deck: ' + found.name + ' (press U to use on object in front of you).', 3.4);
+    renderInventoryUI();
+    return true;
+  }
+
+  function selectInventorySlot(idx) {
+    var list = getInventoryList();
+    if (idx < 0 || idx >= list.length) return;
+    equipItem(list[idx].id, true);
+  }
+
+  function cycleInventory(dir) {
+    var list = ensureValidEquipped();
+    if (list.length < 2) return;
+    var cur = list.findIndex(function (it) { return it.id === state.equippedItem; });
+    var next = (cur + (dir || 1) + list.length) % list.length;
+    equipItem(list[next].id, true);
+  }
+
+  function renderInventoryUI() {
+    if (!$invBar || !$invSlots) return;
+    var list = ensureValidEquipped();
+    $invBar.hidden = !state.started || list.length === 0;
+    if ($invBar.hidden) return;
+    $invSlots.innerHTML = '';
+    var activeObj = null;
+    list.forEach(function (it, idx) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'invSlot' + (it.id === state.equippedItem ? ' active' : '') + (it.isCard ? ' invCard' : '') + (it.decoded ? ' decoded' : '');
+      b.innerHTML = '<span class="k">' + (idx + 1) + '</span><span>' + it.name + '</span>';
+      b.addEventListener('click', function () { unlockAudio(); equipItem(it.id, false); });
+      $invSlots.appendChild(b);
+      if (it.id === state.equippedItem) activeObj = it;
+    });
+    if ($useEquippedBtn) {
+      $useEquippedBtn.hidden = !activeObj;
+      if (activeObj) $useEquippedBtn.textContent = 'Use ' + activeObj.name + ' (U)';
+    }
+  }
+
+  function openCrtModal(cardId) {
+    if (!$crtModal || !$crtBody) return;
+    state.crtOpen = true;
+    keys.left = keys.right = keys.up = keys.down = keys.run = false;
+    var decodedCount = Object.keys(state.cardsDecoded).filter(function (k) { return state.cardsDecoded[k]; }).length;
+    if ($crtCount) $crtCount.textContent = 'CARDS DECODED: ' + decodedCount + '/5';
+
+    if (!state.powered) {
+      if ($crtTitle) $crtTitle.textContent = 'IBM SYSTEM/360 · AUXILIARY STANDBY (OFFLINE)';
+      $crtBody.innerHTML = 'MAINFRAME TAPE DRIVES & CARD READER OFFLINE.\n\n' +
+        '> 100-AMP ESTATE MASTER BREAKER TRIPPED IN FLOODED POWER VAULT.\n' +
+        '> RESTORE POWER DOWNSTAIRS (OR PRESS P TO PREVIEW POWER ON)\n' +
+        '  TO SPIN 2-INCH MAGNETIC REELS AND DECODE IBM PUNCH CARDS.<span class="crtCursor"></span>';
+      if ($crtCardBtns) $crtCardBtns.innerHTML = '';
+      $crtModal.hidden = false;
+      return;
+    }
+
+    var pc = PUNCH_CARD_DEFS.find(function (c) { return c.id === cardId; });
+    if (!pc) {
+      var anyId = Object.keys(state.cardsDecoded).find(function (k) { return state.cardsDecoded[k]; }) ||
+                  Object.keys(state.punchCards).find(function (k) { return state.punchCards[k]; });
+      pc = PUNCH_CARD_DEFS.find(function (c) { return c.id === anyId; });
+    }
+    if (pc) {
+      state.activeCrtCard = pc.id;
+      if ($crtTitle) $crtTitle.textContent = pc.crtHeader;
+      $crtBody.innerHTML = pc.crtText.replace(/_$/, '') + '<span class="crtCursor"></span>';
+    } else {
+      state.activeCrtCard = '';
+      if ($crtTitle) $crtTitle.textContent = 'IBM SYSTEM/360 · READY FOR HOLLERITH INPUT';
+      $crtBody.innerHTML = 'TAPE DRIVES ONLINE // 2-INCH REELS SYNCHRONIZED.\n\n' +
+        '> NO PUNCH CARDS LOADED IN HOPPER.\n' +
+        '> COLLECT MANILA IBM PUNCH CARDS FROM THE BUNKER FLOOR & MANSION,\n' +
+        '  SELECT ONE IN YOUR INVENTORY (1–9), AND PRESS U AT THE READER.<span class="crtCursor"></span>';
+    }
+    if ($crtCardBtns) {
+      $crtCardBtns.innerHTML = '';
+      PUNCH_CARD_DEFS.forEach(function (c) {
+        if (state.punchCards[c.id]) {
+          var cb = document.createElement('button');
+          cb.type = 'button';
+          cb.className = 'crtBtn' + (c.id === state.activeCrtCard ? ' active' : '');
+          cb.textContent = 'Run ' + c.shortName;
+          cb.addEventListener('click', function () { unlockAudio(); feedPunchCardToMainframe(c.id); });
+          $crtCardBtns.appendChild(cb);
+        }
+      });
+    }
+    $crtModal.hidden = false;
+  }
+
+  function closeCrtModal() {
+    state.crtOpen = false;
+    if ($crtModal) $crtModal.hidden = true;
+  }
+
+  function feedPunchCardToMainframe(cardId) {
+    if (!state.powered) {
+      if (audio) audio.playTone('gate');
+      openCrtModal('');
+      say('Mainframe tape drives are offline — restore the 100A Master Breaker in the Power Vault (or press P) to read punch cards!', 6.4);
+      return false;
+    }
+    var pc = PUNCH_CARD_DEFS.find(function (c) { return c.id === cardId; });
+    if (!pc || !state.punchCards[pc.id]) return false;
+    state.cardsDecoded[pc.id] = true;
+    state.cardReadingTimer = 2.8;
+    hero.playOnce('use_tool');
+    if (audio) audio.playCardRead();
+    openCrtModal(pc.id);
+    renderInventoryUI();
+    if (state.started && !opts.autoStart) saveGame(true);
+    return true;
+  }
+
+  function useEquippedItem() {
+    ensureValidEquipped();
+    var item = state.equippedItem;
+    if (!item) { say('Your inventory satchel is empty — explore the room to collect gear and punch cards.', 4.2); return false; }
+    var rd = stage.getRoomAtX(state.wingId, hx);
+    var lx = hx - rd.ox;
+
+    // Direct self-usable tools
+    if (item === 'lantern') { toggleLight(); return true; }
+    if (item === 'camera') { return triggerFlash(); }
+    if (item === 'matches') {
+      if (state.hasLantern && !state.lightOn) { toggleLight(); return true; }
+      say('Matches ready — light your brass oil lantern (L) whenever darkness closes in.', 4.0);
+      return false;
+    }
+
+    // Context-sensitive On-Deck item usage!
+    var nearReader = (rd.id === 'computer_bunker' && Math.hypot(lx - (-1.05), hz - (-1.35)) < 2.20);
+    if (item.indexOf('card_') === 0) {
+      if (nearReader) return feedPunchCardToMainframe(item);
+      say('Carry ' + item.replace('card_', 'Punch Card #') + ' to the Hollerith Punch-Card Reader in the Secret Mainframe Bunker!', 5.0);
+      return false;
+    }
+    if (item === 'key') {
+      if (rd.id === 'kitchen' && !state.gateOpen && lx > 3.20 && Math.abs(hz) < 1.45) {
+        state.gateOpen = true; hero.playOnce('use_tool'); if (audio) audio.playTone('gate');
+        say('Used Tarnished Cellar Key! The iron cellar gate swings open to the 64-meter flooded cavern.', 6.0);
+        refreshToolUI(); if (state.started && !opts.autoStart) saveGame(true);
+        return true;
+      }
+      say('The Tarnished Cellar Key fits the padlocked iron stairway gate on the east wall of the Kitchen.', 4.8);
+      return false;
+    }
+    if (item === 'fuse') {
+      if (rd.id === 'power_vault' && !state.powered && Math.hypot(lx - 5.65, hz - (-1.75)) < 1.85) {
+        hero.playOnce('use_tool'); setPowerState(true);
+        if (state.started && !opts.autoStart) saveGame(true);
+        return true;
+      }
+      say('The 100A Heavy Ceramic Fuse belongs in the Main Estate Breaker cabinet inside the Flooded Power Vault.', 5.0);
+      return false;
+    }
+    if (nearReader) {
+      say('The Hollerith hopper only accepts 80-column IBM punch cards — select a Punch Card on deck (1–9) first!', 5.0);
+      return false;
+    }
+    say('Nothing right in front of you can use ' + item + ' here.', 3.6);
+    return false;
   }
 
   function saveGame(isAuto) {
@@ -5241,6 +5855,12 @@ function startPrototype(opts) {
         pianoPlayed: state.pianoPlayed,
         bellRung: state.bellRung,
         mirrorChecked: state.mirrorChecked,
+        libraryBustTurned: state.libraryBustTurned,
+        secretLibraryOpen: state.secretLibraryOpen,
+        punchCards: state.punchCards,
+        cardsDecoded: state.cardsDecoded,
+        equippedItem: state.equippedItem,
+        pinballBulbTaken: state.pinballBulbTaken,
         ghosts: ghosts.map(function (g) {
           return { id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.yaw, wpIdx: g.wpIdx, dissolvedTimer: g.dissolvedTimer };
         })
@@ -5305,6 +5925,13 @@ function startPrototype(opts) {
     state.pianoPlayed = !!sv.pianoPlayed;
     state.bellRung = !!sv.bellRung;
     state.mirrorChecked = !!sv.mirrorChecked;
+    state.libraryBustTurned = !!sv.libraryBustTurned;
+    state.secretLibraryOpen = !!sv.secretLibraryOpen;
+    state.punchCards = sv.punchCards ? Object.assign({}, sv.punchCards) : {};
+    state.cardsDecoded = sv.cardsDecoded ? Object.assign({}, sv.cardsDecoded) : {};
+    state.equippedItem = sv.equippedItem || '';
+    state.pinballBulbTaken = !!sv.pinballBulbTaken;
+    closeCrtModal();
 
     jumpArc = null; fadeState = null; walkClickTarget = null;
     if ($fade) $fade.style.opacity = '0';
@@ -5460,8 +6087,20 @@ function startPrototype(opts) {
       if (!state.pianoPlayed) return { id: 'piano', wx: ox - 3.75, z: 0.10, hint: 'Your shepherd sniffs along the ebony grand piano keys.' };
     } else if (rid === 'library') {
       if (!state.readLedger) return { id: 'ledger', wx: ox + 0.15, z: 0.72, hint: 'Your shepherd rests his chin near the open Household Ledger on the mahogany desk and barks softly.' };
+      if (!state.libraryBustTurned) return { id: 'bust', wx: ox + 1.15, z: -1.45, hint: 'Your shepherd stares intently up at the bronze statue on the right edge of the fireplace mantel.' };
+      if (!state.secretLibraryOpen) return { id: 'book', wx: ox + 3.35, z: -1.45, hint: 'Your shepherd paws at the center bay of the east walnut bookcase—a crimson book juts slightly outward!' };
+    } else if (rid === 'computer_bunker') {
+      if (!state.punchCards.card_01) return { id: 'card_01', wx: ox - 1.45, z: -0.35, hint: 'Your shepherd paws at an IBM punch card lying on the bunker concrete floor near the CRT monitor!' };
+      return { id: 'reader', wx: ox - 0.85, z: -0.95, hint: 'Your shepherd gazes up at the glowing green CRT monitor and Hollerith punch-card hopper.' };
     } else if (rid === 'dining') {
       if (!state.bellRung) return { id: 'bell', wx: ox + 2.35, z: -1.55, hint: 'Your shepherd noses the crimson tassel service bell cord on the back wall.' };
+    }
+    // Check for any uncollected IBM Punch Card in this room!
+    for (var pci = 0; pci < PUNCH_CARD_DEFS.length; pci++) {
+      var pc = PUNCH_CARD_DEFS[pci];
+      if (pc.roomId === rid && !state.punchCards[pc.id]) {
+        return { id: pc.id, wx: ox + pc.lx, z: pc.z + 0.25, hint: pc.hint };
+      }
     }
     // If Hero is low on camera bulbs, dog can sniff out any uncollected spare flash bulb pack in this room!
     if (state.hasCamera && !state.devInfFlash && state.flashBulbs < 3) {
@@ -5545,13 +6184,42 @@ function startPrototype(opts) {
       }
       if (Math.hypot(lx - (-3.75), hz - 0.05) < 1.35 && !state.perchId) return { id: 'play_piano', label: 'E · Strike Grand Piano Keys (Distracts Maid)' };
     } else if (rid === 'library') {
+      if (Math.hypot(lx - 1.15, hz - (-1.90)) < 1.25) {
+        return { id: 'library_bust', label: state.libraryBustTurned ? 'E · Examine Turned Bronze Mantel Bust' : 'E · Turn Bronze Mantel Bust Toward East Shelves' };
+      }
+      if (!state.secretLibraryOpen && Math.hypot(lx - 3.35, hz - (-1.90)) < 1.30) {
+        return { id: 'secret_book', label: 'E · Pull Protruding Crimson Volume on East Bookcase' };
+      }
       if (Math.hypot(lx - 0.15, hz - 0.05) < 1.50) return { id: 'read_ledger', label: state.readLedger ? 'E · Re-read Stillwater Household Ledger' : 'E · Read Open Household Ledger' };
       if (Math.hypot(lx - 1.72, hz - 0.10) < 1.10) return { id: 'spin_globe', label: 'E · Spin Antique Brass Globe' };
+    } else if (rid === 'computer_bunker') {
+      if (Math.hypot(lx - (-1.05), hz - (-1.45)) < 1.85) {
+        var hasCardOnDeck = state.equippedItem && state.equippedItem.indexOf('card_') === 0;
+        var cardName = hasCardOnDeck ? state.equippedItem.replace('card_', 'Card #') : '';
+        return {
+          id: 'card_reader',
+          label: hasCardOnDeck
+            ? ('U / E · Insert ' + cardName + ' into IBM Punch-Card Reader')
+            : (state.powered ? 'E · Open Green-Phosphor CRT Mainframe Terminal' : 'E · Inspect Offline IBM Mainframe & CRT (Needs Power)')
+        };
+      }
+      if (Math.hypot(lx - (-3.80), hz - (-1.60)) < 1.45) return { id: 'mainframe_reels', label: 'E · Inspect 2-Inch Magnetic Tape Drives' };
+      if (Math.hypot(lx - 2.85, hz - 0.25) < 1.65 && !state.perchId) return { id: 'pool_table', label: 'E · Inspect Weathered Vintage Pool Table' };
+      if (Math.hypot(lx - 5.55, hz - (-1.35)) < 1.60) return { id: 'skee_ball', label: 'E · Inspect Dusty 1960s Skee-Ball Alley' };
+      if (Math.hypot(lx - 6.85, hz - 0.55) < 1.45) return { id: 'pinball_machine', label: 'E · Inspect Broken 1960s Pinball Machine' };
     } else if (rid === 'dining') {
       if (Math.hypot(lx - 2.35, hz - (-1.85)) < 1.25) return { id: 'ring_bell', label: 'E · Pull Service Bell Cord (Lures Butler)' };
       if (Math.hypot(lx - (-6.05), hz - (-1.85)) < 1.25) return { id: 'dumbwaiter', label: 'E · Inspect Kitchen Dumbwaiter Hatch' };
     } else if (rid === 'solarium') {
       if (lx > 5.65 && Math.abs(hz) < 1.45) return { id: 'garden_doors', label: 'E · Inspect Chained Iron Garden Doors' };
+    }
+
+    // Collectible IBM 80-Column Punch Cards across Bunker & Mansion
+    for (var pci2 = 0; pci2 < PUNCH_CARD_DEFS.length; pci2++) {
+      var pc2 = PUNCH_CARD_DEFS[pci2];
+      if (pc2.roomId === rid && !state.punchCards[pc2.id] && Math.hypot(lx - pc2.lx, hz - pc2.z) < 1.40) {
+        return { id: 'punch_card', cardId: pc2.id, label: pc2.label };
+      }
     }
 
     // Spare Magnesium Flash Bulb Packs across rooms
@@ -5565,6 +6233,7 @@ function startPrototype(opts) {
     var bds = rd.backDoors || [];
     for (var bi = 0; bi < bds.length; bi++) {
       var bd = bds[bi];
+      if (bd.requiresSecret && !state.secretLibraryOpen) continue;
       if (Math.hypot(lx - bd.lx, hz - bd.z) < (bd.radius + 0.35)) return { id: 'back_door', door: bd, label: bd.label };
     }
 
@@ -5698,7 +6367,64 @@ function startPrototype(opts) {
       } else say('Damp felt hammers strike a hollow, lingering chord through the dusty gallery.', 5.0);
     } else if (act.id === 'read_ledger') {
       state.readLedger = true; hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-      say('HOUSEHOLD LEDGER — Sept. 8, 1900, 4:20 PM: "Surge broke the cellar bulkhead. Master breaker tripped. Safe Vault code locked to 4-2-0."', 8.0);
+      say('HOUSEHOLD LEDGER — Sept. 8, 1900, 4:20 PM: "Vault code 4-2-0. For the secret sub-level annex, turn the bronze mantel bust toward the east shelves, then pull the crimson volume."', 9.0);
+    } else if (act.id === 'library_bust') {
+      if (!state.libraryBustTurned) {
+        state.libraryBustTurned = true; hero.playOnce('use_tool'); if (audio) audio.playTone('gate');
+        say('Click! The heavy bronze bust pivots 90 degrees toward the east bookcase — a hidden counterweight drops inside the wall!', 6.4);
+        if (state.started && !opts.autoStart) saveGame(true);
+      } else {
+        say('The bronze mantel bust points straight toward the middle bay of the tall east walnut bookcase.', 5.0);
+      }
+    } else if (act.id === 'secret_book') {
+      if (!state.libraryBustTurned) {
+        if (audio) audio.playTone('gate');
+        say('The thick crimson leather volume ("STILLWATER SURVEY, 1962") catches on a hidden brass bolt — check the fireplace mantel statue first.', 6.2);
+      } else {
+        state.secretLibraryOpen = true; shakeAmt = Math.max(shakeAmt, 0.24);
+        hero.playOnce('use_tool'); if (audio) audio.playSecretDoor();
+        say('A deep gear rumble shakes the floorboards! The east walnut bookcase swings inward, revealing a secret 1960s concrete bunker passage!', 7.5);
+        if (state.started && !opts.autoStart) saveGame(true);
+      }
+    } else if (act.id === 'punch_card') {
+      var pcd = PUNCH_CARD_DEFS.find(function (c) { return c.id === act.cardId; });
+      if (pcd) {
+        state.punchCards[pcd.id] = true;
+        if (stage.props.punchCards && stage.props.punchCards[pcd.id]) stage.props.punchCards[pcd.id].visible = false;
+        state.equippedItem = pcd.id; // Put newly found punch card right on deck!
+        hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+        say('Collected IBM ' + pcd.shortName + '! Placed on deck — carry it to the Mainframe Punch-Card Reader and press U to decode on the CRT.', 6.8);
+        if (state.started && !opts.autoStart) saveGame(true);
+      }
+    } else if (act.id === 'card_reader') {
+      if (state.equippedItem && state.equippedItem.indexOf('card_') === 0) {
+        feedPunchCardToMainframe(state.equippedItem);
+      } else {
+        // If Hero has an undecoded card, offer quick access via CRT terminal too!
+        var firstUndecoded = PUNCH_CARD_DEFS.find(function (c) { return state.punchCards[c.id] && !state.cardsDecoded[c.id]; });
+        if (firstUndecoded && state.powered) feedPunchCardToMainframe(firstUndecoded.id);
+        else openCrtModal(state.activeCrtCard || '');
+      }
+    } else if (act.id === 'mainframe_reels') {
+      say(state.powered
+        ? 'Towering 1960s IBM cabinets hum at 60 Hz — 2-inch magnetic reel-to-reel tapes jerk and spin as relays click across the console.'
+        : 'Giant 1960s olive-drab & steel IBM tape cabinets sit frozen in silence. Restore the 100A Master Breaker in the flooded Power Vault (or press P) to bring the reels alive!', 6.8);
+    } else if (act.id === 'pool_table') {
+      if (audio) audio.playTone('pickup');
+      say('Weathered green-felt pool table with a torn corner pocket and chalk dust — a Cold War rec-room cover built so outsiders would never question the concrete bunker.', 6.8);
+    } else if (act.id === 'skee_ball') {
+      if (audio) audio.playTone('gate');
+      say('A dusty wooden 1960s Skee-Ball alley. A lone wooden ball rattles halfway up the warped lane and rolls back down with a hollow clunk.', 6.2);
+    } else if (act.id === 'pinball_machine') {
+      if (audio) audio.playPinballChime();
+      if (!state.pinballBulbTaken) {
+        state.pinballBulbTaken = true;
+        state.flashBulbs = Math.min(MAX_FLASH_BULBS, state.flashBulbs + 1);
+        say('Broken 1960s pinball machine with cracked glass — you spot +1 spare magnesium flash bulb tucked inside the coin return! (' + state.flashBulbs + ' bulbs ready).', 6.8);
+        if (state.started && !opts.autoStart) saveGame(true);
+      } else {
+        say('Cracked pinball playfield titled "GALVESTON COMET · 1961." Its tilted backbox bulbs flicker weakly whenever bunker power hums.', 5.8);
+      }
     } else if (act.id === 'spin_globe') {
       if (audio) audio.playTone('pickup');
       say('An 1898 brass-ringed terrestrial globe. A rusted pin marks Galveston Bay right where Stillwater House stands.', 5.8);
@@ -5750,6 +6476,9 @@ function startPrototype(opts) {
   if ($btnLoad) $btnLoad.addEventListener('click', function () { unlockAudio(); loadGame(false); });
   if ($resumeBtn) $resumeBtn.addEventListener('click', function () { unlockAudio(); loadGame(false); });
   if ($clearSaveBtn) $clearSaveBtn.addEventListener('click', function () { clearSavedGame(); });
+  if ($useEquippedBtn) $useEquippedBtn.addEventListener('click', function () { unlockAudio(); if (state.started && !fadeState && !state.crtOpen) useEquippedItem(); });
+  if ($crtCloseBtn) $crtCloseBtn.addEventListener('click', function () { closeCrtModal(); });
+  if ($crtModal) $crtModal.addEventListener('click', function (e) { if (e.target === $crtModal) closeCrtModal(); });
   refreshStartSaveUI();
 
   // ---- Main Simulation Tick ----
@@ -5758,6 +6487,7 @@ function startPrototype(opts) {
   function stepFrame(dt) {
     elapsed += dt;
     if (exitGraceTimer > 0) exitGraceTimer = Math.max(0, exitGraceTimer - dt);
+    if (state.cardReadingTimer > 0) state.cardReadingTimer = Math.max(0, state.cardReadingTimer - dt);
 
     if (fadeState) {
       fadeState.t += dt;
@@ -5788,7 +6518,7 @@ function startPrototype(opts) {
 
     // 2D input vector
     var rawInX = 0, rawInZ = 0, usingKeys = false;
-    if (state.started && !jumpArc && !fadeState) {
+    if (state.started && !jumpArc && !fadeState && !state.crtOpen) {
       if (keys.left) rawInX -= 1;
       if (keys.right) rawInX += 1;
       if (keys.up) rawInZ -= 1;
@@ -5946,6 +6676,7 @@ function startPrototype(opts) {
         for (var bi = 0; bi < bds.length; bi++) {
           var bd = bds[bi];
           if (!bd.targetRoom) continue;
+          if (bd.requiresSecret && !state.secretLibraryOpen) continue;
           if (Math.hypot((hx - rd.ox) - bd.lx, hz - bd.z) < bd.radius && pushingBack) {
             nearAnyBack = true; backDoorPushTimer += dt;
             if (backDoorPushTimer > 0.16) {
@@ -6475,6 +7206,38 @@ function startPrototype(opts) {
       var loaded = loadGame(true);
       return { saved: saved, loaded: loaded, roomId: state.roomId, onRaft: state.onRaft, hasFuse: state.hasFuse, flashBulbs: state.flashBulbs };
     },
+    simLibrarySecretToBunker: function () {
+      // Trigger Bronze Bust -> Pull Crimson Book -> Open Secret Bookcase -> Enter 1960s Mainframe Bunker!
+      enterRoomImmediate('library', 1.15, -1.65, 3.14);
+      state.libraryBustTurned = false; state.secretLibraryOpen = false;
+      doInteract(); // Turn bronze mantel bust
+      var bustAfter = state.libraryBustTurned;
+      enterRoomImmediate('library', 3.35, -1.65, 3.14);
+      doInteract(); // Pull protruding crimson volume -> opens secret bookcase!
+      var openAfter = state.secretLibraryOpen;
+      stepFrame(0.05);
+      return { bustAfter: bustAfter, openAfter: openAfter };
+    },
+    simInventoryAndCrtRead: function () {
+      // Collect Card #01 on Bunker floor -> select on deck -> press Use (U) at Hollerith Reader with Power ON -> CRT displays green-on-black text!
+      state.powered = true;
+      enterRoomImmediate('computer_bunker', -1.45, -0.35, 3.14);
+      doInteract(); // Pick up Card #01 (auto-equips on deck!)
+      var equippedAfter = state.equippedItem;
+      enterRoomImmediate('computer_bunker', -1.05, -1.20, 3.14);
+      var usedOk = useEquippedItem();
+      stepFrame(0.10);
+      var crtVisible = !!($crtModal && !$crtModal.hidden);
+      var crtText = ($crtTitle ? $crtTitle.textContent : '') + ' ' + ($crtBody ? $crtBody.textContent : '');
+      return {
+        equippedAfter: equippedAfter,
+        usedOk: usedOk,
+        crtVisible: crtVisible,
+        decodedCard01: !!state.cardsDecoded.card_01,
+        crtHasStillwater: crtText.indexOf('STILLWATER') >= 0
+      };
+    },
+    closeCrt: function () { closeCrtModal(); stepFrame(0.016); },
     triggerFlash: function () { state.flashCooldown = 0; triggerFlash(); stepFrame(0.016); },
     dogClips: function () { return { bark: dog.hasClip('bark'), stairs_up: dog.hasClip('stairs_up'), stairs_down: dog.hasClip('stairs_down') }; },
     heroReady: function () { return hero.ready(); },
