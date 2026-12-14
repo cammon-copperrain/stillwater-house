@@ -157,8 +157,8 @@ dt{color:var(--paper)} dd{margin:0}
 </div>
 <div class="card" id="startcard"><div>
   <h1>Stillwater House</h1>
-  <p class="sub">2.5D Dollhouse Prototype &middot; 14 Connected Rooms &middot; 64m Cavern &amp; 1960s Mainframe Bunker</p>
-  <p>True 3D camera-projected Victorian dollhouse rooms, a 64-meter flooded underground canal, a secret 1960s nuclear-bunker IBM mainframe hidden behind the Library bookcase, collectible Hollerith punch cards with a green-phosphor CRT terminal, and your clue-sniffing German Shepherd.</p>
+  <p class="sub">2.5D Dollhouse Prototype &middot; 16 Connected Rooms &middot; Courtyard, Carriage House, 64m Cavern &amp; 1960s Bunker</p>
+  <p>Walk straight left out of the Mudroom across the rain-lashed Courtyard into the broken-down Carriage House (home to an abandoned Ferrari SF90 Stradale on flat tires), explore the 64m flooded basement cavern, and unlock the secret 1960s nuclear-bunker IBM mainframe behind the Library bookcase.</p>
   <dl>
     <dt>W A S D / Arrows</dt><dd>Tap to turn in place; hold to walk smoothly through funneled side doorways &amp; back doors (Shift to sprint ~7s)</dd>
     <dt>1–9 / Q / U</dt><dd>Select On-Deck Inventory Item (Keys, Fuse, IBM Punch Cards) &middot; Press <strong>U</strong> (or E) to use equipped item on object in front of you</dd>
@@ -3496,21 +3496,23 @@ function pushOutOfBox(x, z, r, box) {
 var WING_DEFS = {
   service_wing: {
     id: 'service_wing',
-    rooms: ['mudroom', 'kitchen', 'cellar_stairs', 'basement_landing', 'wine_cellar', 'cellar_storage', 'power_vault'],
+    rooms: ['carriage_house', 'courtyard', 'mudroom', 'kitchen', 'cellar_stairs', 'basement_landing', 'wine_cellar', 'cellar_storage', 'power_vault'],
     camYOff: 2.52,
     lookYOff: 1.48,
     camZ: 11.40,
-    xMin: -4.60,
+    xMin: -37.25,
     xMax: 90.35,
-    camMinX: 0.0,
+    camMinX: -30.20,
     camMaxX: 83.40,
     dividers: [
-      { wx:  5.20, floorY:  0.00, roomH: 3.65, doorHalfZ: 0.95, doorH: 2.45 },
-      { wx: 15.60, floorY:  0.00, roomH: 3.85, doorHalfZ: 0.95, doorH: 2.45, gated: true },
-      { wx: 25.60, floorY: -2.15, roomH: 4.50, doorHalfZ: 1.05, doorH: 2.55 },
-      { wx: 42.00, floorY: -2.50, roomH: 4.95, doorHalfZ: 1.48, doorH: 3.30, isCanal: true },
-      { wx: 58.40, floorY: -2.50, roomH: 4.95, doorHalfZ: 1.48, doorH: 3.30, isCanal: true },
-      { wx: 74.80, floorY: -2.50, roomH: 4.95, doorHalfZ: 1.48, doorH: 3.30, isCanal: true }
+      { wx: -21.60, floorY:  0.00, roomH: 4.70, doorHalfZ: 1.35, doorH: 3.10 },
+      { wx:  -5.20, floorY:  0.00, roomH: 4.50, doorHalfZ: 1.05, doorH: 2.55 },
+      { wx:   5.20, floorY:  0.00, roomH: 3.65, doorHalfZ: 0.95, doorH: 2.45 },
+      { wx:  15.60, floorY:  0.00, roomH: 3.85, doorHalfZ: 0.95, doorH: 2.45, gated: true },
+      { wx:  25.60, floorY: -2.15, roomH: 4.50, doorHalfZ: 1.05, doorH: 2.55 },
+      { wx:  42.00, floorY: -2.50, roomH: 4.95, doorHalfZ: 1.48, doorH: 3.30, isCanal: true },
+      { wx:  58.40, floorY: -2.50, roomH: 4.95, doorHalfZ: 1.48, doorH: 3.30, isCanal: true },
+      { wx:  74.80, floorY: -2.50, roomH: 4.95, doorHalfZ: 1.48, doorH: 3.30, isCanal: true }
     ]
   },
   rear_wing: {
@@ -3561,14 +3563,73 @@ var WING_DEFS = {
 // MASTER 1:1 METRIC ROOM DEFINITIONS (Exact Blender Dimensions for 3D Projection!)
 // ==============================================================================
 var ROOM_DEFS = {
+  carriage_house: {
+    id: 'carriage_house', wingId: 'service_wing',
+    ox: -29.80, oy: 0.0, roomW: 16.0, roomD: 5.4, roomH: 4.70, openLeft: false, openRight: true,
+    doorHalfZ: 1.35, doorTopY: 3.10,
+    spanX: [-38.00, -21.60], stormScale: 1.25, aspect: 21 / 9, isWideRoom: true,
+    name: 'The Carriage House', surface: 'stone', inCellar: false,
+    camPos: [0.0, 2.75, 12.60], lookAt: [0.0, 1.48, -0.35],
+    assets: 'carriage_house',
+    fgCutouts: [
+      { assets: 'carriage_wheel', z: 0.55, uv: { u0: 0.43429, u1: 0.56952, v0: 0.24889, v1: 0.46222 } },
+      { assets: 'carriage_bench', z: 0.50, uv: { u0: 0.70857, u1: 0.83714, v0: 0.25333, v1: 0.42000 } }
+    ],
+    bounds: { xMin: -37.25, xMax: -21.60, zMin: -2.05, zMax: 2.15 },
+    powerLights: [
+      { pos: [-3.85, 3.35, -0.35], maxI: 3.0, dist: 15, col: 0xffa64a },
+      { pos: [ 3.65, 3.35, -0.35], maxI: 2.8, dist: 15, col: 0xffa64a }
+    ],
+    obstacles: [
+      { id: 'sf90_ferrari',   x0: -6.18, x1: -1.42, z0: -2.25, z1: -0.32, topY: 1.15, blocksLOS: true, noClimb: true, label: 'Abandoned Ferrari SF90 Stradale' },
+      { id: 'carriage_wheel', x0: -0.92, x1:  1.05, z0:  0.18, z1:  0.96, topY: 0.72, blocksLOS: true, label: 'Tack Crate & Wagon Wheel' },
+      { id: 'carriage_bench', x0:  3.58, x1:  5.32, z0:  0.15, z1:  0.86, topY: 0.78, blocksLOS: true, label: 'Sawhorse Bench' }
+    ],
+    hideSpots: [
+      { id: 'behind_wheel', x0: -1.05, x1: 1.15, z0: -1.45, z1: 0.12, label: 'Behind Tack Crate' },
+      { id: 'behind_bench', x0:  3.45, x1: 5.45, z0: -1.35, z1: 0.10, label: 'Behind Sawhorse Bench' }
+    ],
+    backDoors: [],
+    exitHint: 'Stall 01 · Abandoned SF90 Stradale · Walk → Storm Courtyard'
+  },
+
+  courtyard: {
+    id: 'courtyard', wingId: 'service_wing',
+    ox: -13.40, oy: 0.0, roomW: 16.0, roomD: 5.4, roomH: 4.70, openLeft: true, openRight: true,
+    doorHalfZ: 1.25, doorTopY: 3.00,
+    spanX: [-21.60, -5.20], stormScale: 1.85, aspect: 21 / 9, isWideRoom: true, isOutdoor: true,
+    name: 'Storm Courtyard', surface: 'stone', inCellar: false,
+    camPos: [0.0, 2.75, 12.60], lookAt: [0.0, 1.48, -0.35],
+    assets: 'courtyard',
+    fgCutouts: [
+      { assets: 'courtyard_urn',   z: 0.60, uv: { u0: 0.22762, u1: 0.29905, v0: 0.24667, v1: 0.45333 } },
+      { assets: 'courtyard_bench', z: 0.55, uv: { u0: 0.58571, u1: 0.71619, v0: 0.25111, v1: 0.37778 } }
+    ],
+    bounds: { xMin: -21.60, xMax: -5.20, zMin: -1.95, zMax: 2.10 },
+    powerLights: [
+      { pos: [-4.20, 3.20, -1.60], maxI: 2.9, dist: 14, col: 0xffa848 },
+      { pos: [ 4.20, 3.20, -1.60], maxI: 2.9, dist: 14, col: 0xffa848 }
+    ],
+    obstacles: [
+      { id: 'fountain',        x0: -1.65, x1:  0.85, z0: -2.40, z1: -0.95, topY: 0.70, blocksLOS: true, noClimb: true, label: 'Mossy Stone Fountain' },
+      { id: 'courtyard_urn',   x0: -4.25, x1: -3.45, z0:  0.22, z1:  0.98, topY: 1.05, blocksLOS: true, noClimb: true, label: 'Stone Urn Pedestal' },
+      { id: 'courtyard_bench', x0:  1.55, x1:  3.35, z0:  0.22, z1:  0.88, topY: 0.52, blocksLOS: true, label: 'Cracked Stone Bench' }
+    ],
+    hideSpots: [
+      { id: 'behind_court_bench', x0: 1.40, x1: 3.50, z0: -1.55, z1: 0.16, label: 'Behind Courtyard Bench' }
+    ],
+    backDoors: [],
+    exitHint: '← Carriage House · Storm Courtyard · Mudroom →'
+  },
+
   mudroom: {
     id: 'mudroom', wingId: 'service_wing',
-    ox: 0.0, oy: 0.0, roomW: 10.0, roomD: 4.2, roomH: 3.65, openLeft: false, openRight: true,
-    spanX: [-5.1, 5.20], stormScale: 1.35,
+    ox: 0.0, oy: 0.0, roomW: 10.0, roomD: 4.2, roomH: 3.65, openLeft: true, openRight: true,
+    spanX: [-5.20, 5.20], stormScale: 1.35,
     name: 'The Mudroom', surface: 'marble', inCellar: false,
     camPos: [0.0, 2.38, 10.60], lookAt: [0.0, 1.48, -0.35],
     assets: 'mudroom',
-    bounds: { xMin: -4.60, xMax: 5.20, zMin: -1.78, zMax: 1.85 },
+    bounds: { xMin: -5.20, xMax: 5.20, zMin: -1.78, zMax: 1.85 },
     powerLights: [{ pos: [0.0, 2.75, 0.15], maxI: 2.6, dist: 12, col: 0xffa852 }],
     obstacles: [
       { id: 'bench', x0: -2.98, x1: -1.72, z0: -1.75, z1: -1.20, topY: 0.48, blocksLOS: false, label: 'Boot Bench' },
@@ -3585,7 +3646,7 @@ var ROOM_DEFS = {
         label: 'Walk ↑ / E · Enter The Rear Hall', spillColor: 0x9ec0dc
       }
     ],
-    exitHint: '↑ Rear Hall · Walk → Kitchen'
+    exitHint: '← Storm Courtyard & Carriage House · ↑ Rear Hall · Kitchen →'
   },
 
   kitchen: {
@@ -4076,6 +4137,7 @@ function build(scene) {
   var mirrorClueMat = null, ledgerGlint = null, bellGlint = null, fuseGlint = null, vaultLedMat = null;
   var libraryClosedShell = null, libraryOpenShell = null, secretSpillLight = null;
   var tapeReels = [], bunkerLeds = [], crtGlowLight = null, pinballLight = null;
+  var sf90DashLedMat = null, courtRainGeo = null, courtRainSeeds = [];
   var portraitLights = [];
   var rainGeo = null, rainSeeds = [];
   var solRainGeo = null, solRainSeeds = [];
@@ -4394,7 +4456,27 @@ function build(scene) {
   pinballLight.position.set(6.95, 1.35, 0.35);
   bunkerG.add(pinballLight);
 
-  // 5 COLLECTIBLE 3D MANILA IBM 80-COLUMN PUNCH CARDS SCATTERED ACROSS BUNKER & MANSION!
+  // 6 COLLECTIBLE 3D MANILA IBM 80-COLUMN PUNCH CARDS SCATTERED ACROSS BUNKER, CARRIAGE HOUSE & MANSION!
+  var chOx = ROOM_DEFS.carriage_house.ox, cyOx = ROOM_DEFS.courtyard.ox;
+  // Courtyard full-width exterior storm rain streaks
+  var cRainCount = 135, cRainPos = new Float32Array(cRainCount * 2 * 3);
+  for (var cri = 0; cri < cRainCount; cri++) {
+    courtRainSeeds.push({
+      x: cyOx - 7.6 + Math.random() * 15.2,
+      y: 0.1 + Math.random() * 4.5,
+      z: -2.1 + Math.random() * 3.4,
+      spd: 6.4 + Math.random() * 2.8
+    });
+  }
+  courtRainGeo = new T.BufferGeometry(); courtRainGeo.setAttribute('position', new T.BufferAttribute(cRainPos, 3));
+  svcG.add(new T.LineSegments(courtRainGeo, new T.LineBasicMaterial({ color: 0x96bad6, transparent: true, opacity: 0.40 })));
+
+  // Abandoned Ferrari SF90 Stradale faint blinking red dash security LED inside Stall #1
+  sf90DashLedMat = new T.MeshBasicMaterial({ color: 0xff2820 });
+  var sf90Led = new T.Mesh(new T.SphereGeometry(0.024, 8, 8), sf90DashLedMat);
+  sf90Led.position.set(chOx - 3.65, 0.86, -0.78);
+  svcG.add(sf90Led);
+
   var cardMat = new T.MeshStandardMaterial({ color: 0xe6d4a2, roughness: 0.70, emissive: 0x5c481c, emissiveIntensity: 0.45 });
   var cardStripeMat = new T.MeshBasicMaterial({ color: 0xc84630 });
   var punchCardSpots = [
@@ -4402,7 +4484,8 @@ function build(scene) {
     { id: 'card_02', wing: frontG,  x: lOx + 2.30, y: 0.025, z: -0.95 },
     { id: 'card_03', wing: frontG,  x: -2.15, y: 0.025, z: -1.25 },
     { id: 'card_04', wing: svcG,    x: ROOM_DEFS.wine_cellar.ox - 1.15, y: bOy + 0.03, z: -1.30 },
-    { id: 'card_05', wing: svcG,    x: pvOx + 1.35, y: bOy + 0.03, z: -1.45 }
+    { id: 'card_05', wing: svcG,    x: pvOx + 1.35, y: bOy + 0.03, z: -1.45 },
+    { id: 'card_06', wing: svcG,    x: chOx - 3.45, y: 0.025, z: -0.10 }
   ];
   props.punchCards = {};
   punchCardSpots.forEach(function (pc) {
@@ -4817,6 +4900,22 @@ function build(scene) {
         rArr[i6 + 3] = rs.x + 0.04; rArr[i6 + 4] = rs.y + 0.22; rArr[i6 + 5] = rs.z;
       }
       rainGeo.attributes.position.needsUpdate = true;
+    }
+    if (activeWingId === 'service_wing' && courtRainGeo) {
+      var crArr = courtRainGeo.attributes.position.array;
+      for (var cri = 0; cri < courtRainSeeds.length; cri++) {
+        var crs = courtRainSeeds[cri];
+        crs.y -= crs.spd * dt; crs.x -= 1.05 * dt;
+        if (crs.y < 0.04) { crs.y = 4.60; crs.x = cyOx - 7.6 + Math.random() * 15.2; }
+        var ci6 = cri * 6;
+        crArr[ci6] = crs.x; crArr[ci6 + 1] = crs.y; crArr[ci6 + 2] = crs.z;
+        crArr[ci6 + 3] = crs.x + 0.06; crArr[ci6 + 4] = crs.y + 0.30; crArr[ci6 + 5] = crs.z;
+      }
+      courtRainGeo.attributes.position.needsUpdate = true;
+    }
+    if (sf90DashLedMat) {
+      var blink = (Math.sin(elapsed * 2.2) > 0.78);
+      sf90DashLedMat.color.setHex(blink ? 0xff2820 : 0x260504);
     }
 
     if (activeWingId === 'rear_wing' && solRainGeo) {
@@ -5280,9 +5379,22 @@ function startPrototype(opts) {
       crtText: 'DATE: 08-NOV-1962  //  REEL 05 MASTER ARCHIVE [DECODED]\n\n' +
                '> THE HOUSE DOES NOT HAUNT OUT OF MALICE — IT REPLAYS THE\n' +
                '  LAST NIGHT BEFORE THE 1900 GALVESTON HURRICANE MADE LANDFALL.\n' +
-               '> WITH ALL FIVE HOLLERITH CARDS LOGGED AND FULL POWER RESTORED,\n' +
+               '> WITH ALL HOLLERITH CARDS LOGGED AND FULL POWER RESTORED,\n' +
                '  THE MAGNETIC RECORDERS CAN FINALLY RELEASE THE LOOP.\n\n' +
-               '>>> STILLWATER HOUSE ARCHIVE COMPLETE · READY FOR CHAPTER TWO <<<_'
+               '>>> CHECK CARRIAGE HOUSE STALL 01 FOR ANOMALY CARD #06 <<<_'
+    },
+    {
+      id: 'card_06', shortName: 'Card #06', roomId: 'carriage_house', lx: -3.45, z: -0.10,
+      label: 'E · Pick Up IBM Punch Card #06 (Beside SF90 Flat Tire)',
+      hint: 'Your shepherd sniffs beside the flat front tire of the abandoned red Ferrari — a punch card lies on the stone!',
+      crtHeader: 'IBM SYSTEM/360 · HOLLERITH CARD #06 · TEMPORAL ANOMALY',
+      crtText: 'DATE: [CORRUPTED // 202X]  //  STALL 01 SENSOR LOG\n' +
+               'OBJECT: FERRARI SF90 STRADALE (ROSSO CORSA · HYBRID V8)\n\n' +
+               '> DETECTED MODERN ITALIAN SUPERCAR INSIDE 1891 CARRIAGE STALL.\n' +
+               '> ODOMETER FROZEN AT 00,418 MI · ALL FOUR MICHELIN TIRES FLAT.\n' +
+               '> WHOEVER DROVE INTO STILLWATER HOUSE NEVER MADE IT BACK OUT\n' +
+               '  ACROSS THE COURTYARD BEFORE THE STORM LOOP CLOSED AGAIN.\n\n' +
+               '>>> ALL SIX STILLWATER ARCHIVE CARDS DECODED · CASE OPEN <<<_'
     }
   ];
   var BULB_LOCS = [
@@ -5329,9 +5441,9 @@ function startPrototype(opts) {
     var aspectPad = Math.min(1.22, 1.0 + Math.max(0, ((16 / 9) / Math.max(0.95, camera.aspect)) - 1.0) * 0.62);
     var targetX = Math.max(wdef.camMinX, Math.min(wdef.camMaxX, hx));
     var floorBaseY = (rd.hasFoyerStairs && hy > 0.35) ? Math.min(0.85, hy * 0.32) : (rd.isCavern ? bOy : hy);
-    var camZUse = rd.isCavern ? 12.60 : wdef.camZ;
-    var camYUse = rd.isCavern ? 2.75 : wdef.camYOff;
-    var lookYUse = rd.isCavern ? 1.45 : wdef.lookYOff;
+    var camZUse = (rd.isCavern || rd.isWideRoom) ? 12.60 : wdef.camZ;
+    var camYUse = (rd.isCavern || rd.isWideRoom) ? 2.75 : wdef.camYOff;
+    var lookYUse = rd.isCavern ? 1.45 : (rd.isWideRoom ? 1.48 : wdef.lookYOff);
     return {
       x: targetX,
       y: floorBaseY + camYUse + (state.perchId ? 0.14 : 0),
@@ -5359,6 +5471,7 @@ function startPrototype(opts) {
     state.onRaft = false;
     jumpArc = null;
     walkClickTarget = null;
+    currentInteract = null;
     dogSniffTarget = null; dogClueTarget = null; dogClueBarkedId = ''; heroIdleTimer = 0;
     stage.setActiveWing(rd.wingId);
 
@@ -5697,7 +5810,7 @@ function startPrototype(opts) {
     state.crtOpen = true;
     keys.left = keys.right = keys.up = keys.down = keys.run = false;
     var decodedCount = Object.keys(state.cardsDecoded).filter(function (k) { return state.cardsDecoded[k]; }).length;
-    if ($crtCount) $crtCount.textContent = 'CARDS DECODED: ' + decodedCount + '/5';
+    if ($crtCount) $crtCount.textContent = 'CARDS DECODED: ' + decodedCount + '/' + PUNCH_CARD_DEFS.length;
 
     if (!state.powered) {
       if ($crtTitle) $crtTitle.textContent = 'IBM SYSTEM/360 · AUXILIARY STANDBY (OFFLINE)';
@@ -6063,7 +6176,12 @@ function startPrototype(opts) {
     var rd = stage.rooms[rid];
     if (!rd) return null;
     var ox = rd.ox;
-    if (rid === 'mudroom') {
+    if (rid === 'carriage_house') {
+      if (!state.punchCards.card_06) return { id: 'card_06', wx: ox - 3.45, z: -0.10, hint: 'Your shepherd sniffs intently beside the flat front tire of the abandoned red Ferrari—a punch card lies on the stone!' };
+      return { id: 'sf90', wx: ox - 3.60, z: 0.15, hint: 'Your shepherd tilts his head at the dust-caked Ferrari SF90 Stradale sitting inside the 1890s carriage stall.' };
+    } else if (rid === 'courtyard') {
+      return { id: 'fountain', wx: ox - 0.40, z: -0.60, hint: 'Your shepherd shakes rain from his coat beside the overflowing stone courtyard fountain.' };
+    } else if (rid === 'mudroom') {
       if (!state.hasMatches) return { id: 'matches', wx: ox - 2.35, z: -1.10, hint: 'Your shepherd noses the dry matches on the boot bench and lets out a quiet bark.' };
       if (!state.hasLantern) return { id: 'lantern', wx: ox + 3.35, z: -1.25, hint: 'Your shepherd sniffs toward the brass oil lantern on the walnut side table.' };
       if (!state.hasCamera)  return { id: 'camera',  wx: ox + 2.75, z: 0.72,  hint: 'Your shepherd paws gently beside the leather satchel holding a press flash camera.' };
@@ -6140,7 +6258,20 @@ function startPrototype(opts) {
       }
     }
 
-    if (rid === 'mudroom') {
+    // Collectible IBM 80-Column Punch Cards take priority when standing right over them!
+    for (var pci2 = 0; pci2 < PUNCH_CARD_DEFS.length; pci2++) {
+      var pc2 = PUNCH_CARD_DEFS[pci2];
+      if (pc2.roomId === rid && !state.punchCards[pc2.id] && Math.hypot(lx - pc2.lx, hz - pc2.z) < 0.95) {
+        return { id: 'punch_card', cardId: pc2.id, label: pc2.label };
+      }
+    }
+
+    if (rid === 'carriage_house') {
+      if (Math.hypot(lx - (-3.85), hz - (-0.15)) < 2.65) return { id: 'inspect_sf90', label: 'E · Inspect Abandoned Ferrari SF90 Stradale (Flat Tires)' };
+      if (Math.hypot(lx - 3.60, hz - (-1.20)) < 2.15) return { id: 'inspect_wagon', label: 'E · Inspect Collapsed 1890s Wooden Carriage' };
+    } else if (rid === 'courtyard') {
+      if (Math.hypot(lx - (-0.40), hz - (-0.85)) < 1.85) return { id: 'inspect_fountain', label: 'E · Inspect Overflowing Stone Courtyard Fountain' };
+    } else if (rid === 'mudroom') {
       if (!state.hasMatches && Math.hypot(lx - (-2.35), hz - (-1.42)) < 1.15) return { id: 'matches', label: 'E · Take Dry Matches' };
       if (!state.hasLantern && Math.hypot(lx - 3.35, hz - (-1.72)) < 1.25) return { id: 'lantern', label: 'E · Take Brass Oil Lantern' };
       if (!state.hasCamera && Math.hypot(lx - 2.75, hz - 1.05) < 1.15) return { id: 'camera', label: 'E · Take Press Flash Camera' };
@@ -6212,14 +6343,6 @@ function startPrototype(opts) {
       if (Math.hypot(lx - (-6.05), hz - (-1.85)) < 1.25) return { id: 'dumbwaiter', label: 'E · Inspect Kitchen Dumbwaiter Hatch' };
     } else if (rid === 'solarium') {
       if (lx > 5.65 && Math.abs(hz) < 1.45) return { id: 'garden_doors', label: 'E · Inspect Chained Iron Garden Doors' };
-    }
-
-    // Collectible IBM 80-Column Punch Cards across Bunker & Mansion
-    for (var pci2 = 0; pci2 < PUNCH_CARD_DEFS.length; pci2++) {
-      var pc2 = PUNCH_CARD_DEFS[pci2];
-      if (pc2.roomId === rid && !state.punchCards[pc2.id] && Math.hypot(lx - pc2.lx, hz - pc2.z) < 1.40) {
-        return { id: 'punch_card', cardId: pc2.id, label: pc2.label };
-      }
     }
 
     // Spare Magnesium Flash Bulb Packs across rooms
@@ -6415,6 +6538,14 @@ function startPrototype(opts) {
     } else if (act.id === 'skee_ball') {
       if (audio) audio.playTone('gate');
       say('A dusty wooden 1960s Skee-Ball alley. A lone wooden ball rattles halfway up the warped lane and rolls back down with a hollow clunk.', 6.2);
+    } else if (act.id === 'inspect_sf90') {
+      if (audio) audio.playTone('gate');
+      say('A dust-caked Rosso Corsa Ferrari SF90 Stradale abandoned in an 1890s horse stall — all four Michelin tires flat, carbon splitter nearly touching the cobbles, dead digital cockpit frozen at 418 miles.', 8.2);
+    } else if (act.id === 'inspect_wagon') {
+      if (audio) audio.playTone('gate');
+      say('A rotted 1890s horse-drawn Victorian brougham rotting in the stall right beside a 1,000-horsepower hybrid Ferrari. Over a century separated them — until this house.', 7.2);
+    } else if (act.id === 'inspect_fountain') {
+      say('Rain lashes the cracked tiered stone fountain, overflowing down across the wet cobblestones toward the old Carriage House archway on the west.', 6.2);
     } else if (act.id === 'pinball_machine') {
       if (audio) audio.playPinballChime();
       if (!state.pinballBulbTaken) {
@@ -7046,9 +7177,9 @@ function startPrototype(opts) {
 
     stage.update(dt, elapsed, state, lPos, state.hasLantern && state.lightOn, state.flashBurst, hx, hy, function () {
       shakeAmt = Math.max(shakeAmt, 0.06);
-      if (audio) audio.playThunder(state.roomId !== 'mudroom' && state.roomId !== 'solarium');
+      if (audio) audio.playThunder(!rd.isOutdoor && state.roomId !== 'mudroom' && state.roomId !== 'solarium');
     });
-    if (audio) audio.updateEnvironment((state.roomId === 'mudroom' || state.roomId === 'solarium') ? 2.0 : 25.0, rd.inCellar, state.powered);
+    if (audio) audio.updateEnvironment((rd.isOutdoor || state.roomId === 'mudroom' || state.roomId === 'solarium') ? 1.0 : 25.0, rd.inCellar, state.powered);
 
     currentInteract = state.started ? computeInteractable() : null;
     if ($prompt) {
@@ -7236,6 +7367,19 @@ function startPrototype(opts) {
         decodedCard01: !!state.cardsDecoded.card_01,
         crtHasStillwater: crtText.indexOf('STILLWATER') >= 0
       };
+    },
+    simWalkMudroomToCarriageHouse: function () {
+      // Walk Hero continuously LEFT out of Mudroom -> Storm Courtyard -> Carriage House!
+      enterRoomImmediate('mudroom', -3.60, 0.15, -1.57);
+      keys.left = true;
+      for (var i = 0; i < 42; i++) stepFrame(0.05);
+      var midRoom = state.roomId, midWX = +hx.toFixed(2);
+      // Now walk from west courtyard across archway into Carriage House!
+      enterRoomImmediate('courtyard', -6.80, 0.15, -1.57);
+      for (var j = 0; j < 44; j++) stepFrame(0.05);
+      keys.left = false;
+      var endRoom = state.roomId, endWX = +hx.toFixed(2);
+      return { midRoom: midRoom, midWX: midWX, endRoom: endRoom, endWX: endWX };
     },
     closeCrt: function () { closeCrtModal(); stepFrame(0.016); },
     triggerFlash: function () { state.flashCooldown = 0; triggerFlash(); stepFrame(0.016); },
