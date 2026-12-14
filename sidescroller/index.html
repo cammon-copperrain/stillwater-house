@@ -38,6 +38,14 @@ html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);font-fam
 #tools:hover{opacity:1}
 #tools button{font-family:var(--mono);font-size:11px;letter-spacing:.05em;padding:6px 10px;background:rgba(4,8,10,.68);color:var(--paper);border:1px solid var(--line);cursor:pointer;min-height:30px}
 #tools button[aria-pressed=true]{color:var(--amber);border-color:rgba(255,155,66,.6)}
+#tools button.devBtn{color:var(--teal);border-color:rgba(118,201,190,.35)}
+#tools button.devBtn[aria-pressed=true]{color:var(--ink);background:var(--teal);border-color:var(--teal)}
+#tools button.empty{color:#d97b6a;border-color:rgba(217,123,106,.5)}
+.startActions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#resumeBtn{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--teal);border:0;padding:11px 22px;cursor:pointer}
+#resumeBtn:disabled{opacity:.48;cursor:wait}
+#clearSaveBtn{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--dim);background:transparent;border:1px solid var(--line);padding:8px 12px;cursor:pointer}
+#clearSaveBtn:hover{color:var(--paper);border-color:rgba(220,229,223,.45)}
 .card{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at center,rgba(6,12,15,.68),rgba(2,5,7,.92));padding:18px;overflow:auto}
 .card>div{width:min(560px,100%);border:1px solid var(--line);background:rgba(5,10,12,.92);padding:28px 26px;box-shadow:0 24px 60px rgba(0,0,0,.75)}
 h1{font-family:var(--display);font-weight:800;font-size:clamp(38px,8vw,58px);line-height:.92;margin:0 0 6px;text-transform:uppercase;letter-spacing:.02em}
@@ -81,10 +89,13 @@ dt{color:var(--paper)} dd{margin:0}
   <button id="tLight" type="button" hidden aria-pressed="false">Lantern: Off (L)</button>
   <button id="tCrouch" type="button" aria-pressed="false">Sneak (C)</button>
   <button id="tBark" type="button">Dog Bark (B)</button>
-  <button id="tFlash" type="button" hidden>Flash Camera (F)</button>
+  <button id="tFlash" type="button" hidden>Flash (F) · 3 Bulbs</button>
   <button id="tPower" type="button" aria-pressed="false">Power: Off (P)</button>
   <button id="tMute" type="button" aria-pressed="false">Audio: On (M)</button>
   <button id="tQual" type="button">Quality: High</button>
+  <button id="tInfFlash" class="devBtn" type="button" aria-pressed="false" title="Developer hotkey (I): Unlimited camera flash bulbs">∞ Bulbs (I)</button>
+  <button id="tSave" class="devBtn" type="button" title="Save checkpoint (F5)">Save (F5)</button>
+  <button id="tLoad" class="devBtn" type="button" hidden title="Load saved checkpoint (F9)">Load (F9)</button>
 </div>
 <div id="touchPad" hidden>
   <div class="dpad">
@@ -108,11 +119,16 @@ dt{color:var(--paper)} dd{margin:0}
   <dl>
     <dt>W A S D / Arrows</dt><dd>Tap to turn in place; hold to walk smoothly through funneled side doorways &amp; back doors (Shift to sprint ~7s)</dd>
     <dt>C or Ctrl</dt><dd>Sneak &amp; Hide behind furniture (lantern lights your path but does NOT repel ghosts — hide, bark, or flash!)</dd>
-    <dt>B / F</dt><dd>Dog Bark (B, 3 barks before tired/scared cooldown) &middot; Press Flash Camera (F) to dissolve ghosts</dd>
+    <dt>B / F</dt><dd>Dog Bark (B, 3 barks before tired/scared) &middot; Flash Camera (F, 3 bulbs — find spare packs, or press <strong>I</strong> for Dev &infin; Bulbs)</dd>
     <dt>Space / E</dt><dd>Climb perches (Space) &middot; Board/dock 64m canal raft, grab Ceramic Fuse, crack 4-2-0 Safe &amp; throw Master Breaker (E)</dd>
     <dt>L / P / M</dt><dd>Toggle oil lantern (L) &middot; Preview full power (P) &middot; Mute audio (M)</dd>
+    <dt>F5 / F9 / I</dt><dd>Quick-Save (F5) &middot; Quick-Load (F9) &middot; Auto-saves on room &amp; item progress &middot; Dev &infin; Flash Bulbs (I)</dd>
   </dl>
-  <button id="go" type="button" disabled>Loading 3D cast...</button>
+  <div class="startActions">
+    <button id="resumeBtn" type="button" hidden disabled>Resume Saved Game</button>
+    <button id="go" type="button" disabled>Loading 3D cast...</button>
+    <button id="clearSaveBtn" type="button" hidden>Clear Save</button>
+  </div>
   <div id="loadstatus">Preparing models...</div>
 </div></div>
 
@@ -3513,7 +3529,7 @@ var ROOM_DEFS = {
     camPos: [0.0, 2.75, 12.60], lookAt: [0.0, 1.45, -0.35],
     assets: 'basement_landing',
     dryZones: [
-      { id: 'west_pier', lx0: -8.0, lx1: -3.40, z0: -2.45, z1: 2.45 },
+      { id: 'west_pier', lx0: -8.45, lx1: -3.40, z0: -2.45, z1: 2.45 },
       { id: 'back_ledge', lx0: 2.70, lx1: 6.10, z0: -2.55, z1: -1.35 }
     ],
     fgCutouts: [
@@ -4136,6 +4152,28 @@ function build(scene) {
   solRainGeo = new T.BufferGeometry(); solRainGeo.setAttribute('position', new T.BufferAttribute(solRainPos, 3));
   rearG.add(new T.LineSegments(solRainGeo, new T.LineBasicMaterial({ color: 0x8bb0cc, transparent: true, opacity: 0.38 })));
 
+  // SPARE MAGNESIUM FLASH BULB PACKS (5 collectible packs across the house — each adds +2 bulbs!)
+  var bulbGlassMat = new T.MeshStandardMaterial({ color: 0xe8f3fa, emissive: 0x7cb8d8, emissiveIntensity: 0.65, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.92 });
+  var bulbBoxMat = new T.MeshStandardMaterial({ color: 0x3a281d, roughness: 0.80 });
+  var bulbSpots = [
+    { id: 'bulb_kitchen', wing: svcG, x: ROOM_DEFS.kitchen.ox + 2.55, y: 0.90, z: -1.32 },
+    { id: 'bulb_wine',    wing: svcG, x: ROOM_DEFS.wine_cellar.ox + 1.15, y: bOy + 0.08, z: -1.35 },
+    { id: 'bulb_storage', wing: svcG, x: ROOM_DEFS.cellar_storage.ox - 1.35, y: bOy + 0.08, z: -1.35 },
+    { id: 'bulb_dining',  wing: rearG, x: ROOM_DEFS.dining.ox - 3.65, y: 0.92, z: -1.78 },
+    { id: 'bulb_library', wing: frontG, x: ROOM_DEFS.library.ox - 4.10, y: 0.88, z: -1.65 }
+  ];
+  props.bulbPacks = {};
+  bulbSpots.forEach(function (bs) {
+    var bg = new T.Group(); bg.position.set(bs.x, bs.y, bs.z);
+    var bx = new T.Mesh(new T.BoxGeometry(0.16, 0.06, 0.10), bulbBoxMat); bx.position.y = 0.03;
+    var b1 = new T.Mesh(new T.SphereGeometry(0.032, 10, 10), bulbGlassMat); b1.position.set(-0.035, 0.085, 0);
+    var b2 = new T.Mesh(new T.SphereGeometry(0.032, 10, 10), bulbGlassMat); b2.position.set( 0.035, 0.085, 0);
+    var gl = new T.Mesh(new T.SphereGeometry(0.022, 8, 8), glintMat); gl.position.set(0, 0.14, 0);
+    bg.add(bx, b1, b2, gl);
+    bs.wing.add(bg);
+    props.bulbPacks[bs.id] = bg;
+  });
+
   // Global floating dust motes
   var dustCount = 80, dustPos = new Float32Array(dustCount * 3);
   for (var di = 0; di < dustCount; di++) {
@@ -4244,9 +4282,14 @@ function build(scene) {
     // Cavernous Flooded Basement: when on foot (not on raft), keep Hero & Dog safely on their current dry pier/island!
     if (rd.isCavern && !state.onRaft) {
       var curDz = findDryZoneAt(wid, prevX, prevZ);
+      // Stepping straight out of Cellar Stairs ('solid_room') through the cellar doorway onto West Cistern Pier!
+      if (!curDz || curDz.id === 'solid_room') {
+        var wp = (rd.worldDryZones && rd.worldDryZones.length) ? rd.worldDryZones[0] : null;
+        if (wp && wp.id === 'west_pier') curDz = wp;
+      }
       if (curDz) {
         var isWestLanding = (curDz.id === 'west_pier');
-        x = Math.max(isWestLanding ? (wdef.xMin) : (curDz.x0 + 0.25), Math.min(curDz.x1 - 0.25, x));
+        x = Math.max(isWestLanding ? wdef.xMin : (curDz.x0 + 0.25), Math.min(curDz.x1 - 0.25, x));
         z = Math.max(curDz.z0 + 0.22, Math.min(curDz.z1 - 0.22, z));
       }
     }
@@ -4661,6 +4704,9 @@ function startPrototype(opts) {
     hasMatches: false,
     hasLantern: false,
     hasCamera: false,
+    flashBulbs: 3,
+    devInfFlash: false,
+    bulbsCollected: {},
     hasKey: false,
     hasFuse: false,
     safeOpen: false,
@@ -4826,6 +4872,21 @@ function startPrototype(opts) {
   var $btnPower = document.getElementById('tPower');
   var $btnMute = document.getElementById('tMute');
   var $btnQual = document.getElementById('tQual');
+  var $btnInfFlash = document.getElementById('tInfFlash');
+  var $btnSave = document.getElementById('tSave');
+  var $btnLoad = document.getElementById('tLoad');
+  var $resumeBtn = document.getElementById('resumeBtn');
+  var $clearSaveBtn = document.getElementById('clearSaveBtn');
+
+  var MAX_FLASH_BULBS = 6;
+  var SAVE_KEY = 'stillwater_25d_save_v1';
+  var BULB_LOCS = [
+    { id: 'bulb_kitchen', roomId: 'kitchen',        lx:  2.55, z: -1.32, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a box of spare magnesium flash bulbs on the kitchen counter!' },
+    { id: 'bulb_wine',    roomId: 'wine_cellar',    lx:  1.15, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd paws at a dry tin of spare flash bulbs on the wine cellar island!' },
+    { id: 'bulb_storage', roomId: 'cellar_storage', lx: -1.35, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd noses a pack of spare flash bulbs tucked beside the storage crates!' },
+    { id: 'bulb_dining',  roomId: 'dining',         lx: -3.65, z: -1.78, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a carton of spare magnesium flash bulbs on the dining sideboard!' },
+    { id: 'bulb_library', roomId: 'library',        lx: -4.10, z: -1.65, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd paws toward a box of spare flash bulbs on the west library shelf!' }
+  ];
 
   function say(text, secs) {
     if (!$say) return;
@@ -4943,7 +5004,24 @@ function startPrototype(opts) {
     }
     if ($btnFlash) {
       $btnFlash.hidden = !state.hasCamera;
-      $btnFlash.textContent = state.flashCooldown > 0 ? ('Recharging ' + Math.ceil(state.flashCooldown) + 's') : 'Flash Camera (F)';
+      var emptyBulbs = !state.devInfFlash && state.flashBulbs <= 0;
+      $btnFlash.classList.toggle('empty', emptyBulbs);
+      if (state.flashCooldown > 0) {
+        $btnFlash.textContent = 'Recharging ' + Math.ceil(state.flashCooldown) + 's · ' + (state.devInfFlash ? '∞' : state.flashBulbs);
+      } else if (state.devInfFlash) {
+        $btnFlash.textContent = 'Flash (F) · ∞ DEV';
+      } else if (state.flashBulbs <= 0) {
+        $btnFlash.textContent = 'Flash (F) · 0 (Empty)';
+      } else {
+        $btnFlash.textContent = 'Flash (F) · ' + state.flashBulbs + (state.flashBulbs === 1 ? ' Bulb' : ' Bulbs');
+      }
+    }
+    if ($btnInfFlash) {
+      $btnInfFlash.setAttribute('aria-pressed', state.devInfFlash ? 'true' : 'false');
+      $btnInfFlash.textContent = state.devInfFlash ? '∞ Bulbs: ON (I)' : '∞ Bulbs (I)';
+    }
+    if ($btnLoad) {
+      $btnLoad.hidden = !readSavedData();
     }
     if ($btnPower) {
       $btnPower.setAttribute('aria-pressed', state.powered ? 'true' : 'false');
@@ -4989,9 +5067,12 @@ function startPrototype(opts) {
     else if (c === 'KeyL') toggleLight();
     else if (c === 'KeyB') { if (state.started && !fadeState) triggerDogBark(); }
     else if (c === 'KeyF') triggerFlash();
+    else if (c === 'KeyI') toggleDevInfFlash();
     else if (c === 'KeyV') toggleDog();
     else if (c === 'KeyM') { if (audio) { audio.setMuted(!audio.isMuted()); refreshToolUI(); } }
     else if (c === 'KeyP') togglePowerPreview();
+    else if (c === 'F5') { if (state.started) { e.preventDefault(); saveGame(false); } }
+    else if (c === 'F9') { e.preventDefault(); loadGame(false); }
   });
   window.addEventListener('keyup', function (e) {
     var c = e.code;
@@ -5039,9 +5120,25 @@ function startPrototype(opts) {
     refreshToolUI();
   }
 
+  function toggleDevInfFlash() {
+    state.devInfFlash = !state.devInfFlash;
+    if (audio) audio.playTone('pickup');
+    say(state.devInfFlash
+      ? 'DEV MODE: Unlimited camera flash bulbs ON (press I again to restore bulb limit).'
+      : 'DEV MODE: Bulb limit restored (' + state.flashBulbs + ' bulb' + (state.flashBulbs === 1 ? '' : 's') + ' left).', 4.6);
+    refreshToolUI();
+  }
+
   function triggerFlash() {
-    if (!state.hasCamera) { say('Check the foreground leather satchel on the mudroom floor—there is a press flash camera inside.', 4.5); return; }
-    if (state.flashCooldown > 0) return;
+    if (!state.hasCamera) { say('Check the foreground leather satchel on the mudroom floor—there is a press flash camera inside.', 4.5); return false; }
+    if (state.flashCooldown > 0) return false;
+    if (!state.devInfFlash && state.flashBulbs <= 0) {
+      if (audio) audio.playTone('gate');
+      say('Click — flash bulb burned out! Search shelves & crates for spare magnesium bulbs (or press I for Dev ∞ Bulbs).', 5.6);
+      refreshToolUI();
+      return false;
+    }
+    if (!state.devInfFlash) state.flashBulbs = Math.max(0, state.flashBulbs - 1);
     state.flashCooldown = 6.0; state.flashBurst = 1.0; shakeAmt = Math.max(shakeAmt, 0.14);
 
     var prevItem = hero.getItem();
@@ -5058,7 +5155,191 @@ function startPrototype(opts) {
         g.inst.triggerFlashDissolve(); g.dissolvedTimer = 15.0; g.state = 'recoil'; g.aiMode = 'patrol';
       }
     });
+    if (!state.devInfFlash && state.flashBulbs === 0) {
+      say('Flash fires — and your last magnesium bulb burns out! Find spare bulbs to reload (or press I for Dev ∞ Bulbs).', 6.0);
+    }
     refreshToolUI();
+    return true;
+  }
+
+  // ---- Testing Quick-Save / Quick-Load / Auto-Save System (localStorage) ----
+  function readSavedData() {
+    try {
+      var raw = window.localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return (parsed && parsed.v === 1 && parsed.roomId && stage.rooms[parsed.roomId]) ? parsed : null;
+    } catch (e) { return null; }
+  }
+
+  function refreshStartSaveUI() {
+    var sv = readSavedData();
+    if ($resumeBtn) {
+      $resumeBtn.hidden = !sv;
+      if (sv) {
+        var rName = (stage.rooms[sv.roomId] && stage.rooms[sv.roomId].name) || sv.roomId;
+        $resumeBtn.textContent = 'Resume · ' + rName;
+      }
+    }
+    if ($clearSaveBtn) $clearSaveBtn.hidden = !sv;
+    if ($btnLoad) $btnLoad.hidden = !sv;
+  }
+
+  function syncWorldPropsFromState() {
+    if (stage.props.matches) stage.props.matches.visible = !state.hasMatches;
+    if (stage.props.lantern) stage.props.lantern.visible = !state.hasLantern;
+    if (stage.props.camera) stage.props.camera.visible = !state.hasCamera;
+    if (stage.props.key) stage.props.key.visible = !state.hasKey;
+    if (stage.props.fuse) stage.props.fuse.visible = !state.hasFuse;
+    if (stage.props.bulbPacks) {
+      Object.keys(stage.props.bulbPacks).forEach(function (bid) {
+        stage.props.bulbPacks[bid].visible = !state.bulbsCollected[bid];
+      });
+    }
+    if (stage.props.trunk) {
+      stage.props.trunk.position.set(state.trunkX, state.trunkState === 'water' ? (bOy - 0.36) : state.trunkY, state.trunkZ);
+      stage.props.trunk.rotation.set(0, 0, 0);
+    }
+    hero.setItem(state.hasLantern ? 'lantern' : 'empty');
+    hero.setLightOn(!!(state.hasLantern && state.lightOn));
+  }
+
+  function saveGame(isAuto) {
+    try {
+      var payload = {
+        v: 1,
+        savedAt: Date.now(),
+        wingId: state.wingId,
+        roomId: state.roomId,
+        hx: hx, hy: hy, hz: hz, hyaw: hyaw,
+        dx: dx, dy: dy, dz: dz, dyaw: dyaw,
+        health: state.health,
+        stamina: state.stamina,
+        exhausted: state.exhausted,
+        hasMatches: state.hasMatches,
+        hasLantern: state.hasLantern,
+        hasCamera: state.hasCamera,
+        flashBulbs: state.flashBulbs,
+        devInfFlash: state.devInfFlash,
+        bulbsCollected: state.bulbsCollected,
+        hasKey: state.hasKey,
+        hasFuse: state.hasFuse,
+        safeOpen: state.safeOpen,
+        lightOn: state.lightOn,
+        crouching: state.crouching,
+        perchId: state.perchId,
+        gateOpen: state.gateOpen,
+        trunkState: state.trunkState,
+        trunkX: state.trunkX, trunkY: state.trunkY, trunkZ: state.trunkZ,
+        onRaft: state.onRaft,
+        powered: state.powered,
+        dogBarksLeft: state.dogBarksLeft,
+        dogTiredTimer: state.dogTiredTimer,
+        readLedger: state.readLedger,
+        portraitsLit: state.portraitsLit.slice(),
+        portraitSolved: state.portraitSolved,
+        pianoPlayed: state.pianoPlayed,
+        bellRung: state.bellRung,
+        mirrorChecked: state.mirrorChecked,
+        ghosts: ghosts.map(function (g) {
+          return { id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.yaw, wpIdx: g.wpIdx, dissolvedTimer: g.dissolvedTimer };
+        })
+      };
+      window.localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+      refreshStartSaveUI();
+      if (!isAuto) {
+        var rName = (stage.rooms[state.roomId] && stage.rooms[state.roomId].name) || state.roomId;
+        if (audio) audio.playTone('pickup');
+        say('Checkpoint saved · ' + rName + ' (press F9 or Refresh → Resume anytime).', 4.8);
+      }
+      return true;
+    } catch (e) {
+      if (!isAuto) say('Unable to access browser storage for saving.', 4.0);
+      return false;
+    }
+  }
+
+  function loadGame(silent) {
+    var sv = readSavedData();
+    if (!sv) {
+      if (!silent) say('No saved checkpoint found yet—press F5 or click Save anytime.', 4.2);
+      return false;
+    }
+    state.started = true;
+    if (startCard) startCard.hidden = true;
+    if (toolsEl) toolsEl.hidden = false;
+    if ($healthWrap) $healthWrap.hidden = false;
+    if (isTouch) { var tc = document.getElementById('touchPad'); if (tc) tc.hidden = false; }
+
+    state.wingId = sv.wingId || stage.rooms[sv.roomId].wingId;
+    state.roomId = sv.roomId;
+    state.health = typeof sv.health === 'number' ? sv.health : 100;
+    state.stamina = typeof sv.stamina === 'number' ? sv.stamina : 100;
+    state.exhausted = !!sv.exhausted;
+    state.drainActive = false;
+    state.hasMatches = !!sv.hasMatches;
+    state.hasLantern = !!sv.hasLantern;
+    state.hasCamera = !!sv.hasCamera;
+    state.flashBulbs = typeof sv.flashBulbs === 'number' ? sv.flashBulbs : 3;
+    state.devInfFlash = !!sv.devInfFlash;
+    state.bulbsCollected = sv.bulbsCollected ? Object.assign({}, sv.bulbsCollected) : {};
+    state.hasKey = !!sv.hasKey;
+    state.hasFuse = !!sv.hasFuse;
+    state.safeOpen = !!sv.safeOpen;
+    state.lightOn = !!sv.lightOn;
+    state.crouching = !!sv.crouching;
+    state.perchId = sv.perchId || null;
+    state.gateOpen = !!sv.gateOpen;
+    state.trunkState = sv.trunkState || 'pier';
+    state.trunkX = typeof sv.trunkX === 'number' ? sv.trunkX : (blOx - 4.25);
+    state.trunkY = typeof sv.trunkY === 'number' ? sv.trunkY : bOy;
+    state.trunkZ = typeof sv.trunkZ === 'number' ? sv.trunkZ : 0.25;
+    state.trunkVX = 0; state.trunkVY = 0; state.trunkVZ = 0;
+    state.onRaft = !!sv.onRaft;
+    state.powered = !!sv.powered;
+    state.dogBarksLeft = typeof sv.dogBarksLeft === 'number' ? sv.dogBarksLeft : 3;
+    state.dogTiredTimer = typeof sv.dogTiredTimer === 'number' ? sv.dogTiredTimer : 0;
+    state.readLedger = !!sv.readLedger;
+    state.portraitsLit = Array.isArray(sv.portraitsLit) && sv.portraitsLit.length === 4 ? sv.portraitsLit.slice() : [false, false, false, false];
+    state.portraitSolved = !!sv.portraitSolved;
+    state.pianoPlayed = !!sv.pianoPlayed;
+    state.bellRung = !!sv.bellRung;
+    state.mirrorChecked = !!sv.mirrorChecked;
+
+    jumpArc = null; fadeState = null; walkClickTarget = null;
+    if ($fade) $fade.style.opacity = '0';
+    stage.setActiveWing(state.wingId);
+
+    hx = sv.hx; hy = sv.hy; hz = sv.hz; hyaw = sv.hyaw || 1.45; hvx = 0; hvz = 0;
+    dx = sv.dx; dy = sv.dy; dz = sv.dz; dyaw = sv.dyaw || hyaw;
+
+    if (Array.isArray(sv.ghosts)) {
+      sv.ghosts.forEach(function (sg) {
+        var g = ghosts.find(function (it) { return it.id === sg.id; });
+        if (g) {
+          g.x = sg.x; g.y = sg.y; g.z = sg.z; g.yaw = sg.yaw || -1.57;
+          g.wpIdx = sg.wpIdx || 0; g.dissolvedTimer = sg.dissolvedTimer || 0;
+          g.aiMode = 'patrol'; g.barkStunTimer = 0;
+        }
+      });
+    }
+    ghosts.forEach(function (g) { g.inst.group.visible = (g.wingId === state.wingId) && !state.powered; });
+
+    syncWorldPropsFromState();
+    snapCameraToWing();
+    updateRoomHeader(state.roomId);
+    refreshToolUI();
+    if (!silent) {
+      var rName = (stage.rooms[state.roomId] && stage.rooms[state.roomId].name) || state.roomId;
+      if (audio) audio.playTone('pickup');
+      say('Loaded checkpoint · ' + rName + '.', 4.4);
+    }
+    return true;
+  }
+
+  function clearSavedGame() {
+    try { window.localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    refreshStartSaveUI();
   }
 
   // 3-Bark Dog Fatigue: 3 fierce barks repel ghosts, then Dog gets tired & scared for 18 seconds!
@@ -5182,6 +5463,15 @@ function startPrototype(opts) {
     } else if (rid === 'dining') {
       if (!state.bellRung) return { id: 'bell', wx: ox + 2.35, z: -1.55, hint: 'Your shepherd noses the crimson tassel service bell cord on the back wall.' };
     }
+    // If Hero is low on camera bulbs, dog can sniff out any uncollected spare flash bulb pack in this room!
+    if (state.hasCamera && !state.devInfFlash && state.flashBulbs < 3) {
+      for (var bi = 0; bi < BULB_LOCS.length; bi++) {
+        var bl = BULB_LOCS[bi];
+        if (bl.roomId === rid && !state.bulbsCollected[bl.id]) {
+          return { id: bl.id, wx: ox + bl.lx, z: bl.z + 0.35, hint: bl.hint };
+        }
+      }
+    }
     return null;
   }
 
@@ -5264,6 +5554,14 @@ function startPrototype(opts) {
       if (lx > 5.65 && Math.abs(hz) < 1.45) return { id: 'garden_doors', label: 'E · Inspect Chained Iron Garden Doors' };
     }
 
+    // Spare Magnesium Flash Bulb Packs across rooms
+    for (var bpi = 0; bpi < BULB_LOCS.length; bpi++) {
+      var bp = BULB_LOCS[bpi];
+      if (bp.roomId === rid && !state.bulbsCollected[bp.id] && Math.hypot(lx - bp.lx, hz - bp.z) < 1.35) {
+        return { id: 'bulb_pack', bulbId: bp.id, label: bp.label };
+      }
+    }
+
     var bds = rd.backDoors || [];
     for (var bi = 0; bi < bds.length; bi++) {
       var bd = bds[bi];
@@ -5299,19 +5597,29 @@ function startPrototype(opts) {
       if (state.hasMatches) { state.lightOn = true; hero.setLightOn(true); say('Brass lantern lit! It illuminates dark rooms—but remember, lantern light does NOT scare ghosts away. Cut it (L) to hide, or use Dog Bark (B) & Flash (F)!', 7.2); }
       else { state.lightOn = false; hero.setLightOn(false); say('Cold brass lantern. Grab the matches on the boot bench under the window.', 5.0); }
     } else if (act.id === 'camera') {
-      state.hasCamera = true; stage.props.camera.visible = false;
+      state.hasCamera = true; state.flashBulbs = 3; stage.props.camera.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-      say('1890s magnesium press flash camera (F). Dissolves hunting ghosts—pair it wisely with your dog\'s 3 barks (B)!', 6.4);
+      say('1890s magnesium press flash camera (F) loaded with 3 bulbs! Find spare packs around the house — or press I for Dev ∞ Bulbs.', 7.0);
+      if (state.started && !opts.autoStart) saveGame(true);
+    } else if (act.id === 'bulb_pack') {
+      state.bulbsCollected[act.bulbId] = true;
+      if (stage.props.bulbPacks && stage.props.bulbPacks[act.bulbId]) stage.props.bulbPacks[act.bulbId].visible = false;
+      state.flashBulbs = Math.min(MAX_FLASH_BULBS, state.flashBulbs + 2);
+      hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+      say('Collected +2 spare magnesium flash bulbs! (' + state.flashBulbs + ' bulb' + (state.flashBulbs === 1 ? '' : 's') + ' ready).', 5.2);
+      if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'key') {
       state.hasKey = true; stage.props.key.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
       say('Tarnished brass key stamped CELLAR. Walk right to the east stairway gate.', 5.5);
+      if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'gate_locked') {
       if (audio) audio.playTone('gate');
       say('Padlocked iron gate down to the flooded undercraft. Sneak behind the kitchen island to check the cast-iron stove.', 5.5);
     } else if (act.id === 'gate') {
       state.gateOpen = true; hero.playOnce('use_tool'); if (audio) audio.playTone('gate');
       say('The rusty padlock gives way! Walk straight right down the Victorian cellar stairs into the 64-meter flooded cavern.', 6.2);
+      if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'push_trunk') {
       state.trunkState = 'falling'; state.trunkVX = 2.75; state.trunkVY = 0.72; state.trunkVZ = 0.0;
       hero.playOnce('use_tool'); if (audio) audio.playTone('gate');
@@ -5332,6 +5640,7 @@ function startPrototype(opts) {
       state.hasFuse = true; stage.props.fuse.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
       say('Heavy Ceramic Master Fuse collected! Board the raft and paddle east to the Boiler & Safe Power Vault.', 6.6);
+      if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'vault_safe') {
       if (state.safeOpen) {
         say('Inside the dry steel Safe Room sits the 1891 Stillwater Estate Deed and dry storm blankets.', 5.8);
@@ -5339,6 +5648,7 @@ function startPrototype(opts) {
         state.safeOpen = true; state.health = 100; state.dogBarksLeft = 3; state.dogTiredTimer = 0;
         hero.playOnce('use_tool'); if (audio) audio.playBell();
         say('Click—clunk! Dialing 4-2-0 swings open the Steel Safe Room! Dry warmth restores your health & courage completely!', 7.5);
+        if (state.started && !opts.autoStart) saveGame(true);
       } else {
         if (audio) audio.playTone('gate');
         say('Locked 3-digit brass vault dial. Check the Fogged Mirror (lantern OFF) in the Grand Foyer or the Household Ledger in the Library!', 6.8);
@@ -5435,6 +5745,12 @@ function startPrototype(opts) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityMode === 'low' ? 1.0 : dprCap));
     rebuildComposer(); refreshToolUI();
   });
+  if ($btnInfFlash) $btnInfFlash.addEventListener('click', function () { unlockAudio(); toggleDevInfFlash(); });
+  if ($btnSave) $btnSave.addEventListener('click', function () { unlockAudio(); if (state.started) saveGame(false); });
+  if ($btnLoad) $btnLoad.addEventListener('click', function () { unlockAudio(); loadGame(false); });
+  if ($resumeBtn) $resumeBtn.addEventListener('click', function () { unlockAudio(); loadGame(false); });
+  if ($clearSaveBtn) $clearSaveBtn.addEventListener('click', function () { clearSavedGame(); });
+  refreshStartSaveUI();
 
   // ---- Main Simulation Tick ----
   var lastTime = performance.now();
@@ -5467,6 +5783,7 @@ function startPrototype(opts) {
       state.roomId = rd.id;
       dogClueBarkedId = ''; dogClueTarget = null;
       updateRoomHeader(rd.id);
+      if (state.started && !opts.autoStart) saveGame(true);
     }
 
     // 2D input vector
@@ -6120,6 +6437,44 @@ function startPrototype(opts) {
       triggerDogBark();
       stepFrame(0.016);
     },
+    simCellarStairsPass: function () {
+      // Walk Hero from bottom of Cellar Stairs straight through wx = 25.60 doorway onto Basement Landing West Pier, then back!
+      state.gateOpen = true;
+      enterRoomImmediate('cellar_stairs', 3.40, 0.0, 1.57);
+      keys.right = true;
+      for (var i = 0; i < 44; i++) stepFrame(0.05);
+      keys.right = false;
+      var enteredRoom = state.roomId, enteredWX = +hx.toFixed(2);
+      keys.left = true;
+      for (var j = 0; j < 44; j++) stepFrame(0.05);
+      keys.left = false;
+      var backRoom = state.roomId, backWX = +hx.toFixed(2);
+      return { enteredRoom: enteredRoom, enteredWX: enteredWX, backRoom: backRoom, backWX: backWX };
+    },
+    simFlashBurnoutAndDevToggle: function () {
+      state.hasCamera = true; state.flashBulbs = 3; state.devInfFlash = false; state.flashCooldown = 0;
+      var f1 = triggerFlash(); state.flashCooldown = 0;
+      var f2 = triggerFlash(); state.flashCooldown = 0;
+      var f3 = triggerFlash(); state.flashCooldown = 0;
+      var bulbsAfter3 = state.flashBulbs;
+      var f4Blocked = !triggerFlash();
+      toggleDevInfFlash(); // Dev hotkey I -> Unlimited Bulbs ON!
+      state.flashCooldown = 0;
+      var f5DevAllowed = triggerFlash();
+      toggleDevInfFlash(); // Toggle back OFF cleanly
+      return { f1: f1, f2: f2, f3: f3, bulbsAfter3: bulbsAfter3, f4Blocked: f4Blocked, f5DevAllowed: f5DevAllowed };
+    },
+    simSaveAndReload: function () {
+      state.hasMatches = true; state.hasLantern = true; state.hasCamera = true;
+      state.hasFuse = true; state.flashBulbs = 2; state.devInfFlash = false;
+      window.__ss.goRoom('wine_cellar', 0.50, 0.35, true, false, 1.55);
+      var saved = saveGame(true);
+      // Reset to mudroom with empty inventory
+      state.hasFuse = false; state.flashBulbs = 3; state.onRaft = false;
+      enterRoomImmediate('mudroom', -3.0, 0.25, 1.45);
+      var loaded = loadGame(true);
+      return { saved: saved, loaded: loaded, roomId: state.roomId, onRaft: state.onRaft, hasFuse: state.hasFuse, flashBulbs: state.flashBulbs };
+    },
     triggerFlash: function () { state.flashCooldown = 0; triggerFlash(); stepFrame(0.016); },
     dogClips: function () { return { bark: dog.hasClip('bark'), stairs_up: dog.hasClip('stairs_up'), stairs_down: dog.hasClip('stairs_down') }; },
     heroReady: function () { return hero.ready(); },
@@ -6132,6 +6487,7 @@ function startPrototype(opts) {
         wingId: state.wingId, roomId: state.roomId,
         x: +(hx - rd.ox).toFixed(2), wx: +hx.toFixed(2), y: +hy.toFixed(2), z: +hz.toFixed(2),
         health: +state.health.toFixed(1), stamina: +state.stamina.toFixed(1), exhausted: state.exhausted,
+        flashBulbs: state.flashBulbs, devInfFlash: state.devInfFlash,
         dogBarksLeft: state.dogBarksLeft, dogTiredTimer: +state.dogTiredTimer.toFixed(1),
         dogBehavior: state.dogBehavior, drainActive: state.drainActive,
         lightOn: state.lightOn, powered: state.powered, onRaft: state.onRaft
@@ -6177,6 +6533,8 @@ window.StillwaterSideScroller = { start: startPrototype };
       });
       go.disabled = false;
       go.textContent = 'Enter the House';
+      var rBtn = document.getElementById('resumeBtn');
+      if (rBtn && !rBtn.hidden) rBtn.disabled = false;
       status.textContent = 'Ready · Real 3D cast & 2.5D Dollhouse armed';
       return;
     }
