@@ -16,7 +16,8 @@ html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);font-fam
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #dread{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 24%,rgba(8,26,38,.94) 94%);transition:opacity .10s}
 #frost{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 110px 38px rgba(120,210,245,.55);background:radial-gradient(ellipse at center,rgba(0,0,0,0) 38%,rgba(14,42,64,.62) 100%);transition:opacity .12s}
-#healthWrap{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(52px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;gap:5px;padding:6px 10px;background:rgba(4,9,12,.72);border:1px solid var(--line);backdrop-filter:blur(4px);pointer-events:none}
+#hudTopLeft{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100vw - 350px);pointer-events:none;z-index:10}
+#healthWrap{display:flex;flex-direction:column;gap:5px;padding:6px 10px;background:rgba(4,9,12,.72);border:1px solid var(--line);backdrop-filter:blur(4px);pointer-events:none}
 .meterRow{display:flex;align-items:center;gap:8px}
 .meterLabel{width:58px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .meterBar{width:118px;height:6px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16);overflow:hidden}
@@ -57,9 +58,9 @@ html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);font-fam
 #crtCardBtns{display:flex;flex-wrap:wrap;gap:6px}
 .crtBtn{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:6px 11px;background:rgba(20,78,40,.35);color:#66ff9e;border:1px solid rgba(78,255,140,.55);cursor:pointer}
 .crtBtn:hover,.crtBtn.active{background:#4eff8c;color:#021006;text-shadow:none}
-#tools{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(14px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100vw - 370px);opacity:.78;transition:opacity .25s}
+#tools{display:flex;flex-wrap:wrap;gap:4px;opacity:.80;transition:opacity .25s;pointer-events:auto}
 #tools:hover{opacity:1}
-#tools button{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;padding:5px 8px;background:rgba(4,8,10,.68);color:var(--paper);border:1px solid var(--line);cursor:pointer;min-height:28px}
+#tools button{font-family:var(--mono);font-size:10px;letter-spacing:.03em;padding:4px 7px;background:rgba(4,8,10,.68);color:var(--paper);border:1px solid var(--line);cursor:pointer;min-height:26px}
 #tools button[aria-pressed=true]{color:var(--amber);border-color:rgba(255,155,66,.6)}
 #tools button.devBtn{color:var(--teal);border-color:rgba(118,201,190,.35)}
 #tools button.devBtn[aria-pressed=true]{color:var(--ink);background:var(--teal);border-color:var(--teal)}
@@ -87,7 +88,7 @@ dt{color:var(--paper)} dd{margin:0}
 .tbtn.active{color:var(--teal);border-color:rgba(118,201,190,.65)}
 @media (max-width:640px){
   #room{font-size:20px}
-  #tools{max-width:64vw}
+  #hudTopLeft{max-width:66vw}
   #say{bottom:calc(112px + env(safe-area-inset-bottom,0px));font-size:13px}
   #prompt{bottom:calc(168px + env(safe-area-inset-bottom,0px))}
 }
@@ -99,9 +100,25 @@ dt{color:var(--paper)} dd{margin:0}
 <div id="frost"></div>
 <div id="flash"></div>
 <div id="fade"></div>
-<div id="healthWrap" hidden>
-  <div class="meterRow"><span class="meterLabel" id="healthLabel">Warmth</span><div class="meterBar"><div id="healthFill"></div></div></div>
-  <div class="meterRow"><span class="meterLabel" id="staminaLabel">Stamina</span><div class="meterBar"><div id="staminaFill"></div></div></div>
+<div id="hudTopLeft">
+  <div id="tools" hidden>
+    <button id="tLight" type="button" hidden aria-pressed="false">Lantern: Off (L)</button>
+    <button id="tCrouch" type="button" aria-pressed="false">Sneak (C)</button>
+    <button id="tBark" type="button">Dog Bark (B)</button>
+    <button id="tDogWait" type="button" aria-pressed="false" title="Toggle Shepherd Follow vs Sit & Wait (V)">Dog: Follow (V)</button>
+    <button id="tDogSniff" type="button" aria-pressed="false" title="Command Shepherd to sniff the ground for clues (G)">Sniff (G)</button>
+    <button id="tFlash" type="button" hidden>Flash (F) · 3 Bulbs</button>
+    <button id="tPower" type="button" aria-pressed="false">Power: Off (P)</button>
+    <button id="tMute" type="button" aria-pressed="false">Audio: On (M)</button>
+    <button id="tQual" type="button">Quality: High</button>
+    <button id="tInfFlash" class="devBtn" type="button" aria-pressed="false" title="Developer hotkey (I): Unlimited camera flash bulbs">∞ Bulbs (I)</button>
+    <button id="tSave" class="devBtn" type="button" title="Save checkpoint (F5)">Save (F5)</button>
+    <button id="tLoad" class="devBtn" type="button" hidden title="Load saved checkpoint (F9)">Load (F9)</button>
+  </div>
+  <div id="healthWrap" hidden>
+    <div class="meterRow"><span class="meterLabel" id="healthLabel">Warmth</span><div class="meterBar"><div id="healthFill"></div></div></div>
+    <div class="meterRow"><span class="meterLabel" id="staminaLabel">Stamina</span><div class="meterBar"><div id="staminaFill"></div></div></div>
+  </div>
 </div>
 <div id="room"></div>
 <div id="exits" hidden></div>
@@ -128,18 +145,6 @@ dt{color:var(--paper)} dd{margin:0}
     </div>
   </div>
 </div>
-<div id="tools" hidden>
-  <button id="tLight" type="button" hidden aria-pressed="false">Lantern: Off (L)</button>
-  <button id="tCrouch" type="button" aria-pressed="false">Sneak (C)</button>
-  <button id="tBark" type="button">Dog Bark (B)</button>
-  <button id="tFlash" type="button" hidden>Flash (F) · 3 Bulbs</button>
-  <button id="tPower" type="button" aria-pressed="false">Power: Off (P)</button>
-  <button id="tMute" type="button" aria-pressed="false">Audio: On (M)</button>
-  <button id="tQual" type="button">Quality: High</button>
-  <button id="tInfFlash" class="devBtn" type="button" aria-pressed="false" title="Developer hotkey (I): Unlimited camera flash bulbs">∞ Bulbs (I)</button>
-  <button id="tSave" class="devBtn" type="button" title="Save checkpoint (F5)">Save (F5)</button>
-  <button id="tLoad" class="devBtn" type="button" hidden title="Load saved checkpoint (F9)">Load (F9)</button>
-</div>
 <div id="touchPad" hidden>
   <div class="dpad">
     <span></span><button class="tbtn" id="touchUp" type="button">&#9650;</button><span></span>
@@ -150,6 +155,7 @@ dt{color:var(--paper)} dd{margin:0}
   <div class="tgroup">
     <button class="tbtn" id="touchCrouch" type="button">Sneak</button>
     <button class="tbtn" id="touchBark" type="button">Bark</button>
+    <button class="tbtn" id="touchDogWait" type="button">Sit</button>
     <button class="tbtn" id="touchLight" type="button" hidden>Light</button>
     <button class="tbtn" id="touchFlash" type="button" hidden>Flash</button>
     <button class="tbtn amber" id="touchInteract" type="button">Use</button>
@@ -162,8 +168,8 @@ dt{color:var(--paper)} dd{margin:0}
   <dl>
     <dt>W A S D / Arrows</dt><dd>Tap to turn in place; hold to walk smoothly through funneled side doorways &amp; back doors (Shift to sprint ~7s)</dd>
     <dt>1–9 / Q / U</dt><dd>Select On-Deck Inventory Item (Keys, Fuse, IBM Punch Cards) &middot; Press <strong>U</strong> (or E) to use equipped item on object in front of you</dd>
-    <dt>C / B / F</dt><dd>Sneak &amp; Hide (C) &middot; Dog Bark (B, 3 barks) &middot; Flash Camera (F, 3 bulbs — or press <strong>I</strong> for Dev &infin; Bulbs)</dd>
-    <dt>Space / E</dt><dd>Climb perches (Space) &middot; Interact, board/dock raft, trigger Library secret bookcase, feed Punch Cards to Mainframe (E)</dd>
+    <dt>C / B / V / G</dt><dd>Sneak &amp; Hide (C) &middot; Dog Bark (B, 3 barks) &middot; Dog Sit/Wait (V) &middot; Dog Sniff Ground (G) &middot; Shepherd leaps onto perches with you</dd>
+    <dt>Space / E / F</dt><dd>Climb perches (Space) &middot; Interact, board raft, decode Punch Cards (E) &middot; Flash Camera (F, 3 bulbs — <strong>I</strong> for Dev &infin; Bulbs)</dd>
     <dt>L / P / M</dt><dd>Toggle oil lantern (L) &middot; Preview full power (P) &middot; Mute audio (M)</dd>
     <dt>F5 / F9 / I</dt><dd>Quick-Save (F5) &middot; Quick-Load (F9) &middot; Auto-saves on progress &middot; Dev &infin; Flash Bulbs (I)</dd>
   </dl>
@@ -4209,7 +4215,7 @@ function build(scene) {
           'assets/rooms/' + fg.assets + '_normal.webp',
           'assets/rooms/' + fg.assets + '_rough.webp',
           shared,
-          { transparent: true, alphaTest: 0.34, stormScale: def.stormScale }
+          { transparent: false, alphaTest: 0.28, stormScale: def.stormScale }
         );
         extraDisposables.push(fgMat);
         var fgPlane = placeVerticalCutout(def.camPos, def.lookAt, fg.z, fgMat, fg.uv, def.aspect, ox, oy);
@@ -5276,6 +5282,7 @@ function startPrototype(opts) {
   var turnHoldTimer = 0, turnOnlyActive = false;
   var heroIdleTimer = 0, dogSniffTarget = null, dogSniffSfxCd = 0;
   var dogClueTarget = null, dogClueBarkedId = '', dogClueBarkCd = 0, dogExcitedBarkCd = 0;
+  var dogPerchId = null, dogJumpArc = null, dogSniffPauseTimer = 0, dogForceSniffTimer = 0, dogLastMode = 'idle';
 
   var camPos = new T.Vector3(0.0, 2.52, 11.40);
   var camLook = new T.Vector3(0.0, 1.48, -0.35);
@@ -5299,6 +5306,8 @@ function startPrototype(opts) {
   var $btnLight = document.getElementById('tLight');
   var $btnCrouch = document.getElementById('tCrouch');
   var $btnBark = document.getElementById('tBark');
+  var $btnDogWait = document.getElementById('tDogWait');
+  var $btnDogSniff = document.getElementById('tDogSniff');
   var $btnFlash = document.getElementById('tFlash');
   var $btnPower = document.getElementById('tPower');
   var $btnMute = document.getElementById('tMute');
@@ -5473,6 +5482,7 @@ function startPrototype(opts) {
     walkClickTarget = null;
     currentInteract = null;
     dogSniffTarget = null; dogClueTarget = null; dogClueBarkedId = ''; heroIdleTimer = 0;
+    dogPerchId = null; dogJumpArc = null; dogSniffPauseTimer = 0; dogForceSniffTimer = 0;
     stage.setActiveWing(rd.wingId);
 
     hx = rd.ox + (localX || 0);
@@ -5519,6 +5529,14 @@ function startPrototype(opts) {
       } else {
         $btnBark.textContent = 'Dog Bark (B) · ' + state.dogBarksLeft + '/3';
       }
+    }
+    if ($btnDogWait) {
+      $btnDogWait.setAttribute('aria-pressed', state.dogFollow ? 'false' : 'true');
+      $btnDogWait.textContent = state.dogFollow ? 'Dog: Follow (V)' : 'Dog: Sit/Wait (V)';
+    }
+    if ($btnDogSniff) {
+      var isSniffingNow = dogForceSniffTimer > 0 || state.dogBehavior === 'sniff' || state.dogBehavior === 'clue';
+      $btnDogSniff.setAttribute('aria-pressed', isSniffingNow ? 'true' : 'false');
     }
     if ($btnFlash) {
       $btnFlash.hidden = !state.hasCamera;
@@ -5593,7 +5611,8 @@ function startPrototype(opts) {
     else if (c >= 'Digit1' && c <= 'Digit9') {
       if (state.started && !state.crtOpen) selectInventorySlot(parseInt(c.slice(5), 10) - 1);
     }
-    else if (c === 'KeyV') toggleDog();
+    else if (c === 'KeyV') { if (state.started && !state.crtOpen) toggleDog(); }
+    else if (c === 'KeyG') { if (state.started && !fadeState && !state.crtOpen) triggerDogSniff(); }
     else if (c === 'KeyM') { if (audio) { audio.setMuted(!audio.isMuted()); refreshToolUI(); } }
     else if (c === 'KeyP') togglePowerPreview();
     else if (c === 'F5') { if (state.started) { e.preventDefault(); saveGame(false); } }
@@ -5633,6 +5652,7 @@ function startPrototype(opts) {
   var tAct = document.getElementById('touchInteract'); if (tAct) tAct.addEventListener('click', function () { unlockAudio(); if (!fadeState) doInteract(); });
   var tCr = document.getElementById('touchCrouch'); if (tCr) tCr.addEventListener('click', function () { unlockAudio(); toggleCrouch(); });
   var tBk = document.getElementById('touchBark'); if (tBk) tBk.addEventListener('click', function () { unlockAudio(); if (!fadeState) triggerDogBark(); });
+  var tDw = document.getElementById('touchDogWait'); if (tDw) tDw.addEventListener('click', function () { unlockAudio(); if (!fadeState) toggleDog(); });
   var tFl = document.getElementById('touchFlash'); if (tFl) tFl.addEventListener('click', function () { unlockAudio(); triggerFlash(); });
   var tLt = document.getElementById('touchLight'); if (tLt) tLt.addEventListener('click', function () { unlockAudio(); toggleLight(); });
 
@@ -6047,6 +6067,7 @@ function startPrototype(opts) {
     closeCrtModal();
 
     jumpArc = null; fadeState = null; walkClickTarget = null;
+    dogPerchId = null; dogJumpArc = null; dogSniffPauseTimer = 0; dogForceSniffTimer = 0;
     if ($fade) $fade.style.opacity = '0';
     stage.setActiveWing(state.wingId);
 
@@ -6120,9 +6141,62 @@ function startPrototype(opts) {
     refreshToolUI();
   }
 
+  function startDogJump(tx, ty, tz, peak, targetPerch, clipName) {
+    dogJumpArc = {
+      t: 0,
+      dur: clipName === 'jump_down' ? 0.50 : 0.58,
+      x0: dx, y0: dy, z0: dz,
+      x1: tx, y1: ty, z1: tz,
+      peak: peak,
+      targetPerch: targetPerch,
+      clip: clipName || 'jump'
+    };
+    dogSniffTarget = null;
+    dogSniffPauseTimer = 0;
+    if (audio) audio.playFootstep('wood', true);
+  }
+
+  function findDogDropSpot(obs) {
+    var prefX = Math.max(obs.x0 - 0.55, Math.min(obs.x1 + 0.55, hx));
+    var prefZ = (hz > (obs.z0 + obs.z1) * 0.5) ? (obs.z1 + 0.42) : (obs.z0 - 0.42);
+    if (prefZ < -1.85) prefZ = obs.z1 + 0.42;
+    if (prefZ > 1.75) prefZ = obs.z0 - 0.42;
+    var res = stage.resolveWalkPos(state.wingId, prefX, prefZ, prefX, prefZ, { gateOpen: state.gateOpen, perchId: null, onRaft: false }, 0.24);
+    return { x: res.x, y: stage.getFloorY(res.x, state.wingId, res.z), z: res.z };
+  }
+
   function toggleDog() {
     state.dogFollow = !state.dogFollow;
-    say(state.dogFollow ? 'He pads softly back to your heels.' : 'The shepherd lowers onto his haunches, watching the room.', 3.5);
+    dogForceSniffTimer = 0;
+    dogSniffPauseTimer = 0;
+    if (audio) audio.playTone('pickup');
+    say(state.dogFollow
+      ? 'He rises from his haunches and pads softly back to your heels.'
+      : 'Your shepherd lowers onto his haunches, sitting patiently and watching the room.', 4.0);
+    refreshToolUI();
+  }
+
+  function triggerDogSniff() {
+    if (!state.started || fadeState || state.onRaft || dogJumpArc) return;
+    state.dogFollow = true;
+    dogForceSniffTimer = 8.5;
+    dogSniffTarget = null;
+    dogSniffPauseTimer = 0;
+    dogClueTarget = findRoomClue(state.roomId);
+    if (dogPerchId) {
+      var curObs = stage.findObstacleById(state.wingId, dogPerchId);
+      if (curObs) {
+        var spot = findDogDropSpot(curObs);
+        startDogJump(spot.x, spot.y, spot.z, Math.max(dy + 0.24, spot.y + 0.55), null, 'jump_down');
+      } else {
+        dogPerchId = null;
+      }
+    }
+    if (audio) audio.playDogSniff();
+    say(dogClueTarget
+      ? 'Your shepherd drops his nose to the floorboards, catching a faint scent nearby...'
+      : 'Your shepherd drops his muzzle low, carefully sniffing across the floor...', 4.6);
+    refreshToolUI();
   }
 
   function togglePowerPreview() { setPowerState(!state.powered); }
@@ -6594,6 +6668,8 @@ function startPrototype(opts) {
   if ($btnLight) $btnLight.addEventListener('click', function () { unlockAudio(); toggleLight(); });
   if ($btnCrouch) $btnCrouch.addEventListener('click', function () { unlockAudio(); toggleCrouch(); });
   if ($btnBark) $btnBark.addEventListener('click', function () { unlockAudio(); if (!fadeState) triggerDogBark(); });
+  if ($btnDogWait) $btnDogWait.addEventListener('click', function () { unlockAudio(); if (!fadeState && !state.crtOpen) toggleDog(); });
+  if ($btnDogSniff) $btnDogSniff.addEventListener('click', function () { unlockAudio(); if (!fadeState && !state.crtOpen) triggerDogSniff(); });
   if ($btnFlash) $btnFlash.addEventListener('click', function () { unlockAudio(); triggerFlash(); });
   if ($btnPower) $btnPower.addEventListener('click', function () { unlockAudio(); togglePowerPreview(); });
   if ($btnMute) $btnMute.addEventListener('click', function () { unlockAudio(); if (audio) { audio.setMuted(!audio.isMuted()); refreshToolUI(); } });
@@ -7080,99 +7156,212 @@ function startPrototype(opts) {
     }
     if (audio) audio.updateGhostMoan(moanIntensity, anyHunting, anyDraining, elapsed);
 
-    // ---- Alive German Shepherd Companion AI (Ghost Excitement + Tired/Scared Tuck + Idle Sniffing + Clue-Finder!) ----
+    // ---- Alive German Shepherd Companion AI (Sit/Wait + Ground Sniff + Clue-Tracking + Object Jumping + Anatomical Stairs!) ----
+    if (dogSniffPauseTimer > 0) dogSniffPauseTimer = Math.max(0, dogSniffPauseTimer - dt);
+    if (dogForceSniffTimer > 0) {
+      if (Math.hypot(hvx, hvz) > 0.45) dogForceSniffTimer = 0;
+      else dogForceSniffTimer = Math.max(0, dogForceSniffTimer - dt);
+    }
+
     if (!state.onRaft) {
       var dogTargetX = dx, dogTargetZ = dz, dogMaxSpd = 1.55, lookHead = 0;
       var ghostClose = nearestGhost && !state.powered && nearestGhost.dissolvedTimer <= 0 && nearestGhostDist < 5.8;
 
-      if (state.barkTimer > 0) {
+      if (dogJumpArc) {
+        // Real 3D parabolic jump UP onto or DOWN off furniture / benches / tables!
+        dogJumpArc.t += dt;
+        var dju = Math.min(1, dogJumpArc.t / dogJumpArc.dur);
+        dx = dogJumpArc.x0 + (dogJumpArc.x1 - dogJumpArc.x0) * dju;
+        dz = dogJumpArc.z0 + (dogJumpArc.z1 - dogJumpArc.z0) * dju;
+        var djBaseY = dogJumpArc.y0 + (dogJumpArc.y1 - dogJumpArc.y0) * dju;
+        var djLift = Math.max(0.22, dogJumpArc.peak - Math.max(dogJumpArc.y0, dogJumpArc.y1));
+        dy = djBaseY + 4 * dju * (1 - dju) * djLift;
+        var djdx = dogJumpArc.x1 - dogJumpArc.x0, djdz = dogJumpArc.z1 - dogJumpArc.z0;
+        if (Math.hypot(djdx, djdz) > 0.04) dyaw = lerpAngle(dyaw, Math.atan2(djdx, djdz), Math.min(1, dt * 16.0));
+        dogMode = dogJumpArc.clip;
+        state.dogBehavior = 'jump';
+        if (dju >= 1) {
+          dx = dogJumpArc.x1; dy = dogJumpArc.y1; dz = dogJumpArc.z1;
+          dogPerchId = dogJumpArc.targetPerch;
+          dogJumpArc = null;
+          if (audio) audio.playFootstep('wood', false);
+        }
+      } else if (dogPerchId) {
+        var curPerchObs = stage.findObstacleById(state.wingId, dogPerchId);
+        if (!curPerchObs) {
+          dogPerchId = null;
+        } else if (state.dogFollow && (state.perchId !== dogPerchId || dogForceSniffTimer > 0)) {
+          // Hero dropped off the object (or user commanded Sniff Ground) -> Leap gracefully down!
+          var dropSpot = findDogDropSpot(curPerchObs);
+          startDogJump(dropSpot.x, dropSpot.y, dropSpot.z, Math.max(dy + 0.24, dropSpot.y + 0.56), null, 'jump_down');
+          dogMode = 'jump_down';
+          state.dogBehavior = 'jump';
+        } else {
+          // Perched securely on top of the bench/table alongside Hero!
+          dy = curPerchObs.topY;
+          if (state.barkTimer > 0) {
+            state.dogBehavior = 'bark'; dogMode = 'bark';
+          } else if (ghostClose && state.dogTiredTimer <= 0) {
+            state.dogBehavior = 'excited'; dogMode = 'alert_growl';
+            dyaw = lerpAngle(dyaw, Math.atan2(nearestGhost.x - dx, nearestGhost.z - dz), Math.min(1, dt * 8.0));
+          } else {
+            state.dogBehavior = state.dogFollow ? 'perched' : 'sit';
+            dogMode = 'sit';
+            dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 5.0));
+          }
+        }
+      } else if (state.barkTimer > 0) {
         state.dogBehavior = 'bark'; dogMode = 'bark';
         dy = stage.getFloorY(dx, state.wingId, dz);
-      } else if (state.dogTiredTimer > 0 && ghostClose && state.dogFollow) {
-        // TIRED & SCARED: Dog tucks closely behind Hero's heels away from the ghost until recovered!
-        state.dogBehavior = 'tired';
-        var awayGX = hx - nearestGhost.x, awayGZ = hz - nearestGhost.z;
-        var aGL = Math.max(0.1, Math.hypot(awayGX, awayGZ));
-        dogTargetX = hx + (awayGX / aGL) * 0.85;
-        dogTargetZ = hz + (awayGZ / aGL) * 0.65;
-        dogMaxSpd = 2.6;
-        lookHead = -0.35; // ears/head tucked low!
-      } else if (ghostClose && state.dogFollow) {
-        state.dogBehavior = 'excited';
-        var gxVec = nearestGhost.x - hx, gzVec = nearestGhost.z - hz, gLen = Math.max(0.1, Math.hypot(gxVec, gzVec));
-        var flank = Math.sin(elapsed * 4.5) * 0.42;
-        dogTargetX = hx + (gxVec / gLen) * 1.15 - (gzVec / gLen) * flank;
-        dogTargetZ = hz + (gzVec / gLen) * 0.85 + (gxVec / gLen) * flank;
-        dogMaxSpd = 3.10; lookHead = 0.42;
-        if (nearestGhostDist < 3.0 && dogExcitedBarkCd <= 0) {
-          dogExcitedBarkCd = 3.8; state.barkTimer = 0.45;
-          if (audio) audio.playSoftBark();
-        }
-      } else if (state.dogFollow && heroIdleTimer > 6.5 && !state.crouching) {
-        if (!dogClueTarget) dogClueTarget = findRoomClue(state.roomId);
-        if (dogClueTarget) {
-          state.dogBehavior = 'clue';
-          dogTargetX = dogClueTarget.wx; dogTargetZ = dogClueTarget.z;
-          dogMaxSpd = 1.25; lookHead = -0.45;
-          if (Math.hypot(dogTargetX - dx, dogTargetZ - dz) < 0.45) {
-            dyaw = lerpAngle(dyaw, Math.atan2(hx - dx, hz - dz), Math.min(1, dt * 6.0));
-            lookHead = 0.30;
-            if (dogClueBarkedId !== dogClueTarget.id && dogClueBarkCd <= 0) {
-              dogClueBarkedId = dogClueTarget.id; dogClueBarkCd = 8.0; state.barkTimer = 0.55;
-              if (audio) audio.playSoftBark();
-              say(dogClueTarget.hint, 6.2);
-            }
-          } else if (dogSniffSfxCd <= 0) { dogSniffSfxCd = 1.9; if (audio) audio.playDogSniff(); }
-        } else state.dogBehavior = 'sniff';
-      } else if (state.dogFollow && heroIdleTimer > 2.8 && !state.crouching) {
-        state.dogBehavior = 'sniff';
+      } else if (!state.dogFollow) {
+        // Explicit Sit & Wait (V) — shepherd sits patiently in place watching the room!
+        state.dogBehavior = 'sit';
+        dy = stage.getFloorY(dx, state.wingId, dz);
+        dogMode = (ghostClose && state.dogTiredTimer <= 0) ? 'alert_growl' : 'sit';
+        if (ghostClose) dyaw = lerpAngle(dyaw, Math.atan2(nearestGhost.x - dx, nearestGhost.z - dz), Math.min(1, dt * 6.0));
+        else lookHead = Math.sin(elapsed * 0.95) * 0.24;
       } else {
-        state.dogBehavior = 'follow';
-        dogTargetX = state.dogFollow ? (hx - Math.sin(hyaw) * 1.05) : dx;
-        dogTargetZ = state.dogFollow ? (hz - Math.cos(hyaw) * 0.72) : dz;
-        dogMaxSpd = Math.hypot(dogTargetX - dx, dogTargetZ - dz) > 2.1 ? 3.2 : 1.55;
-      }
-
-      if (state.dogBehavior === 'sniff') {
-        if (!dogSniffTarget || Math.hypot(dogSniffTarget.x - dx, dogSniffTarget.z - dz) < 0.25 || Math.random() < dt * 0.35) {
-          var ang = Math.random() * Math.PI * 2, rad = 1.0 + Math.random() * 1.3;
-          dogSniffTarget = { x: hx + Math.cos(ang) * rad, z: Math.max(-1.55, Math.min(1.55, hz + Math.sin(ang) * 0.9)) };
-          if (dogSniffSfxCd <= 0) { dogSniffSfxCd = 2.4; if (audio) audio.playDogSniff(); }
+        // Following Hero on the floor — check if Hero climbed onto a jumpable perch!
+        var jumpPerchTarget = null;
+        if (state.perchId && dogForceSniffTimer <= 0) {
+          var hObs = stage.findObstacleById(state.wingId, state.perchId);
+          if (hObs && !hObs.noClimb && (hObs.x1 - hObs.x0) >= 0.85) {
+            var side = hx <= (hObs.x0 + hObs.x1) * 0.5 ? 1 : -1;
+            var landX = Math.max(hObs.x0 + 0.28, Math.min(hObs.x1 - 0.28, hx + side * 0.68));
+            var landZ = Math.max(hObs.z0 + 0.20, Math.min(hObs.z1 - 0.20, (hObs.z0 + hObs.z1) * 0.5));
+            if (Math.hypot(landX - dx, landZ - dz) < 1.65) {
+              startDogJump(landX, hObs.topY, landZ, hObs.topY + 0.38, hObs.id, 'jump');
+              dogMode = 'jump';
+              state.dogBehavior = 'jump';
+            } else {
+              jumpPerchTarget = { x: landX, z: Math.min(1.68, hObs.z1 + 0.36) };
+            }
+          }
         }
-        dogTargetX = dogSniffTarget.x; dogTargetZ = dogSniffTarget.z;
-        dogMaxSpd = 0.78; lookHead = -0.58;
-      }
 
-      if (state.barkTimer <= 0) {
-        var ddx = dogTargetX - dx, ddz = dogTargetZ - dz, dDist = Math.hypot(ddx, ddz);
-        var dogSlope = stage.getFloorY(dx + 0.15, state.wingId, dz) - stage.getFloorY(dx - 0.15, state.wingId, dz);
-        var dogOnStairs = Math.abs(dogSlope) > 0.03;
-
-        if (state.dogFollow && dDist > 0.24) {
-          var stepD = Math.min(dDist, dogMaxSpd * dt), prevDX = dx;
-          var dogRes = stage.resolveWalkPos(state.wingId, dx, dz, dx + (ddx / dDist) * stepD, dz + (ddz / dDist) * stepD, { gateOpen: state.gateOpen, perchId: null, onRaft: false }, 0.24);
-          dx = dogRes.x; dz = dogRes.z; dy = stage.getFloorY(dx, state.wingId, dz);
-          dyaw = lerpAngle(dyaw, Math.atan2(ddx, ddz), Math.min(1, dt * 9.0));
-          if (dogOnStairs) dogMode = ((dx - prevDX) * dogSlope) > 0 ? 'stairs_up' : 'stairs_down';
-          else dogMode = dogMaxSpd > 2.0 ? 'trot' : 'walk';
-        } else {
-          dy = stage.getFloorY(dx, state.wingId, dz);
-          if (ghostClose && state.dogTiredTimer <= 0) {
-            dogMode = 'alert_growl';
-            dyaw = lerpAngle(dyaw, Math.atan2(nearestGhost.x - dx, nearestGhost.z - dz), Math.min(1, dt * 8.0));
-          } else if (state.dogBehavior === 'sniff') {
-            dogMode = 'idle'; dyaw += Math.sin(elapsed * 2.4) * dt * 0.65;
+        if (!dogJumpArc) {
+          if (jumpPerchTarget) {
+            state.dogBehavior = 'follow';
+            dogTargetX = jumpPerchTarget.x; dogTargetZ = jumpPerchTarget.z;
+            dogMaxSpd = 2.85;
+          } else if (state.dogTiredTimer > 0 && ghostClose) {
+            // TIRED & SCARED: Dog tucks closely behind Hero's heels away from the ghost until recovered!
+            state.dogBehavior = 'tired';
+            var awayGX = hx - nearestGhost.x, awayGZ = hz - nearestGhost.z;
+            var aGL = Math.max(0.1, Math.hypot(awayGX, awayGZ));
+            dogTargetX = hx + (awayGX / aGL) * 0.85;
+            dogTargetZ = hz + (awayGZ / aGL) * 0.65;
+            dogMaxSpd = 2.6;
+            lookHead = -0.25;
+          } else if (ghostClose) {
+            state.dogBehavior = 'excited';
+            var gxVec = nearestGhost.x - hx, gzVec = nearestGhost.z - hz, gLen = Math.max(0.1, Math.hypot(gxVec, gzVec));
+            var flank = Math.sin(elapsed * 4.5) * 0.42;
+            dogTargetX = hx + (gxVec / gLen) * 1.15 - (gzVec / gLen) * flank;
+            dogTargetZ = hz + (gzVec / gLen) * 0.85 + (gxVec / gLen) * flank;
+            dogMaxSpd = 3.10; lookHead = 0.28;
+            if (nearestGhostDist < 3.0 && dogExcitedBarkCd <= 0) {
+              dogExcitedBarkCd = 3.8; state.barkTimer = 0.45;
+              if (audio) audio.playSoftBark();
+            }
+          } else if (dogForceSniffTimer > 0 || (heroIdleTimer > 5.4 && !state.crouching)) {
+            if (!dogClueTarget) dogClueTarget = findRoomClue(state.roomId);
+            if (dogClueTarget) {
+              state.dogBehavior = 'clue';
+              dogTargetX = dogClueTarget.wx; dogTargetZ = dogClueTarget.z;
+              dogMaxSpd = 1.05; lookHead = Math.sin(elapsed * 3.0) * 0.22;
+              if (Math.hypot(dogTargetX - dx, dogTargetZ - dz) < 0.48) {
+                if (dogClueBarkedId !== dogClueTarget.id && dogClueBarkCd <= 0) {
+                  dyaw = lerpAngle(dyaw, Math.atan2(hx - dx, hz - dz), Math.min(1, dt * 6.0));
+                  dogClueBarkedId = dogClueTarget.id; dogClueBarkCd = 8.0; state.barkTimer = 0.55;
+                  if (audio) audio.playSoftBark();
+                  say(dogClueTarget.hint, 6.2);
+                }
+              } else if (dogSniffSfxCd <= 0) { dogSniffSfxCd = 1.9; if (audio) audio.playDogSniff(); }
+            } else {
+              state.dogBehavior = 'sniff';
+            }
+          } else if (heroIdleTimer > 2.2 && !state.crouching) {
+            state.dogBehavior = 'sniff';
           } else {
-            dogMode = state.dogFollow ? 'idle' : 'sit';
-            if (state.dogBehavior !== 'clue') dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 4.5));
+            state.dogBehavior = 'follow';
+            dogTargetX = hx - Math.sin(hyaw) * 1.05;
+            dogTargetZ = hz - Math.cos(hyaw) * 0.72;
+            dogMaxSpd = Math.hypot(dogTargetX - dx, dogTargetZ - dz) > 2.1 ? 3.2 : 1.55;
+          }
+
+          if (state.dogBehavior === 'sniff') {
+            if (dogSniffPauseTimer > 0) {
+              dogTargetX = dx; dogTargetZ = dz;
+              lookHead = Math.sin(elapsed * 3.2) * 0.26;
+            } else {
+              if (!dogSniffTarget || Math.hypot(dogSniffTarget.x - dx, dogSniffTarget.z - dz) < 0.26) {
+                if (dogSniffTarget) {
+                  // Arrived at a scent spot -> hold and sniff the floorboards deeply!
+                  dogSniffPauseTimer = 2.6 + Math.random() * 1.1;
+                  dogSniffTarget = null;
+                  if (dogSniffSfxCd <= 0) { dogSniffSfxCd = 2.2; if (audio) audio.playDogSniff(); }
+                } else {
+                  var ang = Math.random() * Math.PI * 2, rad = 0.9 + Math.random() * 1.4;
+                  dogSniffTarget = { x: hx + Math.cos(ang) * rad, z: Math.max(-1.55, Math.min(1.55, hz + Math.sin(ang) * 0.85)) };
+                }
+              }
+              if (dogSniffTarget) {
+                dogTargetX = dogSniffTarget.x; dogTargetZ = dogSniffTarget.z;
+                dogMaxSpd = 0.78; lookHead = Math.sin(elapsed * 3.4) * 0.24;
+              }
+            }
+          }
+
+          if (state.barkTimer <= 0) {
+            var ddx = dogTargetX - dx, ddz = dogTargetZ - dz, dDist = Math.hypot(ddx, ddz);
+            var dogSlope = stage.getFloorY(dx + 0.16, state.wingId, dz) - stage.getFloorY(dx - 0.16, state.wingId, dz);
+            var dogOnStairs = Math.abs(dogSlope) > 0.025;
+
+            if (dDist > 0.24) {
+              var stepD = Math.min(dDist, dogMaxSpd * dt), prevDX = dx;
+              var dogRes = stage.resolveWalkPos(state.wingId, dx, dz, dx + (ddx / dDist) * stepD, dz + (ddz / dDist) * stepD, { gateOpen: state.gateOpen, perchId: null, onRaft: false }, 0.24);
+              dx = dogRes.x; dz = dogRes.z; dy = stage.getFloorY(dx, state.wingId, dz);
+              dyaw = lerpAngle(dyaw, Math.atan2(ddx, ddz), Math.min(1, dt * 9.0));
+              if (dogOnStairs) {
+                // Full-IK anatomical stair climbing & rear-braced descent clips!
+                dogMode = ((dx - prevDX) * dogSlope) > 0 ? 'stairs_up' : 'stairs_down';
+              } else if (state.dogBehavior === 'sniff' || state.dogBehavior === 'clue') {
+                dogMode = 'sniff_walk';
+              } else {
+                dogMode = dogMaxSpd > 2.0 ? 'trot' : 'walk';
+              }
+            } else {
+              dy = stage.getFloorY(dx, state.wingId, dz);
+              if (ghostClose && state.dogTiredTimer <= 0) {
+                dogMode = 'alert_growl';
+                dyaw = lerpAngle(dyaw, Math.atan2(nearestGhost.x - dx, nearestGhost.z - dz), Math.min(1, dt * 8.0));
+              } else if (state.dogBehavior === 'sniff' || state.dogBehavior === 'clue') {
+                dogMode = 'sniff';
+              } else if (state.crouching) {
+                // Hero crouched behind cover -> shepherd sits quietly alongside!
+                dogMode = 'sit';
+                dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 4.5));
+              } else {
+                dogMode = 'idle';
+                dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 4.5));
+              }
+            }
           }
         }
       }
       dog.setLookAt(lookHead);
+      if ($btnDogSniff) {
+        var sniffNow = dogForceSniffTimer > 0 || state.dogBehavior === 'sniff' || state.dogBehavior === 'clue';
+        if ($btnDogSniff.getAttribute('aria-pressed') !== (sniffNow ? 'true' : 'false')) {
+          $btnDogSniff.setAttribute('aria-pressed', sniffNow ? 'true' : 'false');
+        }
+      }
     }
 
+    dogLastMode = dogMode;
     dog.group.position.set(dx, dy, dz);
-    dog.group.rotation.y = dyaw;
+    dog.group.rotation.set(0, dyaw, 0);
     dog.update(dt, dogMode);
 
     stage.update(dt, elapsed, state, lPos, state.hasLantern && state.lightOn, state.flashBurst, hx, hy, function () {
@@ -7383,7 +7572,107 @@ function startPrototype(opts) {
     },
     closeCrt: function () { closeCrtModal(); stepFrame(0.016); },
     triggerFlash: function () { state.flashCooldown = 0; triggerFlash(); stepFrame(0.016); },
-    dogClips: function () { return { bark: dog.hasClip('bark'), stairs_up: dog.hasClip('stairs_up'), stairs_down: dog.hasClip('stairs_down') }; },
+    dogClips: function () {
+      return {
+        bark: dog.hasClip('bark'),
+        sit: dog.hasClip('sit'),
+        sniff: dog.hasClip('sniff'),
+        sniff_walk: dog.hasClip('sniff_walk'),
+        jump: dog.hasClip('jump'),
+        jump_down: dog.hasClip('jump_down'),
+        stairs_up: dog.hasClip('stairs_up'),
+        stairs_down: dog.hasClip('stairs_down')
+      };
+    },
+    simDogSitAndSniff: function () {
+      enterRoomImmediate('kitchen', -2.60, 0.35, 1.50);
+      state.dogFollow = true;
+      toggleDog(); // Sit & Wait (V)!
+      for (var i = 0; i < 16; i++) stepFrame(0.05);
+      var sitMode = dogLastMode;
+      var sitFollow = state.dogFollow;
+      triggerDogSniff(); // Sniff Ground (G)!
+      dogSniffPauseTimer = 2.0; dogClueTarget = null;
+      for (var j = 0; j < 18; j++) stepFrame(0.05);
+      var sniffMode = dogLastMode;
+      return { sitMode: sitMode, sitFollow: sitFollow, sniffMode: sniffMode };
+    },
+    simDogObjectJump: function () {
+      // Hero climbs onto Kitchen Island -> Dog jumps up onto the island alongside Hero -> Hero drops -> Dog jumps down!
+      enterRoomImmediate('kitchen', -0.45, 0.95, 3.14);
+      dx = hx - 0.55; dz = 0.98; dy = 0;
+      state.dogFollow = true; dogForceSniffTimer = 0;
+      tryClimbOrDrop(); // Hero jumps onto kitchen_island
+      for (var i = 0; i < 24; i++) stepFrame(0.05);
+      var perchedHero = state.perchId;
+      var perchedDog = dogPerchId;
+      var dogYOnPerch = +dy.toFixed(2);
+      tryClimbOrDrop(); // Hero drops back to floor -> Dog leaps down with jump_down!
+      for (var j = 0; j < 26; j++) stepFrame(0.05);
+      return {
+        perchedHero: perchedHero,
+        perchedDog: perchedDog,
+        dogYOnPerch: dogYOnPerch,
+        dogLandedBack: dogPerchId === null && dy < 0.08
+      };
+    },
+    poseDogAudit: function (mode) {
+      // Deterministic visual framing for V10.1 screenshots (solid FG bench, Sit, Sniff, Object Jump, Anatomical Stairs Down/Up)
+      keys.left = keys.right = keys.up = keys.down = keys.run = false;
+      state.powered = true;
+      if (mode === 'fg_bench') {
+        enterRoomImmediate('carriage_house', 4.45, -0.15, -1.55);
+        dx = hx + 1.45; dz = 0.35; dy = 0; dyaw = -1.55;
+        state.dogFollow = false;
+        for (var i = 0; i < 14; i++) stepFrame(0.05);
+      } else if (mode === 'sit') {
+        enterRoomImmediate('carriage_house', -2.65, 0.65, 1.50);
+        dx = hx + 1.15; dz = 0.85; dy = 0; dyaw = -1.45;
+        state.dogFollow = false;
+        for (var i = 0; i < 20; i++) stepFrame(0.05);
+      } else if (mode === 'sniff') {
+        enterRoomImmediate('kitchen', -2.65, 0.85, 1.50);
+        dx = hx + 1.20; dz = 0.90; dy = 0; dyaw = 1.55;
+        state.dogFollow = true; dogForceSniffTimer = 6.0; dogClueTarget = null; dogSniffPauseTimer = 5.0;
+        for (var i = 0; i < 20; i++) stepFrame(0.05);
+      } else if (mode === 'jump_mid') {
+        enterRoomImmediate('kitchen', -0.40, 0.95, 3.14);
+        var kObs = stage.findObstacleById('service_wing', 'island');
+        state.perchId = 'island';
+        hx = kObs.x0 + 0.55; hy = kObs.topY; hz = (kObs.z0 + kObs.z1) * 0.5; hyaw = 1.55;
+        dx = kObs.x1 + 0.30; dy = 0; dz = kObs.z1 + 0.35; dyaw = -1.55;
+        state.dogFollow = true; dogForceSniffTimer = 0;
+        startDogJump(kObs.x1 - 0.50, kObs.topY, (kObs.z0 + kObs.z1) * 0.5, kObs.topY + 0.42, kObs.id, 'jump');
+        for (var i = 0; i < 6; i++) stepFrame(0.05); // Mid-leap!
+      } else if (mode === 'perched') {
+        enterRoomImmediate('kitchen', -0.40, 0.95, 3.14);
+        var kObs2 = stage.findObstacleById('service_wing', 'island');
+        state.perchId = 'island';
+        hx = kObs2.x0 + 0.58; hy = kObs2.topY; hz = (kObs2.z0 + kObs2.z1) * 0.5; hyaw = 1.50;
+        dogPerchId = 'island';
+        dx = kObs2.x1 - 0.55; dy = kObs2.topY; dz = (kObs2.z0 + kObs2.z1) * 0.5; dyaw = -1.50;
+        state.dogFollow = false;
+        for (var i = 0; i < 16; i++) stepFrame(0.05);
+      } else if (mode === 'stairs_down') {
+        state.gateOpen = true;
+        enterRoomImmediate('cellar_stairs', 0.85, 0.15, 1.57);
+        dx = hx - 1.15; dz = 0.15; dy = stage.getFloorY(dx, 'service_wing', dz); dyaw = 1.57;
+        state.dogFollow = true; dogForceSniffTimer = 0;
+        keys.right = true;
+        for (var i = 0; i < 14; i++) stepFrame(0.045);
+        keys.right = false;
+      } else if (mode === 'stairs_up') {
+        state.gateOpen = true;
+        enterRoomImmediate('cellar_stairs', -0.60, 0.15, -1.57);
+        dx = hx + 1.15; dz = 0.15; dy = stage.getFloorY(dx, 'service_wing', dz); dyaw = -1.57;
+        state.dogFollow = true; dogForceSniffTimer = 0;
+        keys.left = true;
+        for (var i = 0; i < 14; i++) stepFrame(0.045);
+        keys.left = false;
+      }
+      refreshToolUI();
+      return { mode: mode, dogMode: dogLastMode, dx: +dx.toFixed(2), dy: +dy.toFixed(2), dz: +dz.toFixed(2), dogPerchId: dogPerchId };
+    },
     heroReady: function () { return hero.ready(); },
     dogReady: function () { return dog.ready(); },
     ghostsReady: function () { return ghosts.every(function (g) { return g.inst.ready(); }); },
@@ -7415,7 +7704,7 @@ window.StillwaterSideScroller = { start: startPrototype };
   var BASE = '../';
   var BUNDLES = [
     ['assets/models/hero-glb.js', 'Hero 3D Rig (Stair Leans)', true],
-    ['assets/models/dog-glb.js', 'German Shepherd (Bark + Stairs)', true],
+    ['assets/models/dog-glb.js', 'German Shepherd (Sit, Sniff, Jump & Stairs)', true],
     ['cook-glb.js', 'Ghost Cook', false],
     ['housekeeper-glb.js', 'Ghost Housekeeper', false],
     ['butler-glb.js', 'Ghost Butler', false],
