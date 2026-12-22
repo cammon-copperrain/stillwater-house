@@ -3278,6 +3278,45 @@ function playSf90Ignition() {
   v8.start(now + 0.28); v8.stop(now + 2.0);
 }
 
+function playDoorCreak() {
+  if (!ctx || muted) return;
+  var now = ctx.currentTime;
+  // Crisp brass latch click
+  var lo = ctx.createOscillator(), lg = ctx.createGain();
+  lo.type = 'triangle';
+  lo.frequency.setValueAtTime(1100, now);
+  lo.frequency.exponentialRampToValueAtTime(280, now + 0.045);
+  lg.gain.setValueAtTime(0.06, now);
+  lg.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+  lo.connect(lg); lg.connect(masterGain);
+  lo.start(now); lo.stop(now + 0.06);
+  // Subtle wooden hinge creak bandpass sweep
+  var co = ctx.createOscillator(), bp = ctx.createBiquadFilter(), cg = ctx.createGain();
+  co.type = 'sawtooth';
+  co.frequency.setValueAtTime(180, now + 0.04);
+  co.frequency.linearRampToValueAtTime(310, now + 0.24);
+  co.frequency.linearRampToValueAtTime(140, now + 0.48);
+  bp.type = 'bandpass'; bp.frequency.setValueAtTime(260, now + 0.04); bp.Q.value = 5.5;
+  cg.gain.setValueAtTime(0.001, now + 0.04);
+  cg.gain.linearRampToValueAtTime(0.048, now + 0.14);
+  cg.gain.exponentialRampToValueAtTime(0.001, now + 0.50);
+  co.connect(bp); bp.connect(cg); cg.connect(masterGain);
+  co.start(now + 0.04); co.stop(now + 0.52);
+}
+
+function playLadderRung() {
+  if (!ctx || muted) return;
+  var now = ctx.currentTime;
+  var o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(215 + Math.random() * 28, now);
+  o.frequency.exponentialRampToValueAtTime(92, now + 0.065);
+  g.gain.setValueAtTime(0.095, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+  o.connect(g); g.connect(masterGain);
+  o.start(now); o.stop(now + 0.08);
+}
+
 window.StillwaterAudio = {
   unlock: unlock,
   setMuted: setMuted,
@@ -3304,6 +3343,8 @@ window.StillwaterAudio = {
   playEmptyClick: playEmptyClick,
   playDistantEchoBark: playDistantEchoBark,
   playSf90Ignition: playSf90Ignition,
+  playDoorCreak: playDoorCreak,
+  playLadderRung: playLadderRung,
   playTone: playTone
 };
 })();
@@ -4509,6 +4550,7 @@ function build(scene) {
 
   var props = {};
   var gatePivot = null, leverPivot = null, breakerLedMat = null, keySpark = null, matchGlint = null;
+  var doorPivots = [], backDoorPivots = [], safeDoorPivot = null, pendingDoorCreak = false;
   var mirrorClueMat = null, mirrorShadowMat = null, ledgerGlint = null, bellGlint = null, fuseGlint = null, vaultLedMat = null;
   var libraryClosedShell = null, libraryOpenShell = null, secretSpillLight = null;
   var tapeReels = [], bunkerLeds = [], crtGlowLight = null, pinballLight = null;
@@ -4533,13 +4575,73 @@ function build(scene) {
     wingGroups[wid] = wg;
     powerLightsByWing[wid] = [];
 
-    // 1. Matte-black cutaway wall dividers & diegetic doorway threshold spills
+    // 1. Matte-black cutaway wall dividers, hinged Victorian 3D doors & diegetic doorway threshold spills
+    function makeVictorianDoorTex() {
+      var c = document.createElement('canvas'); c.width = 256; c.height = 512;
+      var g = c.getContext('2d');
+      // Rich dark aged walnut base
+      var bg = g.createLinearGradient(0, 0, 256, 0);
+      bg.addColorStop(0.0, '#18100a'); bg.addColorStop(0.5, '#261910'); bg.addColorStop(1.0, '#140c08');
+      g.fillStyle = bg; g.fillRect(0, 0, 256, 512);
+      // Vertical wood-grain streaks
+      for (var i = 0; i < 140; i++) {
+        var gx = (i * 19) % 256;
+        g.fillStyle = (i % 2 === 0) ? 'rgba(8,4,2,0.22)' : 'rgba(64,42,26,0.12)';
+        g.fillRect(gx, 0, 1 + (i % 3), 512);
+      }
+      // 4 recessed Victorian molded panels (top tall pair + bottom shorter pair)
+      var panels = [
+        [28, 34, 88, 224], [140, 34, 88, 224],
+        [28, 294, 88, 168], [140, 294, 88, 168]
+      ];
+      panels.forEach(function (r) {
+        g.fillStyle = '#120b07'; g.fillRect(r[0], r[1], r[2], r[3]);
+        g.strokeStyle = 'rgba(10,6,3,0.92)'; g.lineWidth = 6; g.strokeRect(r[0] + 3, r[1] + 3, r[2] - 6, r[3] - 6);
+        g.strokeStyle = 'rgba(82,56,36,0.34)'; g.lineWidth = 2; g.strokeRect(r[0] + 10, r[1] + 10, r[2] - 20, r[3] - 20);
+        g.fillStyle = '#1e140d'; g.fillRect(r[0] + 12, r[1] + 12, r[2] - 24, r[3] - 24);
+      });
+      // Outer dark stile frame + bottom kickplate grime shadow
+      g.strokeStyle = 'rgba(6,4,2,0.85)'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 502);
+      var grime = g.createLinearGradient(0, 400, 0, 512);
+      grime.addColorStop(0, 'rgba(0,0,0,0)'); grime.addColorStop(1, 'rgba(4,6,8,0.68)');
+      g.fillStyle = grime; g.fillRect(0, 400, 256, 112);
+      var tx = new T.CanvasTexture(c);
+      tx.encoding = T.sRGBEncoding;
+      return tx;
+    }
+    var doorTex = makeVictorianDoorTex();
+    extraDisposables.push(doorTex);
+    var doorWoodMat = new T.MeshStandardMaterial({ map: doorTex, color: 0xb8a290, roughness: 0.82, metalness: 0.08 });
+    var doorTrimMat = new T.MeshStandardMaterial({ color: 0x130c08, roughness: 0.88 });
+    extraDisposables.push(doorWoodMat, doorTrimMat);
+
     (wdef.dividers || []).forEach(function (dv) {
       wg.add(makeCutawayWall(dv.wx, dv.floorY, dv.roomH, dv.doorHalfZ, dv.doorH, cutWallMat, !!dv.isCanal));
       var dSpill = new T.PointLight(dv.isCanal ? 0x6ea6c8 : 0x8bb6da, dv.isCanal ? 0.68 : 0.85, 5.2, 1.60);
       dSpill.position.set(dv.wx, dv.floorY + 1.35, 0.0);
       wg.add(dSpill);
       exitBeads.push({ light: dSpill, baseI: dSpill.intensity, phase: Math.random() * 6.28 });
+
+      // Hinged 4-panel Victorian door on interior/storm cutaway doorways (leave canal arches, barn archway, iron gate & blast door alone!)
+      if (!dv.isCanal && !dv.gated && !dv.blastGated && Math.abs(dv.wx - (-21.60)) > 0.25) {
+        var dw = dv.doorHalfZ * 1.82;
+        var dh = Math.min(2.46, dv.doorH - 0.08);
+        var dp = new T.Group();
+        dp.position.set(dv.wx, dv.floorY, -dv.doorHalfZ + 0.06);
+        var leaf = new T.Mesh(new T.BoxGeometry(0.065, dh, dw), doorWoodMat);
+        leaf.position.set(0, dh * 0.5, dw * 0.5);
+        leaf.castShadow = true; leaf.receiveShadow = true;
+        dp.add(leaf);
+        // Brass lever/knob on both faces
+        [-0.065, 0.065].forEach(function (kx) {
+          var knob = new T.Mesh(new T.SphereGeometry(0.036, 10, 10), brassMat);
+          knob.position.set(kx, 1.02, dw - 0.14);
+          dp.add(knob);
+        });
+        dp.rotation.y = 0.26;
+        wg.add(dp);
+        doorPivots.push({ wingId: wid, wx: dv.wx, floorY: dv.floorY, pivot: dp, curYaw: 0.26, isOpen: false });
+      }
     });
 
     // 2. Build each room's 3D Camera-Projected Box + Upright Foreground Cutouts
@@ -4653,6 +4755,21 @@ function build(scene) {
         spillLight.position.set(ox + bd.lx, oy + 1.25, bd.z + 0.35);
         wg.add(spillLight);
         exitBeads.push({ light: spillLight, baseI: 0.95, phase: Math.random() * 6.28 });
+
+        // Hinged dark-walnut back-wall wing door leaf (non-secret doors swing open before crossfade!)
+        if (!bd.requiresSecret) {
+          var bdp = new T.Group();
+          bdp.position.set(ox + bd.lx - 0.57, oy, bd.z - 0.05);
+          var bLeaf = new T.Mesh(new T.BoxGeometry(1.14, 2.28, 0.06), doorWoodMat);
+          bLeaf.position.set(0.57, 1.14, 0);
+          bLeaf.castShadow = true; bLeaf.receiveShadow = true;
+          var bKnob = new T.Mesh(new T.SphereGeometry(0.036, 10, 10), brassMat);
+          bKnob.position.set(0.98, 1.00, 0.06);
+          bdp.add(bLeaf, bKnob);
+          bdp.rotation.y = -0.58;
+          wg.add(bdp);
+          backDoorPivots.push({ roomId: rid, wingId: wid, lx: bd.lx, pivot: bdp, curYaw: -0.58, openTimer: 0 });
+        }
       });
     });
   });
@@ -4746,12 +4863,26 @@ function build(scene) {
   fuseProp.add(fuseCyl, fuseCapL, fuseCapR, fuseGlint);
   svcG.add(fuseProp); props.fuse = fuseProp;
 
-  // 3. Power Vault 4-2-0 Safe Status LED + Master Breaker Knife Switch (power_vault ox = 83.00)
+  // 3. Power Vault 4-2-0 Safe Status LED + Hinged Riveted Steel Safe Door + Master Breaker Knife Switch (power_vault ox = 83.00)
   var pvOx = ROOM_DEFS.power_vault.ox;
   vaultLedMat = new T.MeshBasicMaterial({ color: 0xff5a36 });
   var vaultLed = new T.Mesh(new T.SphereGeometry(0.052, 10, 10), vaultLedMat);
   vaultLed.position.set(pvOx + 2.35, bOy + 2.30, -2.35);
   svcG.add(vaultLed);
+
+  var safeSteelMat = new T.MeshStandardMaterial({ color: 0x262d31, metalness: 0.78, roughness: 0.42 });
+  extraDisposables.push(safeSteelMat);
+  safeDoorPivot = new T.Group();
+  safeDoorPivot.position.set(pvOx + 1.72, bOy, -2.26);
+  var sSlab = new T.Mesh(new T.BoxGeometry(1.26, 2.02, 0.12), safeSteelMat);
+  sSlab.position.set(0.63, 1.01, 0); sSlab.castShadow = true; sSlab.receiveShadow = true;
+  var sWheel = new T.Mesh(new T.TorusGeometry(0.18, 0.025, 8, 18), brassMat);
+  sWheel.position.set(0.76, 1.08, 0.09);
+  var sSpoke1 = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.36, 8), brassMat);
+  sSpoke1.position.set(0.76, 1.08, 0.09);
+  var sSpoke2 = sSpoke1.clone(); sSpoke2.rotation.z = Math.PI / 2;
+  safeDoorPivot.add(sSlab, sWheel, sSpoke1, sSpoke2);
+  svcG.add(safeDoorPivot);
 
   var breakerGroup = new T.Group();
   breakerGroup.position.set(pvOx + 5.65, bOy + 1.45, -2.28);
@@ -5704,6 +5835,34 @@ function build(scene) {
     if (vaultLedMat) {
       vaultLedMat.color.setHex(state.safeOpen ? 0x66ff99 : 0xff5a36);
     }
+    if (safeDoorPivot) {
+      var targetSafeYaw = state.safeOpen ? -1.52 : 0.0;
+      safeDoorPivot.rotation.y += (targetSafeYaw - safeDoorPivot.rotation.y) * Math.min(1, dt * 4.2);
+    }
+
+    // Hinged Victorian cutaway doors swing smoothly open as Hero approaches!
+    for (var di2 = 0; di2 < doorPivots.length; di2++) {
+      var dpObj = doorPivots[di2];
+      var nearD = (dpObj.wingId === activeWingId) && (Math.abs(heroX - dpObj.wx) < 2.25) && (Math.abs(heroY - dpObj.floorY) < 1.35);
+      var wantYaw = nearD ? ((heroX < dpObj.wx) ? 1.48 : -1.48) : (dpObj.curYaw >= 0 ? 0.26 : -0.26);
+      if (nearD && !dpObj.isOpen) {
+        dpObj.isOpen = true;
+        pendingDoorCreak = true;
+      } else if (!nearD && dpObj.isOpen) {
+        dpObj.isOpen = false;
+      }
+      dpObj.curYaw += (wantYaw - dpObj.curYaw) * Math.min(1, dt * 5.2);
+      dpObj.pivot.rotation.y = dpObj.curYaw;
+    }
+
+    // Hinged back-wall wing doors swing open before wing transition fade!
+    for (var bdi = 0; bdi < backDoorPivots.length; bdi++) {
+      var bdpObj = backDoorPivots[bdi];
+      if (bdpObj.openTimer > 0) bdpObj.openTimer = Math.max(0, bdpObj.openTimer - dt);
+      var wantBYaw = bdpObj.openTimer > 0 ? -1.48 : -0.58;
+      bdpObj.curYaw += (wantBYaw - bdpObj.curYaw) * Math.min(1, dt * 6.5);
+      bdpObj.pivot.rotation.y = bdpObj.curYaw;
+    }
 
     // Secret Library Bookcase Swap + Bronze Bust Rotation + Green Bunker Light Spill!
     if (libraryClosedShell && libraryOpenShell) {
@@ -5866,6 +6025,24 @@ function build(scene) {
     triggerLightningNow: triggerLightningNow,
     getLightningPulse: function () { return currentLightningPulse; },
     isLightningEchoVisible: function () { return !!(lightningEcho && lightningEcho.visible); },
+    openBackDoor: function (roomId, bdLx) {
+      for (var i = 0; i < backDoorPivots.length; i++) {
+        var b = backDoorPivots[i];
+        if (b.roomId === roomId && Math.abs(b.lx - bdLx) < 0.6) { b.openTimer = 1.4; return true; }
+      }
+      return false;
+    },
+    consumeDoorCreak: function () {
+      if (pendingDoorCreak) { pendingDoorCreak = false; return true; }
+      return false;
+    },
+    getDoorStates: function () {
+      return {
+        cutaway: doorPivots.map(function (d) { return { wingId: d.wingId, wx: d.wx, yaw: +d.curYaw.toFixed(2), open: d.isOpen }; }),
+        back: backDoorPivots.map(function (b) { return { roomId: b.roomId, lx: b.lx, yaw: +b.curYaw.toFixed(2), timer: +b.openTimer.toFixed(2) }; }),
+        safeYaw: safeDoorPivot ? +safeDoorPivot.rotation.y.toFixed(2) : 0
+      };
+    },
     pushables: pushables,
     plates: plates,
     getPushableById: function (id) {
@@ -6201,6 +6378,23 @@ function startPrototype(opts) {
   var heroIdleTimer = 0, dogSniffTarget = null, dogSniffSfxCd = 0;
   var dogClueTarget = null, dogClueBarkedId = '', dogClueBarkCd = 0, dogExcitedBarkCd = 0;
   var dogPerchId = null, dogJumpArc = null, dogSniffPauseTimer = 0, dogForceSniffTimer = 0, dogLastMode = 'idle';
+  var heroTwoHanded = false, heroOneShotTimer = 0, pendingTrunkShoveTimer = 0, heroLastMode = 'idle', heroRateCur = 1.0;
+
+  function playHeroAction(clip, dur) {
+    heroOneShotTimer = Math.max(heroOneShotTimer, dur || 0.90);
+    syncHeroTwoHanded(true);
+    hero.playOnce(clip);
+  }
+  function syncHeroTwoHanded(wantTwo) {
+    if (wantTwo && !heroTwoHanded) {
+      heroTwoHanded = true;
+      hero.setItem('empty');
+    } else if (!wantTwo && heroTwoHanded) {
+      heroTwoHanded = false;
+      hero.setItem(state.hasLantern ? 'lantern' : 'empty');
+      hero.setLightOn(!!(state.hasLantern && state.lightOn));
+    }
+  }
 
   var camPos = new T.Vector3(0.0, 2.52, 11.40);
   var camLook = new T.Vector3(0.0, 1.48, -0.35);
@@ -6598,9 +6792,17 @@ function startPrototype(opts) {
     updateRoomHeader(rid);
   }
 
-  function transitionToWingRoom(rid, localX, sz, syaw, customMsg) {
+  function transitionToWingRoom(rid, localX, sz, syaw, customMsg, doorInfo) {
     if (fadeState || !stage.rooms[rid]) return;
     walkClickTarget = null;
+    if (doorInfo && !doorInfo.requiresSecret) {
+      hyaw = Math.PI;
+      stage.openBackDoor(state.roomId, doorInfo.lx);
+      playHeroAction('open_door', 0.85);
+      if (audio) audio.playDoorCreak();
+      fadeState = { phase: 'door_open', t: 0, dur: 0.46, targetRoom: rid, spawnLX: localX, spawnZ: sz, spawnYaw: syaw, msg: customMsg || '' };
+      return;
+    }
     if (audio) audio.playFootstep('wood', false);
     fadeState = { phase: 'out', t: 0, dur: 0.22, targetRoom: rid, spawnLX: localX, spawnZ: sz, spawnYaw: syaw, msg: customMsg || '' };
   }
@@ -7459,10 +7661,30 @@ function startPrototype(opts) {
     }
   }
 
-  function startJumpArc(tx, ty, tz, peak, targetPerch, clipName) {
-    jumpArc = { t: 0, dur: 0.42, x0: hx, y0: hy, z0: hz, x1: tx, y1: ty, z1: tz, peak: peak, targetPerch: targetPerch };
+  function startJumpArc(tx, ty, tz, peak, targetPerch, clipName, kind) {
+    var k = kind || 'mantle_up';
+    var dur = (k === 'ladder_up' || k === 'ladder_down') ? 1.45 : (k === 'climb_down' ? 0.98 : 1.35);
+    jumpArc = {
+      t: 0, dur: dur, kind: k,
+      x0: hx, y0: hy, z0: hz,
+      x1: tx, y1: ty, z1: tz,
+      peak: peak, targetPerch: targetPerch,
+      lastRung: 0, landSfxPlayed: false
+    };
     state.crouching = false; walkClickTarget = null;
-    hero.playOnce(clipName || 'jump'); if (audio) audio.playFootstep('wood', true);
+    syncHeroTwoHanded(true);
+    if (k === 'ladder_up' || k === 'ladder_down') {
+      hyaw = Math.PI;
+      heroRateCur = (k === 'ladder_up') ? 1.05 : -0.95;
+      hero.setRate(heroRateCur);
+      hero.cancelOnce();
+    } else {
+      if (Math.hypot(tx - hx, tz - hz) > 0.06) hyaw = Math.atan2(tx - hx, tz - hz);
+      heroRateCur = 1.0;
+      hero.setRate(1.0);
+      hero.playOnce(clipName || (k === 'climb_down' ? 'climb_down' : 'climb_up'));
+      if (audio) audio.playFootstep('wood', false);
+    }
     refreshToolUI();
   }
 
@@ -7471,22 +7693,25 @@ function startPrototype(opts) {
     if (state.perchId) {
       var pb = stage.findObstacleById(state.wingId, state.perchId);
       if (!pb) { state.perchId = null; return false; }
+      var isLad = (pb.id === 'push_library_ladder');
       var fx = Math.sin(hyaw), fz = Math.cos(hyaw);
-      var dropX = hx + fx * 0.72, dropZ = hz + fz * 0.72;
-      if (dropX >= pb.x0 - 0.12 && dropX <= pb.x1 + 0.12 && dropZ >= pb.z0 - 0.12 && dropZ <= pb.z1 + 0.12) {
+      var dropX = isLad ? hx : (hx + fx * 0.72);
+      var dropZ = isLad ? (pb.z1 + 0.42) : (hz + fz * 0.72);
+      if (!isLad && dropX >= pb.x0 - 0.12 && dropX <= pb.x1 + 0.12 && dropZ >= pb.z0 - 0.12 && dropZ <= pb.z1 + 0.12) {
         if (Math.abs(fz) >= Math.abs(fx)) dropZ = fz >= 0 ? (pb.z1 + 0.36) : (pb.z0 - 0.36);
         else dropX = fx >= 0 ? (pb.x1 + 0.36) : (pb.x0 - 0.36);
       }
       var res = stage.resolveWalkPos(state.wingId, hx, hz, dropX, dropZ, { gateOpen: state.gateOpen, perchId: null, onRaft: false }, 0.28);
       var landY = stage.getFloorY(res.x, state.wingId, res.z);
-      startJumpArc(res.x, landY, res.z, Math.max(hy + 0.28, landY + 0.65), null, 'jump');
+      startJumpArc(res.x, landY, res.z, Math.max(hy, landY), null, isLad ? 'ladder_climb' : 'climb_down', isLad ? 'ladder_down' : 'climb_down');
       return true;
     }
     var perch = stage.findNearbyPerch(state.wingId, hx, hz, hy, state.perchId);
     if (perch) {
+      var isLadUp = (perch.id === 'push_library_ladder');
       var tx = Math.max(perch.x0 + 0.28, Math.min(perch.x1 - 0.28, hx));
       var tz = (perch.z0 + perch.z1) * 0.5;
-      startJumpArc(tx, perch.topY, tz, perch.topY + 0.34, perch.id, (perch.topY - hy) > 0.6 ? 'climb_up' : 'jump');
+      startJumpArc(tx, perch.topY, tz, perch.topY, perch.id, isLadUp ? 'ladder_climb' : 'climb_up', isLadUp ? 'ladder_up' : 'mantle_up');
       return true;
     }
     return false;
@@ -7774,13 +7999,15 @@ function startPrototype(opts) {
 
     if (act.id === 'grab_push') {
       state.grabbedPushableId = act.pushId;
+      syncHeroTwoHanded(true);
       var gpObj = stage.getPushableById(act.pushId);
       if (audio) audio.playFootstep('wood', false);
-      if (gpObj) say('Gripping ' + gpObj.label + ' — hold A/D to slide it along the floor! Press E to release.', 4.0);
+      if (gpObj) say('Gripping ' + gpObj.label + ' — hold A/D to push/pull! Press E to release.', 4.0);
       refreshToolUI(); return;
     }
     if (act.id === 'release_push') {
       state.grabbedPushableId = null;
+      syncHeroTwoHanded(false);
       if (audio) audio.playFootstep('wood', false);
       refreshToolUI(); return;
     }
@@ -7788,7 +8015,7 @@ function startPrototype(opts) {
       state.ballastPlateId = act.plateId;
       state.ballastPlaced = true;
       var plObj = stage.plates.find(function (p) { return p.id === act.plateId; });
-      hero.playOnce('use_tool');
+      playHeroAction('kneel_place', 0.90);
       if (audio) audio.playPlateClick();
       say('Set the Iron Ballast Weight onto ' + (plObj ? plObj.label : 'the brass plate') + '! It stays weighted down while you work.', 5.4);
       if (state.started && !opts.autoStart) saveGame(true);
@@ -7798,7 +8025,7 @@ function startPrototype(opts) {
       state.ballastPlateId = '';
       state.ballastPlaced = false;
       state.equippedItem = 'ballast';
-      hero.playOnce('pick_up');
+      playHeroAction('kneel_place', 0.90);
       if (audio) audio.playTone('pickup');
       say('Picked up the Iron Ballast Weight — placed back on deck.', 4.0);
       if (state.started && !opts.autoStart) saveGame(true);
@@ -7830,13 +8057,13 @@ function startPrototype(opts) {
       var order = ['service_wing', 'rear_wing', 'front_wing', 'bunker_wing'];
       var curI = order.indexOf(state.activePowerWing);
       var nxt = order[(curI + 1) % order.length];
-      hero.playOnce('use_tool');
+      playHeroAction('pull_lever', 0.85);
       routeWingPower(nxt, false);
       if (state.started && !opts.autoStart) saveGame(true);
       return;
     }
     if (act.id === 'bunker_lever') {
-      hero.playOnce('use_tool');
+      playHeroAction('pull_lever', 0.85);
       routeWingPower(isWingPowered('bunker_wing') ? 'front_wing' : 'bunker_wing', false);
       if (state.started && !opts.autoStart) saveGame(true);
       return;
@@ -7847,7 +8074,7 @@ function startPrototype(opts) {
         say('Safety interlock active! Command your German Shepherd to Sit & Wait (V) on the brass floor plate left of the core!', 6.2);
         return;
       }
-      hero.playOnce('use_tool');
+      playHeroAction('pull_lever', 0.85);
       showEnding('purge');
       return;
     }
@@ -7857,7 +8084,7 @@ function startPrototype(opts) {
       return;
     }
     if (act.id === 'breaker') {
-      hero.playOnce('use_tool');
+      playHeroAction('pull_lever', 0.85);
       state.gridOnline = true;
       routeWingPower('service_wing', false);
       addJournalNote('grid_on', '100A Ceramic Fuse installed! Generator powers one wing at a time — use Sub-Panel B or Bunker Lever to route.');
@@ -7867,14 +8094,14 @@ function startPrototype(opts) {
 
     if (act.id === 'back_door') {
       var bd = act.door;
-      if (bd.targetRoom) transitionToWingRoom(bd.targetRoom, bd.spawnLX, bd.spawnZ, bd.spawnYaw);
+      if (bd.targetRoom) transitionToWingRoom(bd.targetRoom, bd.spawnLX, bd.spawnZ, bd.spawnYaw, '', bd);
       else if (bd.comingSoon) say(bd.comingSoon, 5.5);
       return;
     }
 
     if (act.id === 'matches') {
       state.hasMatches = true; stage.props.matches.visible = false;
-      hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+      playHeroAction('kneel_place', 0.85); if (audio) audio.playTone('pickup');
       if (state.hasLantern && !state.lightOn) { state.lightOn = true; hero.setLightOn(true); say('Match flares cleanly. Warm lantern light sweeps across the mudroom damask.', 5.5); }
       else say('Dry parlor matches—use them to light the brass lantern on the back walnut table.', 4.8);
     } else if (act.id === 'lantern') {
@@ -7884,7 +8111,7 @@ function startPrototype(opts) {
       else { state.lightOn = false; hero.setLightOn(false); say('Cold brass lantern. Grab the matches on the boot bench under the window.', 5.0); }
     } else if (act.id === 'camera') {
       state.hasCamera = true; state.flashBulbs = 3; stage.props.camera.visible = false;
-      hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+      playHeroAction('kneel_place', 0.85); if (audio) audio.playTone('pickup');
       say('1890s magnesium press flash camera (F) loaded with 3 bulbs! Find spare bulb packs scattered through the house.', 6.6);
       if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'bulb_pack') {
@@ -7904,13 +8131,14 @@ function startPrototype(opts) {
       if (audio) audio.playTone('gate');
       say('Padlocked iron gate down to the flooded undercraft. Sneak behind the kitchen island to check the cast-iron stove.', 5.5);
     } else if (act.id === 'gate') {
-      state.gateOpen = true; hero.playOnce('use_tool'); if (audio) audio.playTone('gate');
+      state.gateOpen = true; playHeroAction('open_door', 0.85); if (audio) audio.playDoorCreak();
       say('The rusty padlock gives way! Walk straight right down the Victorian cellar stairs into the 64-meter flooded cavern.', 6.2);
       if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'push_trunk') {
-      state.trunkState = 'falling'; state.trunkVX = 2.75; state.trunkVY = 0.72; state.trunkVZ = 0.0;
-      hero.playOnce('use_tool'); if (audio) audio.playTone('gate');
-      say('You heave the oak steamer trunk off the cistern pier—', 3.5);
+      hyaw = Math.PI * 0.5;
+      playHeroAction('push_shove', 0.98);
+      pendingTrunkShoveTimer = 0.44;
+      say('You brace your palms against the oak steamer trunk and heave—', 3.5);
     } else if (act.id === 'board_raft') {
       state.onRaft = true; state.crouching = false;
       hx = state.trunkX - 0.14; hz = state.trunkZ; hvx = 0; hvz = 0;
@@ -8048,7 +8276,9 @@ function startPrototype(opts) {
         state.punchCards[pcd.id] = true;
         if (stage.props.punchCards && stage.props.punchCards[pcd.id]) stage.props.punchCards[pcd.id].visible = false;
         state.equippedItem = pcd.id; // Put newly found punch card right on deck!
-        hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+        if (pcd.id === 'card_02') hero.playOnce('pick_up');
+        else playHeroAction('kneel_place', 0.85);
+        if (audio) audio.playTone('pickup');
         addJournalNote('got_' + pcd.id, 'Collected IBM ' + pcd.shortName + ' — bring to the Mainframe Punch-Card Reader.');
         say('Collected IBM ' + pcd.shortName + '! Placed on deck — carry it to the Mainframe Punch-Card Reader and press U to decode on the CRT.', 6.8);
         if (state.started && !opts.autoStart) saveGame(true);
@@ -8171,11 +8401,26 @@ function startPrototype(opts) {
     if (exitGraceTimer > 0) exitGraceTimer = Math.max(0, exitGraceTimer - dt);
     if (state.cardReadingTimer > 0) state.cardReadingTimer = Math.max(0, state.cardReadingTimer - dt);
     if (state.mirrorFlashTimer > 0) state.mirrorFlashTimer = Math.max(0, state.mirrorFlashTimer - dt);
+    if (heroOneShotTimer > 0) {
+      heroOneShotTimer = Math.max(0, heroOneShotTimer - dt);
+      if (heroOneShotTimer === 0 && !state.grabbedPushableId && !jumpArc) syncHeroTwoHanded(false);
+    }
+    if (pendingTrunkShoveTimer > 0) {
+      pendingTrunkShoveTimer = Math.max(0, pendingTrunkShoveTimer - dt);
+      if (pendingTrunkShoveTimer === 0 && state.trunkState === 'pier') {
+        state.trunkState = 'falling'; state.trunkVX = 2.75; state.trunkVY = 0.72; state.trunkVZ = 0.0;
+        if (audio) audio.playTone('gate');
+      }
+    }
 
     if (fadeState) {
       fadeState.t += dt;
       var frac = Math.min(1, fadeState.t / fadeState.dur);
-      if (fadeState.phase === 'out') {
+      if (fadeState.phase === 'door_open') {
+        if (frac >= 1) {
+          fadeState.phase = 'out'; fadeState.t = 0; fadeState.dur = 0.22;
+        }
+      } else if (fadeState.phase === 'out') {
         if ($fade) $fade.style.opacity = frac.toFixed(3);
         if (frac >= 1) {
           enterRoomImmediate(fadeState.targetRoom, fadeState.spawnLX, fadeState.spawnZ, fadeState.spawnYaw);
@@ -8235,18 +8480,81 @@ function startPrototype(opts) {
 
     if (jumpArc) {
       jumpArc.t += dt;
-      var f = Math.min(1, jumpArc.t / jumpArc.dur), ease = f * f * (3 - 2 * f);
-      hx = jumpArc.x0 + (jumpArc.x1 - jumpArc.x0) * ease;
-      hz = jumpArc.z0 + (jumpArc.z1 - jumpArc.z0) * ease;
-      var baseY = jumpArc.y0 + (jumpArc.y1 - jumpArc.y0) * ease;
-      hy = baseY + Math.sin(f * Math.PI) * Math.max(0.22, jumpArc.peak - Math.max(jumpArc.y0, jumpArc.y1));
-      if (Math.hypot(jumpArc.x1 - jumpArc.x0, jumpArc.z1 - jumpArc.z0) > 0.08) {
-        hyaw = lerpAngle(hyaw, Math.atan2(jumpArc.x1 - jumpArc.x0, jumpArc.z1 - jumpArc.z0), Math.min(1, dt * 14));
+      var f = Math.min(1, jumpArc.t / jumpArc.dur);
+      var k = jumpArc.kind || 'mantle_up';
+      if (k === 'mantle_up') {
+        // Staged hands-first mantle (ZERO upward floating overshoot above y1!)
+        var hFrac = f < 0.28 ? (f / 0.28) * 0.12 : (f < 0.72 ? (0.12 + ((f - 0.28) / 0.44) * 0.88) : 1.0);
+        var yFrac = f < 0.28 ? 0.0 : (f < 0.68 ? ((f - 0.28) / 0.40) : 1.0);
+        yFrac = yFrac * yFrac * (3 - 2 * yFrac);
+        hx = jumpArc.x0 + (jumpArc.x1 - jumpArc.x0) * hFrac;
+        hz = jumpArc.z0 + (jumpArc.z1 - jumpArc.z0) * hFrac;
+        hy = jumpArc.y0 + (jumpArc.y1 - jumpArc.y0) * yFrac;
+        heroMode = 'climb_up';
+      } else if (k === 'climb_down') {
+        // Controlled edge step-down (ZERO upward floating arc!)
+        var hD = f < 0.30 ? (f / 0.30) * 0.25 : (f < 0.68 ? (0.25 + ((f - 0.30) / 0.38) * 0.75) : 1.0);
+        var gU = f < 0.30 ? 0.0 : (f < 0.68 ? ((f - 0.30) / 0.38) : 1.0);
+        var gFrac = gU * gU; // gravity acceleration
+        hx = jumpArc.x0 + (jumpArc.x1 - jumpArc.x0) * hD;
+        hz = jumpArc.z0 + (jumpArc.z1 - jumpArc.z0) * hD;
+        hy = jumpArc.y0 + (jumpArc.y1 - jumpArc.y0) * gFrac;
+        if (f >= 0.66 && !jumpArc.landSfxPlayed) {
+          jumpArc.landSfxPlayed = true;
+          if (audio) audio.playFootstep('wood', false);
+        }
+        heroMode = 'climb_down';
+      } else {
+        // Alternating rung-by-rung ladder climb with 6 discrete rung pulses & walnut knock SFX!
+        var uL = f;
+        var rungPulse = uL + 0.025 * Math.sin(uL * 6.0 * Math.PI * 2.0);
+        rungPulse = Math.max(0.0, Math.min(1.0, rungPulse));
+        hx = jumpArc.x0 + (jumpArc.x1 - jumpArc.x0) * uL;
+        hz = jumpArc.z0 + (jumpArc.z1 - jumpArc.z0) * uL;
+        hy = jumpArc.y0 + (jumpArc.y1 - jumpArc.y0) * rungPulse;
+        hyaw = Math.PI;
+        var rungIdx = Math.floor(uL * 6.0);
+        if (rungIdx > jumpArc.lastRung && rungIdx <= 6) {
+          jumpArc.lastRung = rungIdx;
+          if (audio) audio.playLadderRung();
+        }
+        heroMode = 'ladder_climb';
       }
-      heroMode = 'jump';
       if (f >= 1) {
         hx = jumpArc.x1; hy = jumpArc.y1; hz = jumpArc.z1; state.perchId = jumpArc.targetPerch; jumpArc = null;
+        heroRateCur = 1.0; hero.setRate(1.0);
+        if (heroOneShotTimer <= 0 && !state.grabbedPushableId) syncHeroTwoHanded(false);
         if (audio) audio.playFootstep('wood', false);
+      }
+    } else if (state.grabbedPushableId) {
+      // Locked bent-over two-handed push/pull stance on movable props!
+      var gpLock = stage.getPushableById(state.grabbedPushableId);
+      if (!gpLock || gpLock.wingId !== state.wingId || Math.hypot(hx - gpLock.wx, hz - gpLock.z) > 2.2) {
+        state.grabbedPushableId = null;
+        syncHeroTwoHanded(false);
+      } else {
+        var sideSign = hx < gpLock.wx ? -1 : 1;
+        var wantYaw = sideSign < 0 ? (Math.PI * 0.5) : (-Math.PI * 0.5);
+        hyaw = lerpAngle(hyaw, wantYaw, Math.min(1, dt * 14.0));
+        hz += (gpLock.z - hz) * Math.min(1, dt * 10.0);
+        var prevPWX = gpLock.wx;
+        var sliding = Math.abs(inX) > 0.12;
+        if (sliding) {
+          var sAmt = inX * 1.15 * dt;
+          stage.movePushable(gpLock.id, gpLock.wx + sAmt);
+          state.pushablePos[gpLock.id] = gpLock.wx;
+          stepTimer -= dt;
+          if (stepTimer <= 0 && Math.abs(gpLock.wx - prevPWX) > 0.001) {
+            stepTimer = 0.42;
+            if (audio) audio.playFootstep(rd.surface || 'wood', false);
+          }
+        }
+        hx = gpLock.wx + sideSign * (gpLock.w * 0.5 + 0.36);
+        hy = stage.getFloorY(hx, state.wingId, hz);
+        hvx = 0; hvz = 0;
+        if (!sliding) heroMode = 'push_idle';
+        else heroMode = ((gpLock.wx - hx) * inX > 0) ? 'push_walk' : 'pull_walk';
+        heroIdleTimer = 0;
       }
     } else if (state.onRaft && rd.isCavern) {
       // 2D Continuous Raft Paddling across ALL 64 meters of flooded basement caverns!
@@ -8335,18 +8643,27 @@ function startPrototype(opts) {
       var heroSlope = stage.getFloorY(hx + 0.15, state.wingId, hz) - stage.getFloorY(hx - 0.15, state.wingId, hz);
       var onStairSlope = !pbObj && Math.abs(heroSlope) > 0.03;
       if (spd > 0.14) {
-        if (onStairSlope) heroMode = (hvx * heroSlope) > 0 ? 'stairs_up' : 'stairs_down';
-        else if (state.crouching) heroMode = 'sneak';
-        else heroMode = (isSprinting && spd > 2.20) ? 'run' : 'walk';
+        if (onStairSlope) {
+          heroMode = (hvx * heroSlope) > 0 ? 'stairs_up' : 'stairs_down';
+          var stRate = Math.max(0.75, Math.min(1.45, spd / 0.92));
+          if (Math.abs(heroRateCur - stRate) > 0.04) { heroRateCur = stRate; hero.setRate(stRate); }
+          // Subtle tread-by-tread stair pulse so feet step onto risers rather than gliding flat
+          hy += Math.abs(Math.sin(elapsed * 6.5 * stRate)) * 0.018;
+        } else {
+          if (Math.abs(heroRateCur - 1.0) > 0.02) { heroRateCur = 1.0; hero.setRate(1.0); }
+          if (state.crouching) heroMode = 'sneak';
+          else heroMode = (isSprinting && spd > 2.20) ? 'run' : 'walk';
+        }
 
         heroNoiseRadius = state.crouching ? 0.0 : (isSprinting ? 6.6 : 2.8);
-        stepTimer -= dt * (isSprinting ? 1.55 : (state.crouching ? 0.72 : 1.0));
+        stepTimer -= dt * (isSprinting ? 1.55 : (state.crouching ? 0.72 : (onStairSlope ? 1.28 : 1.0)));
         if (stepTimer <= 0) {
-          stepTimer = 0.44;
+          stepTimer = onStairSlope ? 0.34 : 0.44;
           if (!state.crouching && audio) audio.playFootstep(pbObj ? 'wood' : rd.surface, isSprinting);
         }
         heroIdleTimer = 0; dogClueTarget = null; dogSniffTarget = null;
       } else {
+        if (Math.abs(heroRateCur - 1.0) > 0.02) { heroRateCur = 1.0; hero.setRate(1.0); }
         heroMode = state.crouching ? 'freeze' : 'idle';
         if (state.started && !fadeState) heroIdleTimer += dt;
       }
@@ -8364,7 +8681,7 @@ function startPrototype(opts) {
             nearAnyBack = true; backDoorPushTimer += dt;
             if (backDoorPushTimer > 0.16) {
               backDoorPushTimer = 0;
-              transitionToWingRoom(bd.targetRoom, bd.spawnLX, bd.spawnZ, bd.spawnYaw);
+              transitionToWingRoom(bd.targetRoom, bd.spawnLX, bd.spawnZ, bd.spawnYaw, '', bd);
               break;
             }
           }
@@ -8434,6 +8751,7 @@ function startPrototype(opts) {
     hero.group.scale.set(HERO_SCALE, HERO_SCALE * crouchScaleY, HERO_SCALE);
     hero.group.position.set(hx, hy + crouchSinkY, hz);
     hero.group.rotation.y = hyaw;
+    heroLastMode = heroMode;
     hero.update(dt, heroMode);
 
     if (state.barkTimer > 0) state.barkTimer = Math.max(0, state.barkTimer - dt);
@@ -8448,8 +8766,13 @@ function startPrototype(opts) {
     var lPos = hero.getItemWorldPos();
     if (state.hasLantern && state.lightOn) {
       var flk = 1.0 + 0.08 * Math.sin(elapsed * 19.0) + 0.04 * Math.cos(elapsed * 31.0);
-      lanternBounce.position.set(lPos.x + Math.sin(hyaw) * 0.35, Math.max(hy + 0.78, lPos.y), lPos.z + Math.cos(hyaw) * 0.35 + 0.25);
-      lanternBounce.intensity = 3.15 * flk;
+      if (heroTwoHanded) {
+        lanternBounce.position.set(hx + Math.sin(hyaw) * 0.25, hy + 0.92, hz + Math.cos(hyaw) * 0.25 + 0.25);
+        lanternBounce.intensity = 2.20 * flk;
+      } else {
+        lanternBounce.position.set(lPos.x + Math.sin(hyaw) * 0.35, Math.max(hy + 0.78, lPos.y), lPos.z + Math.cos(hyaw) * 0.35 + 0.25);
+        lanternBounce.intensity = 3.15 * flk;
+      }
     } else lanternBounce.intensity = 0;
 
     if (state.flashCooldown > 0) {
@@ -8486,22 +8809,7 @@ function startPrototype(opts) {
       });
     }
 
-    // Grabbed movable Pushable Object sliding along X track with Hero!
-    if (state.grabbedPushableId) {
-      var gpMove = stage.getPushableById(state.grabbedPushableId);
-      if (!gpMove || gpMove.wingId !== state.wingId || Math.hypot(hx - gpMove.wx, hz - gpMove.z) > 1.85) {
-        state.grabbedPushableId = null;
-      } else if (Math.abs(inX) > 0.15) {
-        var slideAmt = inX * 1.15 * dt;
-        var prevWX = gpMove.wx;
-        stage.movePushable(gpMove.id, gpMove.wx + slideAmt);
-        state.pushablePos[gpMove.id] = gpMove.wx;
-        if (Math.abs(gpMove.wx - prevWX) > 0.001) {
-          hx += (gpMove.wx - prevWX) * 0.92;
-          if (Math.random() < dt * 3.0 && audio) audio.playFootstep('stone', false);
-        }
-      }
-    }
+    // Grabbed movable Pushable Object sliding is now handled directly inside the locked two-handed push/pull branch above!
 
     // Floor Pressure Plates check (heavy counterweight pushable, Iron Ballast Weight, OR Dog Sit/Wait [V]!)
     stage.plates.forEach(function (pl) {
@@ -8936,6 +9244,7 @@ function startPrototype(opts) {
       shakeAmt = Math.max(shakeAmt, 0.06);
       if (audio) audio.playThunder(!rd.isOutdoor && state.roomId !== 'mudroom' && state.roomId !== 'solarium');
     });
+    if (stage.consumeDoorCreak && stage.consumeDoorCreak() && audio) audio.playDoorCreak();
     if (audio) audio.updateEnvironment((rd.isOutdoor || state.roomId === 'mudroom' || state.roomId === 'solarium') ? 1.0 : 25.0, rd.inCellar, isWingPowered(state.wingId));
 
     currentInteract = state.started ? computeInteractable() : null;
@@ -9534,23 +9843,148 @@ function startPrototype(opts) {
       return { sitMode: sitMode, sitFollow: sitFollow, sniffMode: sniffMode };
     },
     simDogObjectJump: function () {
-      // Hero climbs onto Kitchen Island -> Dog jumps up onto the island alongside Hero -> Hero drops -> Dog jumps down!
+      // Hero climbs onto Kitchen Island (1.35s physical mantle!) -> Dog jumps up alongside -> Hero climbs down (0.98s!) -> Dog leaps down!
       enterRoomImmediate('kitchen', -0.45, 0.95, 3.14);
       dx = hx - 0.55; dz = 0.98; dy = 0;
       state.dogFollow = true; dogForceSniffTimer = 0;
-      tryClimbOrDrop(); // Hero jumps onto kitchen_island
-      for (var i = 0; i < 24; i++) stepFrame(0.05);
+      tryClimbOrDrop(); // Hero mantles onto kitchen_island (1.35s) -> Dog leaps up (0.58s)!
+      for (var i = 0; i < 44; i++) stepFrame(0.05);
       var perchedHero = state.perchId;
       var perchedDog = dogPerchId;
       var dogYOnPerch = +dy.toFixed(2);
-      tryClimbOrDrop(); // Hero drops back to floor -> Dog leaps down with jump_down!
-      for (var j = 0; j < 26; j++) stepFrame(0.05);
+      tryClimbOrDrop(); // Hero climbs back down -> Dog leaps down with jump_down!
+      for (var j = 0; j < 32; j++) stepFrame(0.05);
       return {
         perchedHero: perchedHero,
         perchedDog: perchedDog,
         dogYOnPerch: dogYOnPerch,
         dogLandedBack: dogPerchId === null && dy < 0.08
       };
+    },
+    heroClips: function () {
+      var names = ['push_idle', 'push_walk', 'pull_walk', 'push_shove', 'ladder_climb', 'open_door', 'pull_lever', 'kneel_place', 'climb_up', 'climb_down', 'stairs_up', 'stairs_down'];
+      var out = {};
+      names.forEach(function (n) { out[n] = hero.hasClip(n); });
+      return out;
+    },
+    simV13ActionsAndDoors: function () {
+      var clips = window.__ss.heroClips();
+      var allClips = Object.keys(clips).every(function (k) { return !!clips[k]; });
+
+      // 1. Bent-over push_walk on boot_bench_push
+      state.started = true;
+      enterRoomImmediate('mudroom', -1.85, 0.95, 1.57);
+      var bb = stage.getPushableById('boot_bench_push');
+      stage.movePushable('boot_bench_push', bb.initWX);
+      state.grabbedPushableId = 'boot_bench_push'; syncHeroTwoHanded(true);
+      keys.right = true;
+      var pushSawWalk = false;
+      for (var i = 0; i < 10; i++) { stepFrame(0.05); if (heroLastMode === 'push_walk') pushSawWalk = true; }
+      keys.right = false; state.grabbedPushableId = null; syncHeroTwoHanded(false);
+      var benchMoved = (bb.wx > bb.initWX + 0.15);
+
+      // 2. Non-floating mantle_up onto kitchen island (check peak hy <= topY + 0.02!)
+      enterRoomImmediate('kitchen', -0.45, 0.95, 3.14);
+      var isl = stage.findObstacleById('service_wing', 'island');
+      tryClimbOrDrop();
+      var maxY = 0;
+      for (var m = 0; m < 36; m++) { stepFrame(0.05); if (hy > maxY) maxY = hy; }
+      var mantleOk = (state.perchId === 'island') && (maxY <= isl.topY + 0.02);
+
+      // 3. Rung-by-rung ladder_up onto push_library_ladder
+      enterRoomImmediate('library', -2.20, -1.05, 3.14);
+      stage.movePushable('library_ladder', stage.rooms.library.ox - 2.20);
+      tryClimbOrDrop();
+      var sawLadder = false;
+      for (var l = 0; l < 36; l++) { stepFrame(0.05); if (heroLastMode === 'ladder_climb') sawLadder = true; }
+      var ladderOk = sawLadder && state.perchId === 'push_library_ladder' && hy >= 1.75;
+
+      // 4. Delayed-impact steamer trunk shove
+      state.trunkState = 'pier'; state.trunkX = blOx - 4.25; state.trunkY = bOy; state.trunkZ = 0.25;
+      enterRoomImmediate('basement_landing', -4.95, 0.25, 1.57);
+      currentInteract = { id: 'push_trunk' };
+      doInteract();
+      var delayedBefore = (state.trunkState === 'pier');
+      for (var s = 0; s < 14; s++) stepFrame(0.05);
+      var launchedAfter = (state.trunkState !== 'pier');
+
+      // 5. Hinged Victorian cutaway door opens near wx = 5.20
+      enterRoomImmediate('mudroom', 4.35, 0.0, 1.57);
+      for (var d = 0; d < 18; d++) stepFrame(0.05);
+      var ds = stage.getDoorStates();
+      var door520 = ds.cutaway.find(function (it) { return Math.abs(it.wx - 5.20) < 0.2; });
+      var cutawayDoorOpened = !!(door520 && Math.abs(door520.yaw) > 1.0);
+
+      // 6. Hinged Steel Safe Door opens when safeOpen = true
+      state.safeOpen = true;
+      for (var sd = 0; sd < 24; sd++) stepFrame(0.05);
+      var safeDoorOpened = Math.abs(stage.getDoorStates().safeYaw) > 1.0;
+
+      return {
+        allClips: allClips,
+        clips: clips,
+        pushSawWalk: pushSawWalk,
+        benchMoved: benchMoved,
+        mantleOk: mantleOk,
+        maxY: +maxY.toFixed(2),
+        islandTopY: +isl.topY.toFixed(2),
+        ladderOk: ladderOk,
+        delayedBefore: delayedBefore,
+        launchedAfter: launchedAfter,
+        cutawayDoorOpened: cutawayDoorOpened,
+        door520Yaw: door520 ? door520.yaw : 0,
+        safeDoorOpened: safeDoorOpened
+      };
+    },
+    poseV13AnimAudit: function (mode) {
+      keys.left = keys.right = keys.up = keys.down = keys.run = false;
+      closeCrtModal(); closeJournalModal();
+      if ($endingModal) $endingModal.hidden = true;
+      state.started = true; state.sayTimer = 0; if ($say) $say.style.opacity = '0';
+      state.grabbedPushableId = null; jumpArc = null; state.perchId = null;
+      syncHeroTwoHanded(false); heroRateCur = 1.0; hero.setRate(1.0);
+
+      if (mode === 'push_bench') {
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('mudroom', -1.85, 0.95, 1.57);
+        var bb = stage.getPushableById('boot_bench_push');
+        stage.movePushable('boot_bench_push', bb.initWX);
+        state.grabbedPushableId = 'boot_bench_push'; syncHeroTwoHanded(true);
+        keys.right = true;
+        for (var i = 0; i < 8; i++) stepFrame(0.05);
+        keys.right = false;
+      } else if (mode === 'shove_trunk') {
+        routeWingPower('service_wing', true);
+        state.trunkState = 'pier'; state.trunkX = blOx - 4.25; state.trunkY = bOy; state.trunkZ = 0.25;
+        enterRoomImmediate('basement_landing', -4.95, 0.25, 1.57);
+        hyaw = Math.PI * 0.5;
+        playHeroAction('push_shove', 0.98);
+        for (var s = 0; s < 10; s++) stepFrame(0.05); // Mid-heave extension!
+      } else if (mode === 'mantle_knee') {
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('kitchen', -0.45, 0.95, 3.14);
+        tryClimbOrDrop();
+        for (var m = 0; m < 13; m++) stepFrame(0.05); // t≈0.48: palms planted, right knee HIGH!
+      } else if (mode === 'ladder_climb') {
+        routeWingPower('front_wing', true);
+        enterRoomImmediate('library', 2.30, -1.05, 3.14);
+        stage.movePushable('library_ladder', stage.rooms.library.ox + 2.30);
+        tryClimbOrDrop();
+        for (var l = 0; l < 16; l++) stepFrame(0.05); // Mid-ladder rung climb!
+      } else if (mode === 'stairs_step') {
+        routeWingPower('service_wing', true); state.gateOpen = true;
+        enterRoomImmediate('cellar_stairs', 0.45, 0.15, 1.57);
+        keys.right = true;
+        for (var st = 0; st < 12; st++) stepFrame(0.05);
+        keys.right = false;
+      } else if (mode === 'door_open') {
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('mudroom', 4.35, 0.0, 1.57);
+        playHeroAction('open_door', 0.90);
+        for (var d = 0; d < 12; d++) stepFrame(0.05);
+      }
+      refreshToolUI();
+      return { mode: mode, heroMode: heroLastMode, hy: +hy.toFixed(2), doors: stage.getDoorStates().cutaway.filter(function (c) { return c.open; }) };
     },
     poseDogAudit: function (mode) {
       // Deterministic visual framing for V10.1 screenshots (solid FG bench, Sit, Sniff, Object Jump, Anatomical Stairs Down/Up)
