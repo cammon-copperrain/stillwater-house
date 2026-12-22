@@ -3317,6 +3317,33 @@ function playLadderRung() {
   o.start(now); o.stop(now + 0.08);
 }
 
+function playWinchRatchet() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  // Two crisp metallic ratchet pawl ticks through a 920Hz bandpass + heavy iron clunk
+  [0.0, 0.11].forEach(function (off, idx) {
+    var o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = idx === 0 ? 'square' : 'triangle';
+    o.frequency.setValueAtTime(idx === 0 ? 520 : 610, now + off);
+    o.frequency.exponentialRampToValueAtTime(190, now + off + 0.045);
+    bp.type = 'bandpass'; bp.frequency.value = 920; bp.Q.value = 3.6;
+    g.gain.setValueAtTime(0.001, now + off);
+    g.gain.linearRampToValueAtTime(0.18, now + off + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.055);
+    o.connect(bp); bp.connect(g); g.connect(masterGain);
+    o.start(now + off); o.stop(now + off + 0.065);
+  });
+  var co = ctx.createOscillator(), cg = ctx.createGain();
+  co.type = 'triangle';
+  co.frequency.setValueAtTime(140, now + 0.01);
+  co.frequency.exponentialRampToValueAtTime(68, now + 0.14);
+  cg.gain.setValueAtTime(0.001, now + 0.01);
+  cg.gain.linearRampToValueAtTime(0.15, now + 0.025);
+  cg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+  co.connect(cg); cg.connect(masterGain);
+  co.start(now + 0.01); co.stop(now + 0.17);
+}
+
 window.StillwaterAudio = {
   unlock: unlock,
   setMuted: setMuted,
@@ -3345,6 +3372,7 @@ window.StillwaterAudio = {
   playSf90Ignition: playSf90Ignition,
   playDoorCreak: playDoorCreak,
   playLadderRung: playLadderRung,
+  playWinchRatchet: playWinchRatchet,
   playTone: playTone
 };
 })();
@@ -4550,6 +4578,7 @@ function build(scene) {
 
   var props = {};
   var gatePivot = null, leverPivot = null, breakerLedMat = null, keySpark = null, matchGlint = null;
+  var winchCrankPivot = null, winchGlint = null, winchRopeLine = null;
   var doorPivots = [], backDoorPivots = [], safeDoorPivot = null, pendingDoorCreak = false;
   var mirrorClueMat = null, mirrorShadowMat = null, ledgerGlint = null, bellGlint = null, fuseGlint = null, vaultLedMat = null;
   var libraryClosedShell = null, libraryOpenShell = null, secretSpillLight = null;
@@ -4851,6 +4880,42 @@ function build(scene) {
     var band = new T.Mesh(new T.BoxGeometry(0.055, 0.50, 0.92), brassMat); band.position.set(bx, 0.25, 0); trunkGroup.add(band);
   });
   svcG.add(trunkGroup); props.trunk = trunkGroup;
+
+  // 1b. Cast-Iron Hand-Crank Mooring Winch on West Cistern Pier NE corner (zero-softlock trunk retrieval!)
+  var winchX = blOx - 3.72, winchZ = -1.05;
+  var winchGroup = new T.Group();
+  winchGroup.position.set(winchX, bOy, winchZ);
+  var hempMat = new T.MeshStandardMaterial({ color: 0x6e5a3e, roughness: 0.92, metalness: 0.04 });
+  var gripWoodMat = new T.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.85, metalness: 0.05 });
+  extraDisposables.push(hempMat, gripWoodMat);
+  var wBase = new T.Mesh(new T.CylinderGeometry(0.18, 0.22, 0.42, 12), ironMat);
+  wBase.position.y = 0.21; wBase.castShadow = true; wBase.receiveShadow = true;
+  var wDrum = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.26, 12), hempMat);
+  wDrum.rotation.x = Math.PI / 2; wDrum.position.y = 0.56; wDrum.castShadow = true;
+  var wGear = new T.Mesh(new T.CylinderGeometry(0.145, 0.145, 0.035, 10), brassMat);
+  wGear.rotation.z = Math.PI / 2; wGear.position.set(0.14, 0.56, 0);
+  winchCrankPivot = new T.Group();
+  winchCrankPivot.position.set(0.17, 0.56, 0);
+  var wArm = new T.Mesh(new T.BoxGeometry(0.035, 0.24, 0.035), brassMat);
+  wArm.position.y = 0.10;
+  var wGrip = new T.Mesh(new T.CylinderGeometry(0.024, 0.024, 0.14, 8), gripWoodMat);
+  wGrip.rotation.z = Math.PI / 2; wGrip.position.set(0.07, 0.21, 0);
+  winchCrankPivot.add(wArm, wGrip);
+  winchGlint = new T.Mesh(new T.SphereGeometry(0.030, 8, 8), glintMat);
+  winchGlint.position.y = 0.82;
+  winchGlint.visible = false;
+  winchGroup.add(wBase, wDrum, wGear, winchCrankPivot, winchGlint);
+  svcG.add(winchGroup); props.winch = winchGroup;
+
+  // Dynamic taut 3D hemp rope line connecting winch drum to steamer trunk while reeling
+  var ropeGeo = new T.BufferGeometry();
+  ropeGeo.setAttribute('position', new T.BufferAttribute(new Float32Array([winchX, bOy + 0.56, winchZ, blOx - 3.32, bOy, 0.25]), 3));
+  var ropeMat = new T.LineBasicMaterial({ color: 0x9b8259, transparent: true, opacity: 0.92 });
+  extraDisposables.push(ropeMat);
+  winchRopeLine = new T.Line(ropeGeo, ropeMat);
+  winchRopeLine.visible = false;
+  winchRopeLine.frustumCulled = false;
+  svcG.add(winchRopeLine); props.winchRope = winchRopeLine;
 
   // 2. Heavy Ceramic Master Fuse sitting on Central Storage Island Workbench (cellar_storage ox = 66.60, lx = 0.20, z = -1.85)
   var stOx = ROOM_DEFS.cellar_storage.ox;
@@ -5993,6 +6058,29 @@ function build(scene) {
     if (keySpark && props.key.visible) keySpark.scale.setScalar(0.85 + 0.35 * Math.sin(elapsed * 5.0));
     if (matchGlint && props.matches.visible) matchGlint.scale.setScalar(0.82 + 0.32 * Math.sin(elapsed * 4.2 + 1.0));
     if (fuseGlint && props.fuse.visible) fuseGlint.scale.setScalar(0.85 + 0.35 * Math.sin(elapsed * 4.8));
+    if (winchCrankPivot && state.trunkState === 'reeling') {
+      winchCrankPivot.rotation.x -= 6.5 * dt;
+    }
+    if (winchGlint) {
+      var showWinchGlint = !state.cellarDrained && (state.trunkState === 'reeling' || (state.trunkState === 'water' && state.trunkX > blOx - 1.80));
+      winchGlint.visible = showWinchGlint;
+      if (showWinchGlint) winchGlint.scale.setScalar(0.85 + 0.35 * Math.sin(elapsed * 5.2));
+    }
+    if (winchRopeLine) {
+      var showRope = (activeWingId === 'service_wing') && (state.trunkState === 'reeling');
+      winchRopeLine.visible = showRope;
+      if (showRope) {
+        var rPosArr = winchRopeLine.geometry.attributes.position.array;
+        rPosArr[0] = winchX;
+        rPosArr[1] = bOy + 0.56;
+        rPosArr[2] = winchZ;
+        rPosArr[3] = state.trunkX - 0.72;
+        rPosArr[4] = (bOy - 0.36) + 0.36;
+        rPosArr[5] = state.trunkZ;
+        winchRopeLine.geometry.attributes.position.needsUpdate = true;
+        winchRopeLine.geometry.computeBoundingSphere();
+      }
+    }
     if (ledgerGlint) {
       ledgerGlint.visible = !state.readLedger;
       if (ledgerGlint.visible) ledgerGlint.scale.setScalar(0.85 + 0.32 * Math.sin(elapsed * 4.5));
@@ -6372,7 +6460,7 @@ function startPrototype(opts) {
   var jumpArc = null;
   var dx = -4.15, dy = 0.0, dz = -0.20, dyaw = 1.45;
   var walkClickTarget = null;
-  var stepTimer = 0, paddleRippleTimer = 0;
+  var stepTimer = 0, paddleRippleTimer = 0, winchSfxTimer = 0, winchRippleTimer = 0;
 
   var turnHoldTimer = 0, turnOnlyActive = false;
   var heroIdleTimer = 0, dogSniffTarget = null, dogSniffSfxCd = 0;
@@ -7074,7 +7162,8 @@ function startPrototype(opts) {
       });
     }
     if (stage.props.trunk) {
-      stage.props.trunk.position.set(state.trunkX, state.trunkState === 'water' ? (bOy - 0.36) : state.trunkY, state.trunkZ);
+      var tOnWater = (state.trunkState === 'water' || state.trunkState === 'reeling');
+      stage.props.trunk.position.set(state.trunkX, tOnWater ? (bOy - 0.36) : state.trunkY, state.trunkZ);
       stage.props.trunk.rotation.set(0, 0, 0);
     }
     hero.setItem(state.hasLantern ? 'lantern' : 'empty');
@@ -7471,7 +7560,7 @@ function startPrototype(opts) {
     state.crouching = !!sv.crouching;
     state.perchId = sv.perchId || null;
     state.gateOpen = !!sv.gateOpen;
-    state.trunkState = sv.trunkState || 'pier';
+    state.trunkState = (sv.trunkState === 'reeling') ? 'water' : (sv.trunkState || 'pier');
     state.trunkX = typeof sv.trunkX === 'number' ? sv.trunkX : (blOx - 4.25);
     state.trunkY = typeof sv.trunkY === 'number' ? sv.trunkY : bOy;
     state.trunkZ = typeof sv.trunkZ === 'number' ? sv.trunkZ : 0.25;
@@ -7735,6 +7824,7 @@ function startPrototype(opts) {
       if (!state.gateOpen) return { id: 'gate', wx: ox + 4.75, z: 0.0, hint: 'Your shepherd noses the padlocked iron cellar gate on the east wall.' };
     } else if (rid === 'basement_landing') {
       if (state.trunkState === 'pier') return { id: 'trunk', wx: ox - 4.25, z: 0.25, hint: 'Your shepherd scratches at the brass-bound steamer trunk beside the flooded canal.' };
+      if (!state.cellarDrained && state.trunkState === 'water' && state.trunkX > blOx - 1.80) return { id: 'winch', wx: ox - 3.72, z: -0.75, hint: 'Your shepherd paws at the cast-iron Mooring Winch on the pier edge — crank it (E) to haul the steamer trunk back across the water!' };
     } else if (rid === 'cellar_storage') {
       if (!state.hasFuse) return { id: 'fuse', wx: ox + 0.20, z: -1.35, hint: 'Your shepherd sniffs at the heavy ceramic Master Fuse resting on the storage island workbench!' };
     } else if (rid === 'power_vault') {
@@ -7835,6 +7925,14 @@ function startPrototype(opts) {
     } else if (rid === 'basement_landing') {
       if (state.trunkState === 'pier' && Math.hypot(hx - state.trunkX, hz - state.trunkZ) < 1.65) {
         return { id: 'push_trunk', label: 'E · Push Steamer Trunk into Flooded Canal' };
+      }
+      if (!state.cellarDrained && state.trunkState === 'water' && state.trunkX > blOx - 1.80 && Math.hypot(hx - state.trunkX, hz - state.trunkZ) >= 2.15) {
+        if (Math.hypot(lx - (-3.72), hz - (-1.05)) < 2.60) {
+          return { id: 'winch_trunk', label: 'E · Crank Iron Mooring Winch (Haul Trunk Back — Loud!)' };
+        }
+      }
+      if (state.trunkState === 'reeling' && Math.hypot(lx - (-3.72), hz - (-1.05)) < 2.60) {
+        return { id: 'winch_busy', label: 'Reeling Steamer Trunk back across the canal... Watch for spirits!' };
       }
     } else if (rid === 'wine_cellar') {
       if (Math.hypot(lx, hz - (-1.55)) < 1.65) return { id: 'wine_casks', label: 'E · Inspect 1898 Sherry Cask Plaque' };
@@ -8139,6 +8237,17 @@ function startPrototype(opts) {
       playHeroAction('push_shove', 0.98);
       pendingTrunkShoveTimer = 0.44;
       say('You brace your palms against the oak steamer trunk and heave—', 3.5);
+    } else if (act.id === 'winch_trunk') {
+      hyaw = Math.atan2((blOx - 3.72) - hx, (-1.05) - hz);
+      playHeroAction('pull_lever', 1.05);
+      state.trunkState = 'reeling';
+      winchSfxTimer = 0.0;
+      winchRippleTimer = 0.0;
+      if (audio) audio.playWinchRatchet();
+      shakeAmt = Math.max(shakeAmt, 0.08);
+      say('The iron winch ratchets loudly across the flooded cavern! Stay alert while the steamer trunk reels back to West Pier!', 6.2);
+    } else if (act.id === 'winch_busy') {
+      say('The mooring winch is hauling the steamer trunk back — stay alert for patrolling spirits!', 3.6);
     } else if (act.id === 'board_raft') {
       state.onRaft = true; state.crouching = false;
       hx = state.trunkX - 0.14; hz = state.trunkZ; hvx = 0; hvz = 0;
@@ -8707,6 +8816,46 @@ function startPrototype(opts) {
             shakeAmt = Math.max(shakeAmt, 0.22);
             say('A hollow splash echoes across the 64-meter flooded cavern! Step closer (E) to board the steamer trunk.', 6.2);
           }
+        } else if (state.trunkState === 'reeling') {
+          var dockX = blOx - 2.60, dockZ = 0.25;
+          var chanZ = dockZ;
+          if (Math.abs(state.trunkX - 74.8) < 2.4 || Math.abs(state.trunkX - 58.4) < 2.4 || Math.abs(state.trunkX - 42.0) < 2.4) {
+            chanZ = 0.0;
+          } else if (state.trunkX > 33.4 && state.trunkX < 38.2) {
+            chanZ = -0.95;
+          } else if (state.trunkX >= 38.2) {
+            chanZ = 1.12;
+          }
+          var rxDiff = dockX - state.trunkX;
+          if (Math.abs(rxDiff) > 0.02) {
+            var rStep = Math.min(Math.abs(rxDiff), 11.5 * dt);
+            state.trunkX += (rxDiff > 0 ? 1 : -1) * rStep;
+          } else {
+            state.trunkX = dockX;
+          }
+          state.trunkZ += (chanZ - state.trunkZ) * Math.min(1, dt * 4.2);
+          stage.props.trunk.position.set(state.trunkX, bOy - 0.36 + Math.sin(elapsed * 3.8) * 0.025, state.trunkZ);
+          stage.props.trunk.rotation.set(0, 0, -0.045);
+          heroNoiseRadius = Math.max(heroNoiseRadius, 14.5);
+          winchSfxTimer -= dt;
+          if (winchSfxTimer <= 0) {
+            winchSfxTimer = 0.44;
+            if (audio) audio.playWinchRatchet();
+          }
+          winchRippleTimer -= dt;
+          if (winchRippleTimer <= 0) {
+            winchRippleTimer = 0.36;
+            stage.triggerRipple(state.trunkX, state.trunkZ);
+            if (audio) audio.playFootstep('water', false);
+          }
+          if (Math.abs(state.trunkX - dockX) < 0.08 && Math.abs(state.trunkZ - dockZ) < 0.12) {
+            state.trunkX = dockX; state.trunkZ = dockZ; state.trunkState = 'water';
+            stage.props.trunk.rotation.set(0, 0, 0);
+            stage.spawnSplash(dockX, bOy - 0.34, dockZ, 0.85);
+            if (audio) audio.playSplash();
+            say('Clunk — the oak steamer trunk bumps against West Cistern Pier! Step to the edge (E) to board.', 5.4);
+            if (state.started && !opts.autoStart) saveGame(true);
+          }
         } else if (state.trunkState === 'water') {
           stage.props.trunk.position.set(state.trunkX, bOy - 0.36 + Math.sin(elapsed * 1.9) * 0.018, state.trunkZ);
         }
@@ -8996,10 +9145,14 @@ function startPrototype(opts) {
       }
       if (state.health <= 0 && !fadeState) {
         if (audio) audio.playFlashBurst();
+        if (state.trunkState === 'reeling') state.trunkState = 'water';
         var curRd = stage.rooms[state.roomId];
         var respLX = curRd.id === 'mudroom' ? -3.35 : (curRd.id === 'basement_landing' ? -5.5 : (curRd.id === 'power_vault' ? 3.0 : 0.0));
-        transitionToWingRoom(curRd.isCavern ? 'basement_landing' : state.roomId, curRd.isCavern ? -5.5 : respLX, 0.45, 1.45,
-          'Freezing darkness overwhelms you... Your shepherd drags you back to safety as warmth returns.');
+        var trunkStranded = curRd.isCavern && !state.cellarDrained && state.trunkState === 'water' && state.trunkX > blOx - 1.80;
+        var respMsg = trunkStranded
+          ? 'Freezing darkness overwhelms you... Your shepherd drags you back to West Pier. Crank the Iron Mooring Winch (E) to haul your trunk back — watch out, the ratchet is loud!'
+          : 'Freezing darkness overwhelms you... Your shepherd drags you back to safety as warmth returns.';
+        transitionToWingRoom(curRd.isCavern ? 'basement_landing' : state.roomId, curRd.isCavern ? -5.5 : respLX, 0.45, 1.45, respMsg);
         fadeState.restoreHealth = true;
       }
     } else {
@@ -9937,6 +10090,69 @@ function startPrototype(opts) {
         safeDoorOpened: safeDoorOpened
       };
     },
+    simBasementDeathAndWinchRetrieve: function () {
+      // 1. Place Hero aboard raft in Power Vault across the 64m flooded basement with cellar undrained
+      state.started = true;
+      state.cellarDrained = false;
+      state.gateOpen = true;
+      state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+      state.crouching = false;
+      routeWingPower('none', true);
+      state.trunkState = 'water'; state.trunkX = 80.5; state.trunkY = bOy - 0.36; state.trunkZ = 0.25;
+      enterRoomImmediate('power_vault', -2.2, 0.25, 1.57);
+      state.onRaft = true; hx = 80.36; hz = 0.25;
+      // 2. Position Cellar Warden adjacent & trigger natural life-drain death
+      var cw = ghosts.find(function (g) { return g.id === 'cellar_warden'; });
+      if (cw) { cw.x = hx + 0.4; cw.z = hz; cw.dissolvedTimer = 0; cw.barkStunTimer = 0; cw.aiMode = 'patrol'; }
+      state.health = 1.0;
+      for (var d1 = 0; d1 < 2; d1++) stepFrame(0.05);
+      for (var d2 = 0; d2 < 18; d2++) stepFrame(0.05);
+      var respawnedOnLanding = (state.roomId === 'basement_landing') && (state.health === 100);
+      var trunkStillFar = state.trunkX > 75;
+      var farPrompt = computeInteractable();
+      var cannotBoardFar = !(farPrompt && farPrompt.id === 'board_raft');
+
+      // 3. Move Hero to Cast-Iron Mooring Winch on West Cistern Pier & trigger E crank
+      hx = blOx - 3.85; hz = -0.85; hy = bOy;
+      var winchPrompt = computeInteractable();
+      var winchPromptOk = !!(winchPrompt && winchPrompt.id === 'winch_trunk');
+      currentInteract = winchPrompt;
+      doInteract();
+      var reelingStarted = (state.trunkState === 'reeling');
+      stepFrame(0.05);
+      var ropeVisible = !!(stage.props.winchRope && stage.props.winchRope.visible);
+
+      // 4. Reel trunk smoothly back through the unobstructed 64m channel to West Pier
+      for (var r = 0; r < 110; r++) {
+        if (state.trunkState === 'water') break;
+        stepFrame(0.05);
+      }
+      var arrived = (state.trunkState === 'water' && state.trunkX < 32.0);
+
+      // 5. Move Hero to pier edge & verify boarding succeeds again
+      hx = blOx - 3.85; hz = 0.25; hy = bOy;
+      var boardPrompt = computeInteractable();
+      var boardPromptOk = !!(boardPrompt && boardPrompt.id === 'board_raft');
+      currentInteract = boardPrompt;
+      doInteract();
+      var boardedAgain = (state.onRaft === true);
+
+      // Clean state restore for subsequent audit shots
+      state.onRaft = false; state.health = 100; state.trunkState = 'water';
+      hx = blOx - 4.95; hz = 0.25; hy = bOy;
+      return {
+        respawnedOnLanding: respawnedOnLanding,
+        trunkStillFar: trunkStillFar,
+        cannotBoardFar: cannotBoardFar,
+        winchPromptOk: winchPromptOk,
+        reelingStarted: reelingStarted,
+        ropeVisible: ropeVisible,
+        arrived: arrived,
+        boardPromptOk: boardPromptOk,
+        boardedAgain: boardedAgain,
+        trunkX: +state.trunkX.toFixed(2)
+      };
+    },
     poseV13AnimAudit: function (mode) {
       keys.left = keys.right = keys.up = keys.down = keys.run = false;
       closeCrtModal(); closeJournalModal();
@@ -9983,6 +10199,14 @@ function startPrototype(opts) {
         enterRoomImmediate('mudroom', 4.35, 0.0, 1.57);
         playHeroAction('open_door', 0.90);
         for (var d = 0; d < 12; d++) stepFrame(0.05);
+      } else if (mode === 'winch_reel') {
+        state.cellarDrained = false;
+        state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+        routeWingPower('service_wing', true);
+        state.trunkState = 'reeling'; state.trunkX = blOx + 1.6; state.trunkY = bOy - 0.36; state.trunkZ = -0.55;
+        enterRoomImmediate('basement_landing', -4.15, -0.78, 1.95);
+        playHeroAction('pull_lever', 1.05);
+        for (var w = 0; w < 6; w++) stepFrame(0.05);
       }
       refreshToolUI();
       return { mode: mode, heroMode: heroLastMode, hy: +hy.toFixed(2), doors: stage.getDoorStates().cutaway.filter(function (c) { return c.open; }) };
