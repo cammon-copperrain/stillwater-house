@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stillwater House — Official Playtester's Guide &amp; Map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --bg:#050a0d;
+    --panel:#0b1318;
+    --panel-2:#101b22;
+    --line:rgba(220,229,223,.14);
+    --paper:#e3eae5;
+    --muted:#8ba19c;
+    --amber:#ff9b42;
+    --teal:#76c9be;
+    --green:#55f092;
+    --danger:#ff6e61;
+    --display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+    --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+    --sans:"Inter",-apple-system,BlinkMacSystemFont,sans-serif;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:radial-gradient(circle at 20% 0%,#0f1e26 0%,#050a0d 55%,#030608 100%);
+    color:var(--paper);
+    font-family:var(--sans);
+    line-height:1.62;
+    font-size:15.5px;
+  }
+  a{color:var(--teal);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  .wrap{max-width:1060px;margin:0 auto;padding:0 20px 80px}
+
+  /* Hero Header */
+  header.hero{
+    padding:42px 0 28px;
+    border-bottom:1px solid var(--line);
+  }
+  .kicker{
+    font-family:var(--mono);
+    font-size:11.5px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--amber);
+    margin:0 0 8px;
+  }
+  h1{
+    font-family:var(--display);
+    font-weight:800;
+    font-size:clamp(42px,8vw,68px);
+    line-height:.92;
+    margin:0 0 12px;
+    text-transform:uppercase;
+    letter-spacing:.02em;
+  }
+  .hero-lead{
+    max-width:740px;
+    color:#c9d6d1;
+    font-size:16.5px;
+    margin:0 0 22px;
+  }
+  .cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .btn-play{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:var(--display);
+    font-weight:800;
+    font-size:22px;
+    letter-spacing:.07em;
+    text-transform:uppercase;
+    color:#04080a;
+    background:var(--amber);
+    padding:11px 24px;
+    border-radius:4px;
+    text-decoration:none;
+    box-shadow:0 8px 28px rgba(255,155,66,.28);
+  }
+  .btn-play:hover{background:#ffb068;text-decoration:none}
+  .btn-ghost{
+    display:inline-flex;align-items:center;gap:6px;
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.06em;
+    color:var(--paper);
+    border:1px solid var(--line);
+    background:rgba(255,255,255,.03);
+    padding:10px 16px;
+    border-radius:4px;
+    text-decoration:none;
+  }
+  .btn-ghost:hover{border-color:var(--teal);color:var(--teal);text-decoration:none}
+
+  /* Sticky quick nav */
+  nav.qnav{
+    position:sticky;top:0;z-index:20;
+    background:rgba(5,10,13,.88);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+    margin:0 -20px 30px;
+    padding:10px 20px;
+    display:flex;flex-wrap:wrap;gap:8px 18px;
+    font-family:var(--mono);
+    font-size:11.5px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+  }
+  nav.qnav a{color:var(--muted)}
+  nav.qnav a:hover{color:var(--amber);text-decoration:none}
+
+  section{margin:46px 0 0;scroll-margin-top:58px}
+  h2{
+    font-family:var(--display);
+    font-weight:800;
+    font-size:clamp(28px,5vw,38px);
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    color:var(--amber);
+    margin:0 0 12px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:6px;
+  }
+  h3{
+    font-family:var(--display);
+    font-weight:700;
+    font-size:25px;
+    letter-spacing:.03em;
+    text-transform:uppercase;
+    color:var(--paper);
+    margin:0 0 8px;
+  }
+  p.intro{color:var(--muted);margin:0 0 16px;max-width:780px}
+
+  /* Figures & Lightbox */
+  figure.shot{
+    margin:18px 0 22px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  figure.shot img{
+    display:block;width:100%;height:auto;cursor:zoom-in;
+    transition:transform .2s;
+  }
+  figure.shot img:hover{transform:scale(1.01)}
+  figure.shot figcaption{
+    padding:8px 14px;
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--muted);
+    border-top:1px solid var(--line);
+    display:flex;justify-content:space-between;gap:12px;
+  }
+
+  /* Tables */
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  th{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--teal);
+    background:var(--panel-2);
+  }
+  kbd{
+    font-family:var(--mono);
+    font-size:12px;
+    font-weight:600;
+    padding:2px 6px;
+    border:1px solid rgba(255,155,66,.45);
+    background:rgba(255,155,66,.12);
+    color:#ffd0a1;
+    border-radius:3px;
+    white-space:nowrap;
+  }
+
+  /* Spoiler cheats */
+  details.cheat{
+    margin:16px 0;
+    border:1px solid rgba(118,201,190,.35);
+    background:rgba(12,26,30,.55);
+    border-radius:6px;
+    padding:10px 16px;
+  }
+  details.cheat summary{
+    cursor:pointer;
+    font-family:var(--mono);
+    font-size:12px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--teal);
+    font-weight:600;
+  }
+  details.cheat p{margin:10px 0 4px;font-size:14px;color:#c9d6d1}
+
+  /* CSS 4-Row House Map */
+  .map-board{
+    display:flex;flex-direction:column;gap:14px;
+    margin:18px 0;
+    padding:18px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+  }
+  .wing-band{
+    border:1px solid var(--line);
+    background:rgba(255,255,255,.02);
+    border-radius:6px;
+    padding:12px;
+  }
+  .wing-title{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--amber);
+    margin:0 0 10px;
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;
+  }
+  .wing-title span.hint{color:var(--muted)}
+  .rooms-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    align-items:stretch;
+  }
+  .room{
+    flex:1 1 112px;
+    min-width:108px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:5px;
+    padding:9px 10px;
+    display:flex;flex-direction:column;justify-content:space-between;gap:4px;
+  }
+  .room .rname{font-weight:600;font-size:13px;color:var(--paper);line-height:1.25}
+  .room .rnote{font-family:var(--mono);font-size:10.5px;color:var(--muted);line-height:1.35}
+  .room.start{border-color:rgba(255,155,66,.75);background:rgba(255,155,66,.08)}
+  .room.card{border-color:rgba(85,240,146,.45)}
+  .room.secret{border-color:rgba(118,201,190,.55);background:rgba(22,52,58,.45)}
+  .room.end{border-color:rgba(255,110,97,.65);background:rgba(52,18,16,.45)}
+  .arrow-h{
+    display:flex;align-items:center;
+    font-family:var(--mono);font-size:14px;color:var(--muted);
+    padding:0 1px;
+  }
+  .link-down{
+    display:flex;justify-content:center;
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--teal);
+    letter-spacing:.04em;
+    padding:2px 0;
+  }
+  .link-down span{
+    border:1px solid rgba(118,201,190,.42);
+    background:rgba(16,42,48,.55);
+    padding:4px 12px;
+    border-radius:99px;
+  }
+
+  /* Walkthrough Acts */
+  .act{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:22px 22px 12px;
+    margin:22px 0;
+  }
+  .act-tag{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.15em;
+    text-transform:uppercase;
+    color:var(--teal);
+    margin:0 0 4px;
+  }
+  .act ol,.act ul{padding-left:20px;margin:10px 0 14px}
+  .act li{margin:7px 0;color:#d6e0dc}
+  .pill{
+    display:inline-block;
+    font-family:var(--mono);
+    font-size:10.5px;
+    padding:1px 7px;
+    border-radius:3px;
+    background:rgba(85,240,146,.14);
+    border:1px solid rgba(85,240,146,.45);
+    color:var(--green);
+    vertical-align:middle;
+  }
+  .pill.bonus{background:rgba(255,155,66,.14);border-color:rgba(255,155,66,.5);color:var(--amber)}
+
+  /* Endings grid */
+  .endings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+  .end-card{
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:16px;
+  }
+  .end-card.a{border-color:rgba(85,240,146,.55)}
+  .end-card.b{border-color:rgba(255,155,66,.45)}
+  .end-card.bp{border-color:rgba(118,201,190,.65)}
+  .end-card .ek{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);margin-bottom:4px}
+  .end-card h4{font-family:var(--display);font-size:23px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.03em}
+  .end-card p{margin:0;font-size:13.5px;color:#c9d6d1}
+
+  /* Feedback Form */
+  .fb-box{
+    background:var(--panel);
+    border:1px solid rgba(255,155,66,.45);
+    border-radius:8px;
+    padding:22px;
+  }
+  .fb-q{margin:0 0 14px}
+  .fb-q label{display:block;font-weight:600;font-size:14px;margin:0 0 6px;color:var(--paper)}
+  .fb-q textarea,.fb-q input[type=text]{
+    width:100%;
+    font-family:var(--sans);
+    font-size:14px;
+    color:var(--paper);
+    background:#070d11;
+    border:1px solid var(--line);
+    border-radius:5px;
+    padding:9px 12px;
+  }
+  .fb-q textarea:focus,.fb-q input[type=text]:focus{outline:none;border-color:var(--amber)}
+  .fb-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:8px}
+  #copyBtn{
+    font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:.07em;
+    text-transform:uppercase;color:#04080a;background:var(--teal);border:0;
+    padding:10px 20px;border-radius:4px;cursor:pointer;
+  }
+  #copyBtn:hover{background:#93dfd5}
+  #copyStatus{font-family:var(--mono);font-size:12px;color:var(--green)}
+
+  /* Lightbox */
+  #lb{
+    position:fixed;inset:0;z-index:100;
+    background:rgba(2,5,7,.92);
+    display:none;place-items:center;padding:24px;cursor:zoom-out;
+  }
+  #lb.open{display:grid}
+  #lb img{max-width:100%;max-height:92vh;border:1px solid var(--line);border-radius:4px}
+
+  footer{
+    margin-top:52px;padding-top:18px;border-top:1px solid var(--line);
+    font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  }
+  @media (max-width:760px){
+    .endings{grid-template-columns:1fr}
+    .arrow-h{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <p class="kicker">Stillwater House &middot; 2.5D Dollhouse V13 &middot; Official Playtester Brief</p>
+    <h1>Playtester's Guide &amp; Map</h1>
+    <p class="hero-lead">
+      You and your German Shepherd got trapped inside the abandoned <strong>1891 Stillwater House</strong> during a hurricane at <strong>4:20 AM</strong>.
+      Explore all <strong>17 connected rooms</strong>, route power one wing at a time, outsmart patrolling ghosts, decode <strong>5 IBM mainframe tape towers</strong>, find the abandoned <strong>Ferrari SF90</strong>, and test all <strong>3 endings</strong>!
+    </p>
+    <div class="cta-row">
+      <a class="btn-play" href="../" target="_blank" rel="noopener">Play Stillwater House &rarr;</a>
+      <a class="btn-ghost" href="#map">Jump to House Map</a>
+      <a class="btn-ghost" href="#feedback">Send Notes to Dad</a>
+    </div>
+  </header>
+
+  <nav class="qnav" aria-label="Quick navigation">
+    <a href="#controls">Controls</a>
+    <a href="#map">17-Room Map</a>
+    <a href="#cards">6 Punch Cards</a>
+    <a href="#walkthrough">Walkthrough</a>
+    <a href="#endings">3 Endings</a>
+    <a href="#feedback">Feedback Checklist</a>
+  </nav>
+
+  <figure class="shot">
+    <img src="images/55_v12_title_story_hook.jpg" alt="Stillwater House title screen">
+    <figcaption><span>Open the game in Chrome, Safari, or Edge — click any screenshot in this guide to zoom in!</span><span>Title Screen</span></figcaption>
+  </figure>
+
+  <section id="controls">
+    <h2>1. Controls &amp; Survival Cheat Sheet</h2>
+    <p class="intro">Everything you need to survive the storm, command your German Shepherd, and keep track of clues.</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Key</th><th>What It Does</th><th>Pro Tip</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>WASD</kbd> / Arrows</td><td>Walk &amp; turn (hold <kbd>Shift</kbd> to sprint ~7s)</td><td>A quick tap turns in place without stepping forward. Push <kbd>&uarr;</kbd> into back-wall doors to switch wings!</td></tr>
+          <tr><td><kbd>E</kbd></td><td>Interact &middot; Grab/Release crates, casks &amp; ladders</td><td>Hold <kbd>A</kbd> / <kbd>D</kbd> while gripping a prop to bend down and push or pull it!</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Climb benches, tables, crates &amp; ladders</td><td>Climb the <strong>Rolling Walnut Ladder</strong> in the Library to reach a high punch card.</td></tr>
+          <tr><td><kbd>1–9</kbd> / <kbd>Q</kbd> / <kbd>U</kbd></td><td>Select &amp; use your On-Deck item</td><td>Picked-up punch cards auto-equip so you can hit <kbd>U</kbd> right at the Bunker reader.</td></tr>
+          <tr><td><kbd>C</kbd></td><td>Sneak / crouch behind furniture</td><td>Silent footsteps! Hide behind tables or inside closets with the lantern <strong>OFF</strong>.</td></tr>
+          <tr><td><kbd>L</kbd></td><td>Toggle Brass Lantern ON / OFF</td><td><strong>Heads up!</strong> Lantern light helps you see — it does <strong>NOT</strong> scare ghosts away (it lets them spot you from farther away!).</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Fire Magnesium Flash Camera</td><td><strong>Dissolves ghosts for ~15 seconds!</strong> Starts with 3 bulbs (find +2 spare packs around the house).</td></tr>
+          <tr><td><kbd>B</kbd></td><td>Dog Bark</td><td>Scares ghosts back briefly — max <strong>3 barks</strong>, then your dog gets tired &amp; spooked for 18 seconds.</td></tr>
+          <tr><td><kbd>V</kbd></td><td>Dog <strong>Sit / Guard / Hold Plates</strong></td><td>A sitting dog holds down <strong>brass floor pressure plates</strong> AND auto-barks at ghosts within 5 meters!</td></tr>
+          <tr><td><kbd>G</kbd></td><td>Dog <strong>Sniff Ground</strong></td><td>Stuck in a room? Press <kbd>G</kbd> (or stand still ~6s) and he'll sniff toward the nearest clue!</td></tr>
+          <tr><td><kbd>J</kbd></td><td>Open <strong>Case Journal</strong></td><td>Logs every code, tower lead, and puzzle clue automatically — zero guesswork!</td></tr>
+          <tr><td><kbd>F5</kbd> / <kbd>F9</kbd></td><td>Quick-Save / Quick-Load</td><td>Hit <kbd>F5</kbd> often while testing so you never lose your spot.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <details class="cheat">
+      <summary>Emergency Tester Cheats (Tap to Reveal — Only If You Get Stuck!)</summary>
+      <p>Press <kbd>Shift</kbd> + <kbd>D</kbd> in the game to reveal two hidden dev buttons in the top toolbar: <strong>Power (<kbd>P</kbd>)</strong> lights up all wings at once, and <strong>&infin; Bulbs (<kbd>I</kbd>)</strong> gives unlimited camera flashes. Play normally first so you can tell Dad how fair the spooky tension feels!</p>
+    </details>
+
+    <figure class="shot">
+      <img src="images/56_v12_detective_journal.jpg" alt="Stillwater Case Journal overlay" loading="lazy">
+      <figcaption><span>Press J anytime to check discovered safe codes, grid bus, tower progress, and field notes.</span><span>Case Journal (J)</span></figcaption>
+    </figure>
+  </section>
+
+  <section id="map">
+    <h2>2. The 17-Room House Map</h2>
+    <p class="intro">Rooms on the <strong>same row</strong> connect smoothly <strong>left &harr; right</strong> (walk through the hinged Victorian doors!). Pill badges between rows show <strong>back-wall doors (<kbd>&uarr;</kbd>)</strong> that take you to the next wing.</p>
+
+    <div class="map-board">
+      <div class="wing-band">
+        <div class="wing-title"><span>Row 1 &mdash; Service Wing &amp; 64m Flooded Basement</span><span class="hint">Walk Left &harr; Right continuously</span></div>
+        <div class="rooms-row">
+          <div class="room card"><div class="rname">Carriage House</div><div class="rnote">Ferrari SF90 &middot; Tack Chest &rarr; Card #06</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room"><div class="rname">Storm Courtyard</div><div class="rnote">Rain, fountain &amp; gas lamps</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room start"><div class="rname">Mudroom (START)</div><div class="rnote">Matches, Lantern, Flash Camera</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room"><div class="rname">Kitchen</div><div class="rnote">Crate &rarr; Key &middot; Iron Gate</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room"><div class="rname">Cellar Stairs</div><div class="rnote">Victorian descent</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room"><div class="rname">Basement Landing</div><div class="rnote">Shove Trunk Raft!</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room card"><div class="rname">Wine Cellar</div><div class="rnote">Sherry Cask &rarr; Card #04</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room"><div class="rname">Cellar Storage</div><div class="rnote">Plate &rarr; 100A Fuse</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room card"><div class="rname">Power Vault</div><div class="rnote">Plate + 4-2-0 Safe &rarr; Card #05 &middot; Breaker</div></div>
+        </div>
+      </div>
+
+      <div class="link-down"><span>&uarr; Back Door in Mudroom &mdash; Push W / Up &uarr;</span></div>
+
+      <div class="wing-band">
+        <div class="wing-title"><span>Row 2 &mdash; Rear Wing</span><span class="hint">Walk Left &harr; Right continuously</span></div>
+        <div class="rooms-row">
+          <div class="room"><div class="rname">Grand Dining Room</div><div class="rnote">Dumbwaiter Iron Ballast &middot; Service Bell (Butler lure)</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room"><div class="rname">Rear Hall</div><div class="rnote">Sub-Panel B (1-Wing Power Router)</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room"><div class="rname">Storm Solarium</div><div class="rnote">Brass Crank Pin (unlocks Sub-Panel B)</div></div>
+        </div>
+      </div>
+
+      <div class="link-down"><span>&uarr; Center Arch in Rear Hall &mdash; Push W / Up &uarr;</span></div>
+
+      <div class="wing-band">
+        <div class="wing-title"><span>Row 3 &mdash; Front Wing</span><span class="hint">Walk Left &harr; Right continuously</span></div>
+        <div class="rooms-row">
+          <div class="room"><div class="rname">Portrait Gallery</div><div class="rnote">4 Portrait Lamps &middot; Grand Piano (Maid lure)</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room card"><div class="rname">Grand Foyer</div><div class="rnote">Dark Mirror (4-2-0) &middot; Clock &rarr; Card #03 &middot; Balcony</div></div>
+          <div class="arrow-h">&harr;</div>
+          <div class="room card"><div class="rname">Two-Story Library</div><div class="rnote">Ledger, Bust, Hearth Plate &middot; Ladder &rarr; Card #02</div></div>
+        </div>
+      </div>
+
+      <div class="link-down"><span>&uarr; Secret East Bookcase in Library &mdash; Push W / Up &uarr;</span></div>
+
+      <div class="wing-band">
+        <div class="wing-title"><span>Row 4 &mdash; Secret Sub-Level (1962 Bunker)</span><span class="hint">Blast door opens at 5/5 Towers</span></div>
+        <div class="rooms-row">
+          <div class="room secret"><div class="rname">1962 Mainframe Bunker</div><div class="rnote">Load Transfer Lever &middot; Reel Cart &rarr; Card #01 &middot; 5 Tape Towers &middot; Pool/Skee-Ball/Pinball</div></div>
+          <div class="arrow-h">&rarr;</div>
+          <div class="room end"><div class="rname">Room #17: Anomaly Vault</div><div class="rnote">Purge Plate (Dog V) + Lever &middot; 4-2-0 Fortune Wheel &middot; 3 Endings!</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="cards">
+    <h2>3. All 6 IBM Punch Cards &amp; Tower Unlocks</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Card / Tower</th><th>Where to Find It</th><th>What Locks It</th><th>What Decoding It Does</th></tr></thead>
+        <tbody>
+          <tr><td><strong>1 &#9650; Card #01</strong></td><td>Mainframe Bunker floor</td><td>Slide <strong>IBM Reel Roll Cart</strong> (<kbd>E</kbd> + <kbd>A</kbd>/<kbd>D</kbd>)</td><td>Stabilizes bunker voltage &amp; reveals leads for Cards #02–#05</td></tr>
+          <tr><td><strong>2 &#9679; Card #02</strong></td><td>Library (high east shelf)</td><td>Slide <strong>Rolling Walnut Ladder</strong> east &amp; climb (<kbd>Space</kbd>)</td><td>Unlocks <strong>Rear Hall Sub-Panel B</strong> central power router</td></tr>
+          <tr><td><strong>3 &#9670; Card #03</strong></td><td>Grand Foyer (Clock hatch)</td><td>Read <strong>Fogged Mirror</strong> with <strong>Power OFF &amp; Lantern OFF (<kbd>L</kbd>)</strong></td><td>Ticks Grandfather Clock <code>4:20 &rarr; 4:21</code> &amp; <strong>calms ghosts</strong></td></tr>
+          <tr><td><strong>4 &#9632; Card #04</strong></td><td>Wine Cellar island</td><td>Slide <strong>1898 Sherry Cask</strong> (<kbd>E</kbd> + <kbd>A</kbd>/<kbd>D</kbd>)</td><td><strong>Drains the 64m cellar flood (-0.45m)</strong> into a dry walkway!</td></tr>
+          <tr><td><strong>5 &#11042; Card #05</strong></td><td>Power Vault (4-2-0 Safe)</td><td>Weight <strong>Safe Pedal Plate</strong> + dial <strong>4-2-0</strong></td><td>Unseals <strong>Room #17 Blast Door</strong> (once all 5 towers lock!)</td></tr>
+          <tr><td><strong>6 &#9672; Card #06</strong></td><td>Carriage House (Stall 01)</td><td>Slide <strong>SF90 Tack Chest</strong> beside flat-tire Ferrari</td><td>Bonus wild-card bypass + unlocks <strong>Ending B+ (SF90 Rift Escape)</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="walkthrough">
+    <h2>4. Step-by-Step Walkthrough</h2>
+
+    <div class="act">
+      <p class="act-tag">Act 1 &middot; Mudroom &rarr; Kitchen</p>
+      <h3>Gear Up &amp; Break into the Cellar</h3>
+      <ol>
+        <li><strong>The Mudroom (Start):</strong> Grab all three starter tools with <kbd>E</kbd> — <strong>Dry Matches</strong> (left boot bench), <strong>Brass Oil Lantern</strong> (back-right walnut table), and <strong>Flash Camera</strong> (front-right leather satchel, 3 bulbs loaded).</li>
+        <li><strong>Walk right (<kbd>D</kbd>)</strong> into <strong>The Abandoned Kitchen</strong>. Watch out for the patrolling Ghost Cook!</li>
+        <li>Behind the kitchen island, grab the <strong>Pantry Supply Crate</strong> (<kbd>E</kbd>), hold <kbd>D</kbd> to bend down and slide it right, then press <kbd>E</kbd> to release.</li>
+        <li>Pick up the <strong>Tarnished Cellar Key</strong> on the floor (<kbd>E</kbd>), walk right to the iron gate, and unlock it (<kbd>E</kbd>).</li>
+      </ol>
+      <figure class="shot">
+        <img src="images/44_v11_kitchen_pushable_key.jpg" alt="Kitchen crate pushed aside to uncover Cellar Key" loading="lazy">
+        <figcaption><span>Sliding the pantry crate uncovers the brass Cellar Key (and can also barricade the Ghost Cook!).</span><span>Kitchen &middot; Act 1</span></figcaption>
+      </figure>
+    </div>
+
+    <div class="act">
+      <p class="act-tag">Act 2 &middot; Cellar Stairs &rarr; 64m Flooded Basement</p>
+      <h3>Raft Across the Cavern &amp; Restore Power</h3>
+      <ol>
+        <li>Walk down the <strong>Victorian Cellar Stairs</strong> onto the <strong>Flooded Cistern Landing</strong>.</li>
+        <li>Stand left of the oak <strong>Steamer Trunk</strong> and press <kbd>E</kbd> — your hero braces and shoves it off the pier with a huge splash! Press <kbd>E</kbd> to hop aboard and paddle east (<kbd>D</kbd>).</li>
+        <li><strong>Wine Cellar Island:</strong> Dock (<kbd>E</kbd>), slide the <strong>1898 Sherry Cask</strong> (<kbd>E</kbd> + <kbd>A</kbd>/<kbd>D</kbd>), and grab <span class="pill">Card #04</span> (plus the +2 flash bulbs tin!).</li>
+        <li><strong>Cellar Storage Island:</strong> Paddle east &amp; dock. The <strong>100A Ceramic Fuse</strong> is clamped shut — slide the <strong>Heirloom Crate</strong> onto the brass <strong>Storage Relay Plate</strong> (or command your dog to <strong>Sit <kbd>V</kbd></strong> on it!), then grab the fuse.</li>
+        <li><strong>Power Vault Pier:</strong> Paddle east &amp; dock. Install the fuse at the <strong>Master Breaker</strong> (<kbd>E</kbd> or <kbd>U</kbd>) to bring the generator online! <em>(You'll return to the left-wall 4-2-0 Safe in Act 5!)</em></li>
+      </ol>
+      <figure class="shot">
+        <img src="images/62_v13_shove_trunk.jpg" alt="Hero shoving the steamer trunk off the cistern pier" loading="lazy">
+        <figcaption><span>Two-handed heave animation launching the steamer trunk into the 64-meter flooded canal.</span><span>Basement Landing &middot; Act 2</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="images/52_v11_1_wine_barrel_3d.jpg" alt="Wine Cellar 1898 oak sherry barrel" loading="lazy">
+        <figcaption><span>Slide the round 1898 Sherry Barrel sideways to uncover IBM Punch Card #04 on the brick island.</span><span>Wine Cellar &middot; Card #04</span></figcaption>
+      </figure>
+    </div>
+
+    <div class="act">
+      <p class="act-tag">Act 3 &middot; Rear Wing (Behind Mudroom)</p>
+      <h3>Iron Ballast &amp; Sub-Panel B Power Router</h3>
+      <ol>
+        <li>Head back to <strong>The Mudroom</strong> and push <kbd>W</kbd> / <kbd>&uarr;</kbd> into the ajar back-wall door to enter <strong>The Rear Hall</strong>.</li>
+        <li><strong>Walk left (<kbd>A</kbd>)</strong> into <strong>The Grand Dining Room</strong> (try pulling the crimson <strong>Service Bell Cord</strong> to distract the Ghost Butler!). Open the left-wall <strong>Dumbwaiter Hatch</strong> (<kbd>E</kbd>) to take the portable <strong>Iron Ballast Weight</strong>.</li>
+        <li><strong>Walk right (<kbd>D</kbd>)</strong> through Rear Hall into <strong>The Storm Solarium</strong> and take the <strong>Brass Crank Pin</strong> from the potting soil.</li>
+        <li>Back in <strong>Rear Hall</strong>, unlock <strong>Sub-Panel B</strong> (<kbd>E</kbd>) — flip power onto Service or Rear Wing so the <strong>Front Wing stays dark</strong> for Act 4!</li>
+      </ol>
+      <figure class="shot">
+        <img src="images/45_v11_rear_hall_subpanel_grid.jpg" alt="Rear Hall Sub-Panel B power router" loading="lazy">
+        <figcaption><span>Sub-Panel B routes the failing 100A generator to one wing at a time — lighting one blacks out the other three!</span><span>Rear Hall &middot; Act 3</span></figcaption>
+      </figure>
+    </div>
+
+    <div class="act">
+      <p class="act-tag">Act 4 &middot; Front Wing (Behind Rear Hall)</p>
+      <h3>The Dark Mirror Secret &amp; Gallery</h3>
+      <ol>
+        <li>From <strong>Rear Hall</strong>, walk <kbd>W</kbd> / <kbd>&uarr;</kbd> through the center arch into <strong>The Grand Foyer</strong>.</li>
+        <li>With <strong>Front-Wing Power OFF</strong> AND your <strong>Lantern OFF (<kbd>L</kbd>)</strong>, inspect the <strong>Fogged Mirror</strong> on the left (<kbd>E</kbd>). A pale face flashes in the frost showing <strong><code>4 &middot; 2 &middot; 0 &mdash; FIND THE LEDGER</code></strong> and unlatches the clock!</li>
+        <li>Walk right to the <strong>Grandfather Clock</strong> and collect <span class="pill">Card #03</span>.</li>
+        <li><em>Optional:</em> Explore left into the <strong>Portrait Gallery</strong> to light all 4 portrait lamps and play the Grand Piano. (Walking up the Foyer stairs to the 2nd-floor balcony is great for checking out the stair animations — the upper bedroom door is bolted for a future expansion!)</li>
+      </ol>
+      <figure class="shot">
+        <img src="images/58_v12_foyer_dark_mirror_card03.jpg" alt="Grand Foyer dark mirror showing 4-2-0 frost clue" loading="lazy">
+        <figcaption><span>Turn both Front-Wing power and your lantern OFF (L) to read the 4-2-0 inscription in the frost.</span><span>Grand Foyer &middot; Card #03</span></figcaption>
+      </figure>
+    </div>
+
+    <div class="act">
+      <p class="act-tag">Act 5 &middot; Library &rarr; Power Vault Safe</p>
+      <h3>Secret Bookcase, High-Shelf Card #02 &amp; Card #05</h3>
+      <ol>
+        <li>Walk right (<kbd>D</kbd>) from Grand Foyer into <strong>The Two-Story Library</strong>.</li>
+        <li>Complete the 4-step secret bookcase combo: read the <strong>Household Ledger</strong> (<kbd>E</kbd>) &rarr; turn the <strong>Bronze Mantel Bust</strong> (<kbd>E</kbd>) &rarr; weight the <strong>Hearth Plate</strong> (drop the <strong>Iron Ballast</strong> with <kbd>E</kbd>/<kbd>U</kbd>, or Dog <kbd>V</kbd>) &rarr; pull the protruding <strong>Crimson Book</strong> (<kbd>E</kbd>)!</li>
+        <li>Grab the <strong>Rolling Walnut Ladder</strong> (<kbd>E</kbd>), slide it right (<kbd>D</kbd>) beneath the east bookcase, release (<kbd>E</kbd>), and <strong>climb rung-by-rung (<kbd>Space</kbd>)</strong> to reach <span class="pill">Card #02</span>!</li>
+        <li><strong>Head back to the Power Vault:</strong> Slide the <strong>Steel Parts Dolly</strong> onto the <strong>Safe Pedal Plate</strong> (or Dog <kbd>V</kbd>), dial the <strong>4-2-0 Steel Safe</strong> (<kbd>E</kbd>) — watch the riveted steel door swing open! — and grab <span class="pill">Card #05</span>.</li>
+      </ol>
+      <figure class="shot">
+        <img src="images/57_v12_library_ladder_card02.jpg" alt="Hero atop the Rolling Walnut Ladder next to the open secret bookcase" loading="lazy">
+        <figcaption><span>Climb the rolling ladder for high-shelf Card #02 right beside the open secret passage to the 1962 bunker.</span><span>Library &middot; Card #02</span></figcaption>
+      </figure>
+    </div>
+
+    <div class="act">
+      <p class="act-tag">Bonus Secret &middot; Storm Courtyard &rarr; Carriage House</p>
+      <h3>The Abandoned Ferrari SF90 Stradale</h3>
+      <ol>
+        <li>From <strong>The Mudroom</strong>, walk <strong>LEFT (<kbd>A</kbd>)</strong> out the storm door across the rain-lashed <strong>Storm Courtyard</strong> into <strong>The Carriage House</strong>.</li>
+        <li>Inside Stall 01 sits a dust-caked red <strong>Ferrari SF90 Stradale</strong> on flat tires. Slide the <strong>SF90 Tack Chest</strong> (<kbd>E</kbd> + <kbd>A</kbd>/<kbd>D</kbd>) beside it to grab <span class="pill bonus">Anomaly Card #06</span>!</li>
+      </ol>
+      <figure class="shot">
+        <img src="images/35_v10_carriage_sf90_lit.jpg" alt="Abandoned red Ferrari SF90 Stradale inside the 1891 carriage house" loading="lazy">
+        <figcaption><span>What is a 1,000-hp hybrid Ferrari doing inside an 1891 horse stall? Grab Card #06 to find out!</span><span>Carriage House &middot; Card #06</span></figcaption>
+      </figure>
+    </div>
+
+    <div class="act">
+      <p class="act-tag">Act 6 &middot; Secret Mainframe Bunker &rarr; Room #17 Anomaly Vault</p>
+      <h3>Decode All 5 Tape Towers &amp; Open the Blast Door</h3>
+      <ol>
+        <li>From <strong>The Library</strong>, push <kbd>W</kbd> / <kbd>&uarr;</kbd> through the open secret bookcase into the <strong>1962 Mainframe Bunker</strong>.</li>
+        <li>Pull the left-wall <strong>Load Transfer Lever</strong> (<kbd>E</kbd>) to route 100A power into the bunker. <em>(The 2-inch magnetic tape reels roar to life — and the mansion above goes dark!)</em></li>
+        <li>Slide the chrome <strong>IBM Reel Roll Cart</strong> (<kbd>E</kbd> + <kbd>A</kbd>/<kbd>D</kbd>) to uncover <span class="pill">Card #01</span>.</li>
+        <li>Stand at the <strong>Hollerith Punch-Card Reader / Green CRT</strong> and feed in Cards <strong>#01–#05</strong> (plus <strong>#06</strong>!) using <kbd>U</kbd> or <kbd>E</kbd>. Listen for the cellar sump pumps draining the flooded basement!</li>
+        <li>Once all <strong>5 towers</strong> lock green, walk right through the massive open <strong>Steel Blast Door</strong> into <strong>Room #17: Sub-Level Anomaly Vault</strong>!</li>
+      </ol>
+      <figure class="shot">
+        <img src="images/43_v11_bunker_fixed_5towers.jpg" alt="1962 IBM Mainframe Bunker with 5 numbered tape towers" loading="lazy">
+        <figcaption><span>Feed punch cards into the IBM System/360 reader to light all 5 shape-coded tape towers (1&#9650;–5&#11042;) and the #6 &#9672; slot.</span><span>Mainframe Bunker &middot; Act 6</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="images/48_v11_finale_vault_lit.jpg" alt="Room 17 Sub-Level Anomaly Vault with glowing core" loading="lazy">
+        <figcaption><span>Inside Room #17: spinning Resonance Core, Dead-Man Purge Plate (left), and 4-2-0 Vault Wheel (right).</span><span>Room #17 &middot; Finale Vault</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="endings">
+    <h2>5. Test All 3 Endings!</h2>
+    <p class="intro">After you trigger an ending, click <strong>Keep Exploring</strong> to walk right back into the vault and test the others!</p>
+    <div class="endings">
+      <div class="end-card a">
+        <div class="ek">Ending A &middot; 4:21 Dawn</div>
+        <h4>The Storm Loop Breaks</h4>
+        <p>Command your dog to <strong>Sit (<kbd>V</kbd>)</strong> on the brass <strong>Dead-Man Purge Plate</strong> left of the spinning core, then pull the <strong>Crimson Purge Lever (<kbd>E</kbd>)</strong>.</p>
+      </div>
+      <div class="end-card b">
+        <div class="ek">Ending B &middot; Fortune Sealed</div>
+        <h4>Seal the Vault &amp; Flee</h4>
+        <p>Spin the <strong>4-2-0 Vault Wheel</strong> on the far right side <em>without</em> carrying Anomaly Card #06.</p>
+      </div>
+      <div class="end-card bp">
+        <div class="ek">Ending B+ &middot; Secret Escape</div>
+        <h4>Ride the Rift (SF90)</h4>
+        <p>Spin the <strong>4-2-0 Vault Wheel</strong> while carrying <strong>Anomaly Card #06</strong> from the Carriage House Ferrari!</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="feedback">
+    <h2>6. Playtester Notes for Dad</h2>
+    <p class="intro">Jot down quick answers as you play, then click <strong>Copy Notes</strong> and paste them into an email or text back to Dad!</p>
+    <div class="fb-box">
+      <div class="fb-q">
+        <label for="f1">1. Where did you get stuck or confused? (Any clue too hard to find?)</label>
+        <textarea id="f1" rows="2" placeholder="e.g. Took a minute to realize the lantern had to be off for the mirror..."></textarea>
+      </div>
+      <div class="fb-q">
+        <label for="f2">2. How did the controls &amp; animations feel? (Pushing crates, climbing ladder, stairs, doors, dog commands)</label>
+        <textarea id="f2" rows="2" placeholder="e.g. Loved climbing the ladder! Dog bark worked great..."></textarea>
+      </div>
+      <div class="fb-q">
+        <label for="f3">3. Any bugs or glitches?</label>
+        <textarea id="f3" rows="2" placeholder="e.g. Got snagged near a doorway in the basement..."></textarea>
+      </div>
+      <div class="fb-q">
+        <label for="f4">4. Spookiness rating (1–10) &amp; what scared you the most:</label>
+        <input id="f4" type="text" placeholder="e.g. 7/10 — the lightning flash ghost silhouette got me!">
+      </div>
+      <div class="fb-q">
+        <label for="f5">5. Favorite room, favorite ending &amp; 1 thing you'd add:</label>
+        <textarea id="f5" rows="2" placeholder="e.g. Favorite room was the Ferrari carriage house!"></textarea>
+      </div>
+      <div class="fb-actions">
+        <button id="copyBtn" type="button">Copy Notes to Clipboard</button>
+        <span id="copyStatus" aria-live="polite"></span>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Stillwater House &middot; 2.5D Dollhouse V13</span>
+    <span><a href="../" target="_blank" rel="noopener">Launch Game &rarr;</a></span>
+  </footer>
+</div>
+
+<div id="lb" role="dialog" aria-label="Zoomed screenshot"><img id="lbImg" alt=""></div>
+
+<script>
+  // Lightbox zoom for screenshots
+  var lb = document.getElementById('lb'), lbImg = document.getElementById('lbImg');
+  document.querySelectorAll('figure.shot img').forEach(function(img){
+    img.addEventListener('click', function(){
+      lbImg.src = img.src; lbImg.alt = img.alt; lb.classList.add('open');
+    });
+  });
+  lb.addEventListener('click', function(){ lb.classList.remove('open'); });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') lb.classList.remove('open'); });
+
+  // Copy feedback notes
+  document.getElementById('copyBtn').addEventListener('click', function(){
+    var txt = [
+      'STILLWATER HOUSE V13 — PLAYTESTER NOTES',
+      '---------------------------------------',
+      '1. Stuck / Confused: ' + (document.getElementById('f1').value || '-'),
+      '2. Controls & Animations: ' + (document.getElementById('f2').value || '-'),
+      '3. Bugs / Glitches: ' + (document.getElementById('f3').value || '-'),
+      '4. Spookiness (1-10): ' + (document.getElementById('f4').value || '-'),
+      '5. Favorite Room / Ending / Ideas: ' + (document.getElementById('f5').value || '-')
+    ].join('\n');
+    var st = document.getElementById('copyStatus');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function(){
+        st.textContent = 'Copied! Ready to paste into email/text.';
+      }, function(){ st.textContent = 'Select & copy manually from boxes above.'; });
+    } else {
+      st.textContent = 'Select & copy manually from boxes above.';
+    }
+  });
+</script>
+</body>
+</html>
