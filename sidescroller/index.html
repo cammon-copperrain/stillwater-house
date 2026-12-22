@@ -75,6 +75,29 @@ html,body{height:100%;margin:0;background:var(--ink);color:var(--paper);font-fam
 #tools button.devBtn{color:var(--teal);border-color:rgba(118,201,190,.35)}
 #tools button.devBtn[aria-pressed=true]{color:var(--ink);background:var(--teal);border-color:var(--teal)}
 #tools button.empty{color:#d97b6a;border-color:rgba(217,123,106,.5)}
+#tJournal.hasNew{color:var(--amber);border-color:rgba(255,155,66,.75);box-shadow:0 0 10px rgba(255,155,66,.28)}
+#journalModal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(2,7,9,.86);backdrop-filter:blur(6px);z-index:34;padding:18px}
+.jrnBox{width:min(760px,100%);max-height:86vh;display:flex;flex-direction:column;gap:14px;background:rgba(6,11,14,.96);border:1px solid rgba(255,155,66,.45);padding:22px 24px;box-shadow:0 28px 86px rgba(0,0,0,.92);overflow-y:auto}
+.jrnHead{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.jrnHead h2{font-family:var(--display);font-weight:800;font-size:clamp(26px,4.5vw,36px);line-height:1;margin:0;text-transform:uppercase;color:var(--amber);letter-spacing:.04em}
+.jrnClose{font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:6px 12px;background:transparent;color:var(--paper);border:1px solid var(--line);cursor:pointer}
+.jrnClose:hover{border-color:var(--amber);color:var(--amber)}
+.jrnGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 12px;background:rgba(255,255,255,.03);border:1px solid var(--line);font-size:11px}
+.jrnGrid span{color:var(--dim);display:block;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:2px}
+.jrnGrid b{color:var(--paper)}
+.jrnTowers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.jrnTower{padding:8px 10px;border:1px solid var(--line);background:rgba(12,18,22,.72);font-size:11px}
+.jrnTower .tTop{display:flex;justify-content:space-between;gap:6px;font-weight:500;margin-bottom:3px}
+.jrnTower .tSt{color:var(--dim);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.jrnTower.found{border-color:rgba(255,155,66,.55)}
+.jrnTower.found .tSt{color:var(--amber)}
+.jrnTower.decoded{border-color:rgba(78,255,140,.55);background:rgba(10,32,18,.5)}
+.jrnTower.decoded .tSt{color:#66ff9e}
+.jrnSectionTitle{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);margin:2px 0 4px}
+.jrnNotes{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:1.48;color:var(--paper)}
+.jrnControls{border-top:1px solid var(--line);padding-top:10px;font-size:10.5px;color:var(--dim);display:flex;flex-wrap:wrap;gap:6px 14px}
+.jrnControls b{color:var(--paper)}
+@media (max-width:640px){.jrnGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.jrnTowers{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .startActions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 #resumeBtn{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--teal);border:0;padding:11px 22px;cursor:pointer}
 #resumeBtn:disabled{opacity:.48;cursor:wait}
@@ -118,10 +141,11 @@ dt{color:var(--paper)} dd{margin:0}
     <button id="tDogWait" type="button" aria-pressed="false" title="Toggle Shepherd Follow vs Sit & Wait (V)">Dog: Follow (V)</button>
     <button id="tDogSniff" type="button" aria-pressed="false" title="Command Shepherd to sniff the ground for clues (G)">Sniff (G)</button>
     <button id="tFlash" type="button" hidden>Flash (F) · 3 Bulbs</button>
-    <button id="tPower" type="button" aria-pressed="false">Power: Off (P)</button>
+    <button id="tJournal" type="button" title="Open Detective Journal &amp; Clue Log (J)">Journal (J)</button>
+    <button id="tPower" type="button" hidden aria-pressed="false">Power: Off (P)</button>
     <button id="tMute" type="button" aria-pressed="false">Audio: On (M)</button>
     <button id="tQual" type="button">Quality: High</button>
-    <button id="tInfFlash" class="devBtn" type="button" aria-pressed="false" title="Developer hotkey (I): Unlimited camera flash bulbs">∞ Bulbs (I)</button>
+    <button id="tInfFlash" class="devBtn" type="button" hidden aria-pressed="false" title="Developer hotkey (I): Unlimited camera flash bulbs">∞ Bulbs (I)</button>
     <button id="tSave" class="devBtn" type="button" title="Save checkpoint (F5)">Save (F5)</button>
     <button id="tLoad" class="devBtn" type="button" hidden title="Load saved checkpoint (F9)">Load (F9)</button>
   </div>
@@ -166,6 +190,32 @@ dt{color:var(--paper)} dd{margin:0}
     </div>
   </div>
 </div>
+<div id="journalModal" hidden>
+  <div class="jrnBox">
+    <div class="jrnHead">
+      <h2>Stillwater Case Journal</h2>
+      <button id="jrnCloseBtn" class="jrnClose" type="button">Close (J / Esc)</button>
+    </div>
+    <div class="jrnGrid" id="jrnSummary"></div>
+    <div class="jrnSectionTitle">IBM Mainframe Tape Towers</div>
+    <div class="jrnTowers" id="jrnTowers"></div>
+    <div class="jrnSectionTitle">Field Notes &amp; Discovered Clues</div>
+    <ul class="jrnNotes" id="jrnNotes"></ul>
+    <div class="jrnControls">
+      <span><b>WASD</b> Move / Turn</span>
+      <span><b>E</b> Interact / Slide Props</span>
+      <span><b>Space</b> Climb</span>
+      <span><b>1–9 / U</b> Inventory</span>
+      <span><b>C</b> Sneak</span>
+      <span><b>B</b> Bark</span>
+      <span><b>V</b> Sit / Guard Plate</span>
+      <span><b>G</b> Sniff</span>
+      <span><b>L</b> Lantern</span>
+      <span><b>F</b> Flash</span>
+      <span><b>F5</b> Save</span>
+    </div>
+  </div>
+</div>
 <div id="touchPad" hidden>
   <div class="dpad">
     <span></span><button class="tbtn" id="touchUp" type="button">&#9650;</button><span></span>
@@ -176,7 +226,8 @@ dt{color:var(--paper)} dd{margin:0}
   <div class="tgroup">
     <button class="tbtn" id="touchCrouch" type="button">Sneak</button>
     <button class="tbtn" id="touchBark" type="button">Bark</button>
-    <button class="tbtn" id="touchDogWait" type="button">Sit</button>
+    <button id="touchDogWait" type="button" class="tbtn">Sit</button>
+    <button id="touchJournal" type="button" class="tbtn">Notes</button>
     <button class="tbtn" id="touchLight" type="button" hidden>Light</button>
     <button class="tbtn" id="touchFlash" type="button" hidden>Flash</button>
     <button class="tbtn amber" id="touchInteract" type="button">Use</button>
@@ -184,15 +235,16 @@ dt{color:var(--paper)} dd{margin:0}
 </div>
 <div class="card" id="startcard"><div>
   <h1>Stillwater House</h1>
-  <p class="sub">2.5D Dollhouse V11 &middot; 17 Connected Rooms &middot; Failing Grid, 5 Tape Towers &amp; Anomaly Vault</p>
-  <p>The dying generator powers <strong>one wing at a time</strong>. Slide heavy crates &amp; trolleys to uncover secrets or block ghosts, command your German Shepherd to sit on <strong>pressure plates</strong> &amp; stand <strong>guard duty</strong>, decode <strong>5 numbered/shape-coded IBM Tape Towers</strong> (draining the cellar &amp; ticking the clock past 4:20), and breach the <strong>Sub-Level Anomaly Vault</strong>.</p>
+  <p class="sub">GALVESTON MARSH &middot; SEPTEMBER 8 &middot; 4:20 AM</p>
+  <p>A hurricane drove you and your German Shepherd inside the abandoned 1891 Stillwater estate. Every clock has stopped dead at <strong>4:20</strong>, the failing generator powers only <strong>one wing at a time</strong>, and cold voices drift through the flooded undercraft.</p>
+  <p>Hidden somewhere below the house are five 1962 mainframe tape towers waiting for their missing <strong>IBM punch cards</strong> — and outside across the rain-lashed courtyard, something impossible sits on flat tires inside Carriage Stall 01.</p>
   <dl>
-    <dt>W A S D / Arrows</dt><dd>Tap to turn in place; hold to walk smoothly through funneled doorways (Shift to sprint ~7s)</dd>
-    <dt>E + A / D</dt><dd>Grab &amp; push/pull movable crates, casks, trolleys &amp; ladders to uncover cards or barricade ghosts</dd>
-    <dt>1–9 / Q / U</dt><dd>Select On-Deck Inventory Item (Keys, Fuse, Ballast, IBM Punch Cards) &middot; <strong>U</strong> / E to use</dd>
-    <dt>C / B / V / G</dt><dd>Sneak (C) &middot; Bark (B, 3 max) &middot; <strong>Sit/Guard &amp; Hold Plates (V)</strong> &middot; Sniff Ground (G)</dd>
-    <dt>Space / F / L</dt><dd>Climb perches (Space) &middot; Flash Camera (F, 3 bulbs — <strong>I</strong> for Dev &infin; Bulbs) &middot; Lantern (L)</dd>
-    <dt>F5 / F9 / P / M</dt><dd>Quick-Save (F5) &middot; Load (F9) &middot; Dev All-Power Preview (P) &middot; Mute (M)</dd>
+    <dt>W A S D / Arrows</dt><dd>Tap to turn in place; hold to walk smoothly through doorways (Shift to sprint ~7s)</dd>
+    <dt>E</dt><dd>Interact · Grab &amp; slide heavy crates, casks, trolleys &amp; ladders (hold A / D)</dd>
+    <dt>Space</dt><dd>Climb perches &amp; rolling library ladder</dd>
+    <dt>1–9 / Q / U</dt><dd>Select On-Deck Inventory Item &middot; Press <strong>U</strong> to use on object ahead</dd>
+    <dt>C / B / V / G</dt><dd>Sneak (C) &middot; Bark (B, 3 max) &middot; <strong>Sit/Guard &amp; Hold Plates (V)</strong> &middot; Sniff Clues (G)</dd>
+    <dt>L / F / J / F5</dt><dd>Lantern (L) &middot; Flash Camera (F) &middot; <strong>Detective Journal (J)</strong> &middot; Quick-Save (F5)</dd>
   </dl>
   <div class="startActions">
     <button id="resumeBtn" type="button" hidden disabled>Resume Saved Game</button>
@@ -4457,7 +4509,7 @@ function build(scene) {
 
   var props = {};
   var gatePivot = null, leverPivot = null, breakerLedMat = null, keySpark = null, matchGlint = null;
-  var mirrorClueMat = null, ledgerGlint = null, bellGlint = null, fuseGlint = null, vaultLedMat = null;
+  var mirrorClueMat = null, mirrorShadowMat = null, ledgerGlint = null, bellGlint = null, fuseGlint = null, vaultLedMat = null;
   var libraryClosedShell = null, libraryOpenShell = null, secretSpillLight = null;
   var tapeReels = [], bunkerLeds = [], crtGlowLight = null, pinballLight = null;
   var towerPlaques = {}, towerLeds = {}, blastDoorMesh = null, bunkerLeverPivot = null, subPanelLeds = [], clockHourHand = null, clockMinHand = null;
@@ -4730,6 +4782,10 @@ function build(scene) {
   extraDisposables.push(mirrorClueMat);
   var mirrorClueMesh = new T.Mesh(new T.PlaneGeometry(1.06, 1.56), mirrorClueMat);
   mirrorClueMesh.position.set(-4.20, 1.72, -2.36); frontG.add(mirrorClueMesh);
+  mirrorShadowMat = new T.MeshBasicMaterial({ color: 0x8ad8f0, transparent: true, opacity: 0.0, depthWrite: false });
+  extraDisposables.push(mirrorShadowMat);
+  var mirrorShadowPlane = new T.Mesh(new T.PlaneGeometry(0.85, 1.45), mirrorShadowMat);
+  mirrorShadowPlane.position.set(-4.20, 1.62, -2.30); frontG.add(mirrorShadowPlane);
 
   var gOx = ROOM_DEFS.gallery.ox;
   [-4.65, -1.55, 1.55, 4.65].forEach(function (px) {
@@ -5125,12 +5181,21 @@ function build(scene) {
     var ledMat = new T.MeshBasicMaterial({ color: 0xff5a36 });
     var led = new T.Mesh(new T.SphereGeometry(0.045, 8, 8), ledMat);
     led.position.set(0.42, 0.08, -0.38);
-    pg.add(frame, pad, led);
+    // Sculpted cast-iron Dumbwaiter Ballast Weight shown when placed on this plate
+    var ballastGrp = new T.Group();
+    ballastGrp.position.set(0, 0.14, 0);
+    ballastGrp.visible = false;
+    var bBody = new T.Mesh(new T.CylinderGeometry(0.14, 0.155, 0.20, 14), pIronMat);
+    bBody.castShadow = true; bBody.receiveShadow = true;
+    var bRing = new T.Mesh(new T.TorusGeometry(0.06, 0.014, 8, 16), brassMat);
+    bRing.position.y = 0.13;
+    ballastGrp.add(bBody, bRing);
+    pg.add(frame, pad, led, ballastGrp);
     wingGroups[pl.wingId].add(pg);
     plates.push({
       id: pl.id, wingId: pl.wingId, roomId: pl.roomId,
       wx: wx, y: pl.y, z: pl.z, label: pl.label,
-      padMesh: pad, ledMat: ledMat, pressed: false
+      padMesh: pad, ledMat: ledMat, ballastMesh: ballastGrp, pressed: false
     });
   });
 
@@ -5159,7 +5224,7 @@ function build(scene) {
   var cardStripeMat = new T.MeshBasicMaterial({ color: 0xc84630 });
   var punchCardSpots = [
     { id: 'card_01', wing: bunkerG, x: -1.45, y: 0.025, z: -0.35 },
-    { id: 'card_02', wing: frontG,  x: lOx + 2.30, y: 0.025, z: -0.95 },
+    { id: 'card_02', wing: frontG,  x: lOx + 2.30, y: 1.92, z: -1.65 },
     { id: 'card_03', wing: frontG,  x: -2.15, y: 0.025, z: -1.25 },
     { id: 'card_04', wing: svcG,    x: ROOM_DEFS.wine_cellar.ox - 1.15, y: bOy + 0.03, z: -1.30 },
     { id: 'card_05', wing: svcG,    x: pvOx + 1.35, y: bOy + 0.03, z: -1.45 },
@@ -5459,12 +5524,48 @@ function build(scene) {
     shared.uRippleAge.value = 0.0;
   }
 
+  // Double-silhouette Lightning Ghost Echo (appears only on the FIRST flash spike in dark indoor rooms!)
+  var lightningEcho = new T.Group();
+  lightningEcho.visible = false;
+  var echoDarkMat = new T.MeshBasicMaterial({ color: 0x050c12, transparent: true, opacity: 0.90, depthWrite: false });
+  var echoCyanMat = new T.MeshBasicMaterial({ color: 0x8be2ff, transparent: true, opacity: 0.38, depthWrite: false });
+  extraDisposables.push(echoDarkMat, echoCyanMat);
+  function makeEchoBody(mat, xOff, zOff, sc) {
+    var eg = new T.Group();
+    eg.position.set(xOff, 0, zOff);
+    eg.scale.setScalar(sc || 1.0);
+    var eHead = new T.Mesh(new T.SphereGeometry(0.145, 10, 10), mat); eHead.position.y = 1.62;
+    var eCoat = new T.Mesh(new T.CylinderGeometry(0.16, 0.29, 1.16, 12), mat); eCoat.position.y = 0.94;
+    var eHem = new T.Mesh(new T.CylinderGeometry(0.28, 0.36, 0.42, 12), mat); eHem.position.y = 0.22;
+    eg.add(eHead, eCoat, eHem);
+    return eg;
+  }
+  lightningEcho.add(makeEchoBody(echoCyanMat, -0.14, -0.06, 1.05));
+  lightningEcho.add(makeEchoBody(echoDarkMat, 0.0, 0.0, 1.0));
+  root.add(lightningEcho);
+
   var lightningTimer = 6.5;
   var lightningBurst = 0;
+  var currentLightningPulse = 0;
+  var echoTargetX = null;
+  var echoRoomId = '';
+
+  function pickEchoSpot(heroX, wid) {
+    var curRd = getRoomAtX(wid, heroX);
+    var minX = curRd.spanX[0] + 1.2;
+    var maxX = curRd.spanX[1] - 1.2;
+    var dir = (heroX > curRd.ox) ? -1 : 1;
+    var cand = heroX + dir * 3.4;
+    if (cand < minX || cand > maxX) cand = heroX - dir * 3.4;
+    echoTargetX = Math.max(minX, Math.min(maxX, cand));
+    echoRoomId = curRd.id;
+    lightningEcho.position.set(echoTargetX, curRd.oy, -1.55);
+  }
 
   function triggerLightningNow() {
     lightningBurst = 1.0;
     lightningTimer = 9.0 + Math.random() * 6.5;
+    echoTargetX = null;
   }
 
   function update(dt, elapsed, state, heroLightPos, heroLightOn, flashAmt, heroX, heroY, onThunder) {
@@ -5548,10 +5649,11 @@ function build(scene) {
       purgeLeverPivot.rotation.x += (((state.endingShown === 'purge') ? 0.68 : -0.55) - purgeLeverPivot.rotation.x) * Math.min(1, dt * 6.0);
     }
 
-    // Floor Pressure Plates depression & LED indicator
+    // Floor Pressure Plates depression, LED indicator & Iron Ballast visibility
     plates.forEach(function (pl) {
       pl.padMesh.position.y += ((pl.pressed ? 0.018 : 0.048) - pl.padMesh.position.y) * Math.min(1, dt * 10.0);
       pl.ledMat.color.setHex(pl.pressed ? 0x4eff8c : 0xff5a36);
+      if (pl.ballastMesh) pl.ballastMesh.visible = (state.ballastPlateId === pl.id);
     });
 
     // Dramatic Exterior Double-Strobe Storm Lightning — briefly illuminates whole room & doorways even in pitch darkness!
@@ -5559,10 +5661,13 @@ function build(scene) {
     if (lightningTimer <= 0) {
       lightningTimer = 8.5 + Math.random() * 6.5;
       lightningBurst = 1.0;
+      echoTargetX = null;
       if (onThunder) onThunder();
     }
     var pulse = 0;
+    var echoCurRd = getRoomAtX(activeWingId, heroX);
     if (lightningBurst > 0) {
+      if (echoTargetX === null || echoRoomId !== echoCurRd.id) pickEchoSpot(heroX, activeWingId);
       lightningBurst = Math.max(0, lightningBurst - dt * 1.9);
       // Realistic double-strobe storm flash envelope
       pulse = lightningBurst > 0.78 ? 1.0
@@ -5570,9 +5675,14 @@ function build(scene) {
             : (lightningBurst > 0.42 ? 0.85 : lightningBurst * 1.8));
       stormFlashLight.position.set(heroX - 1.5, heroY + 3.2, 1.5);
       stormFlashLight.intensity = 7.8 * pulse;
+      // Show double-silhouette ghost echo ONLY on the first flash spike in unpowered indoor rooms!
+      lightningEcho.visible = (!wingPowered && !echoCurRd.isOutdoor && lightningBurst > 0.72);
     } else {
       stormFlashLight.intensity = 0;
+      lightningEcho.visible = false;
+      echoTargetX = null;
     }
+    currentLightningPulse = pulse;
     shared.uLightning.value = pulse;
 
     ambLight.intensity = 0.56 + pm * 0.28 + pulse * 0.42;
@@ -5587,9 +5697,9 @@ function build(scene) {
       gatePivot.rotation.y += (targetGateYaw - gatePivot.rotation.y) * Math.min(1, dt * 5.5);
     }
     if (leverPivot && breakerLedMat) {
-      var targetLeverX = state.powered ? 0.72 : -0.65;
+      var targetLeverX = state.gridOnline ? 0.72 : -0.65;
       leverPivot.rotation.x += (targetLeverX - leverPivot.rotation.x) * Math.min(1, dt * 8.0);
-      breakerLedMat.color.setHex(state.powered ? 0x66ff99 : (state.hasFuse ? 0xffbb44 : (Math.sin(elapsed * 3.5) > 0 ? 0xff3b28 : 0x45120e)));
+      breakerLedMat.color.setHex(state.gridOnline ? 0x66ff99 : (state.hasFuse ? 0xffbb44 : (Math.sin(elapsed * 3.5) > 0 ? 0xff3b28 : 0x45120e)));
     }
     if (vaultLedMat) {
       vaultLedMat.color.setHex(state.safeOpen ? 0x66ff99 : 0xff5a36);
@@ -5685,9 +5795,13 @@ function build(scene) {
     }
 
     if (mirrorClueMat) {
-      var showMirror = (activeWingId === 'front_wing') && !state.lightOn && !state.powered;
+      var frontLit = (state.activePowerWing === 'front_wing' || state.activePowerWing === 'all');
+      var showMirror = (activeWingId === 'front_wing') && !state.lightOn && !frontLit;
       var targetOp = showMirror ? (0.76 + 0.14 * Math.sin(elapsed * 2.1)) : 0.0;
       mirrorClueMat.opacity += (targetOp - mirrorClueMat.opacity) * Math.min(1, dt * 4.5);
+    }
+    if (mirrorShadowMat) {
+      mirrorShadowMat.opacity = (activeWingId === 'front_wing' && state.mirrorFlashTimer > 0) ? Math.min(0.65, state.mirrorFlashTimer * 0.6) : 0.0;
     }
 
     if (portraitLights.length === 4 && state.portraitsLit) {
@@ -5750,6 +5864,8 @@ function build(scene) {
     spawnSplash: spawnSplash,
     triggerRipple: triggerRipple,
     triggerLightningNow: triggerLightningNow,
+    getLightningPulse: function () { return currentLightningPulse; },
+    isLightningEchoVisible: function () { return !!(lightningEcho && lightningEcho.visible); },
     pushables: pushables,
     plates: plates,
     getPushableById: function (id) {
@@ -5940,6 +6056,7 @@ function startPrototype(opts) {
     dumbwaiterCargo: 'ballast', // 'empty' | 'ballast'
     hasBallast: false,
     ballastPlaced: false,
+    ballastPlateId: '',
     grabbedPushableId: null,
     pushablePos: {},
     endingShown: '',
@@ -5959,7 +6076,10 @@ function startPrototype(opts) {
     portraitSolved: false,
     pianoPlayed: false,
     bellRung: false,
+    clockChecked: false,
     mirrorChecked: false,
+    mirrorSolved: false,
+    mirrorFlashTimer: 0,
     libraryBustTurned: false,
     secretLibraryOpen: false,
     punchCards: {},
@@ -5968,7 +6088,11 @@ function startPrototype(opts) {
     cardReadingTimer: 0,
     crtOpen: false,
     activeCrtCard: '',
-    pinballBulbTaken: false
+    pinballBulbTaken: false,
+    journalOpen: false,
+    journalNotes: [],
+    journalUnread: false,
+    devMode: /(?:^|[?&])dev=1(?:&|$)/i.test(window.location.search || '')
   };
 
   var HERO_SCALE = 1.09;
@@ -6113,12 +6237,18 @@ function startPrototype(opts) {
   var lastPlateState = {}, lastCallBoardRattle = false, lastPianoGhostChord = false;
   var wingEchoMeshes = {};
   var $btnFlash = document.getElementById('tFlash');
+  var $btnJournal = document.getElementById('tJournal');
   var $btnPower = document.getElementById('tPower');
   var $btnMute = document.getElementById('tMute');
   var $btnQual = document.getElementById('tQual');
   var $btnInfFlash = document.getElementById('tInfFlash');
   var $btnSave = document.getElementById('tSave');
   var $btnLoad = document.getElementById('tLoad');
+  var $journalModal = document.getElementById('journalModal');
+  var $jrnSummary = document.getElementById('jrnSummary');
+  var $jrnTowers = document.getElementById('jrnTowers');
+  var $jrnNotes = document.getElementById('jrnNotes');
+  var $jrnCloseBtn = document.getElementById('jrnCloseBtn');
   var $resumeBtn = document.getElementById('resumeBtn');
   var $clearSaveBtn = document.getElementById('clearSaveBtn');
   var $invBar = document.getElementById('invBar');
@@ -6148,9 +6278,9 @@ function startPrototype(opts) {
                'STATUS: FEED REMAINING PUNCH CARDS TO RECONSTRUCT FULL LOG_'
     },
     {
-      id: 'card_02', shortName: 'Card #02', roomId: 'library', lx: 2.30, z: -0.95,
-      label: 'E · Pick Up IBM Punch Card #02 (Library Floor)',
-      hint: 'Your shepherd sniffs a stiff manila punch card slipped out beside the east bookcase!',
+      id: 'card_02', shortName: 'Card #02', roomId: 'library', lx: 2.30, z: -1.65,
+      label: 'E · Reach High Shelf for IBM Punch Card #02',
+      hint: 'Your shepherd looks high up the east walnut bookcase—slide the rolling ladder over and climb (Space)!',
       crtHeader: 'IBM SYSTEM/360 · HOLLERITH CARD #02 · ACCESS LOG',
       crtText: 'DATE: 19-OCT-1962  //  OPERATOR: DR. A. STILLWATER III\n' +
                'ENTRY TIME: 04:20 HRS\n\n' +
@@ -6162,8 +6292,8 @@ function startPrototype(opts) {
     },
     {
       id: 'card_03', shortName: 'Card #03', roomId: 'foyer', lx: -2.15, z: -1.25,
-      label: 'E · Pick Up IBM Punch Card #03 (By Grandfather Clock)',
-      hint: 'Your shepherd noses a dusty IBM punch card wedged beside the 4:20 Grandfather Clock!',
+      label: 'E · Take IBM Punch Card #03 (Clock Compartment)',
+      hint: 'Your shepherd noses the brass hatch at the foot of the 4:20 Grandfather Clock!',
       crtHeader: 'IBM SYSTEM/360 · HOLLERITH CARD #03 · FIELD SAFETY MEMO',
       crtText: 'DATE: 22-OCT-1962  //  CONTAINMENT DIRECTIVE 7-B\n\n' +
                '> OIL LANTERNS & TUNGSTEN BULBS DO NOT DISRUPT RESIDUAL ENTITIES.\n' +
@@ -6186,8 +6316,8 @@ function startPrototype(opts) {
     },
     {
       id: 'card_05', shortName: 'Card #05', roomId: 'power_vault', lx: 1.35, z: -1.45,
-      label: 'E · Pick Up IBM Punch Card #05 (Beside 4-2-0 Safe)',
-      hint: 'Your shepherd barks softly at a pristine IBM punch card lying beside the 4-2-0 Steel Safe!',
+      label: 'E · Take IBM Punch Card #05 (From 4-2-0 Safe)',
+      hint: 'Your shepherd barks softly at the riveted 4-2-0 Steel Safe Room door!',
       crtHeader: 'IBM SYSTEM/360 · HOLLERITH CARD #05 · FINAL DECRYPTION',
       crtText: 'DATE: 08-NOV-1962  //  REEL 05 MASTER ARCHIVE [DECODED]\n\n' +
                '> THE HOUSE DOES NOT HAUNT OUT OF MALICE — IT REPLAYS THE\n' +
@@ -6273,7 +6403,79 @@ function startPrototype(opts) {
     refreshToolUI();
   }
 
+  function addJournalNote(id, text) {
+    if (!id || !text) return;
+    if (!Array.isArray(state.journalNotes)) state.journalNotes = [];
+    for (var i = 0; i < state.journalNotes.length; i++) {
+      if (state.journalNotes[i].id === id) return;
+    }
+    state.journalNotes.push({ id: id, text: text });
+    if (!state.journalOpen) state.journalUnread = true;
+    if ($btnJournal) $btnJournal.classList.toggle('hasNew', !!state.journalUnread);
+  }
+
+  function renderJournal() {
+    if (!$jrnSummary || !$jrnTowers || !$jrnNotes) return;
+    var codeKnown = (state.mirrorSolved || state.readLedger || state.cardsDecoded.card_04 || state.clockChecked);
+    var towersN = ['card_01', 'card_02', 'card_03', 'card_04', 'card_05'].filter(function (k) { return !!state.towersDecoded[k]; }).length;
+    $jrnSummary.innerHTML =
+      '<div><span>Active Grid Bus</span><b>' + wingLabel(state.activePowerWing) + '</b></div>' +
+      '<div><span>Estate Safe Code</span><b>' + (codeKnown ? '4 - 2 - 0' : '???') + '</b></div>' +
+      '<div><span>Cellar Flood</span><b>' + (state.cellarDrained ? 'DRAINED' : 'FLOODED') + '</b></div>' +
+      '<div><span>Blast Door</span><b>' + (state.blastDoorOpen ? 'OPEN' : ('LOCKED (' + towersN + '/5)')) + '</b></div>';
+
+    var towerMeta = [
+      { id: 'card_01', label: '1 ▲ Bunker', lead: 'Mainframe annex floor' },
+      { id: 'card_02', label: '2 ● Library', lead: 'High east walnut shelf' },
+      { id: 'card_03', label: '3 ◆ Foyer', lead: 'Clock & dark mirror' },
+      { id: 'card_04', label: '4 ■ Cellar', lead: 'Wine cellar island' },
+      { id: 'card_05', label: '5 ⬢ Vault', lead: '4-2-0 steel safe' },
+      { id: 'card_06', label: '6 ◈ Anomaly', lead: 'Carriage stall 01' }
+    ];
+    var card1Seen = !!(state.cardsDecoded.card_01 || state.punchCards.card_01);
+    $jrnTowers.innerHTML = towerMeta.map(function (tm) {
+      var dec = !!state.towersDecoded[tm.id];
+      var found = !!state.punchCards[tm.id];
+      var cls = 'jrnTower' + (dec ? ' decoded' : (found ? ' found' : ''));
+      var stTxt = dec ? 'Locked' : (found ? 'In Satchel' : 'Unfound');
+      var leadTxt = (dec || found || (card1Seen && tm.id !== 'card_06') || (tm.id === 'card_06' && state.cardsDecoded.card_05)) ? tm.lead : 'Uncharted lead';
+      return '<div class="' + cls + '"><div class="tTop"><span>' + tm.label + '</span></div><div class="tSt">' + stTxt + '</div><div style="color:var(--dim);font-size:10px;margin-top:2px">' + leadTxt + '</div></div>';
+    }).join('');
+
+    if (!state.journalNotes.length) {
+      $jrnNotes.innerHTML = '<li>Explore Stillwater House — clues, codes, and locked mechanisms will be recorded here automatically.</li>';
+    } else {
+      $jrnNotes.innerHTML = state.journalNotes.map(function (n) {
+        return '<li>' + n.text.replace(/</g, '&lt;') + '</li>';
+      }).join('');
+    }
+  }
+
+  function openJournalModal() {
+    if (!$journalModal) return;
+    if (state.crtOpen) closeCrtModal();
+    state.journalOpen = true;
+    state.journalUnread = false;
+    keys.left = keys.right = keys.up = keys.down = keys.run = false;
+    if ($btnJournal) { $btnJournal.classList.remove('hasNew'); $btnJournal.setAttribute('aria-pressed', 'true'); }
+    renderJournal();
+    $journalModal.hidden = false;
+  }
+
+  function closeJournalModal() {
+    state.journalOpen = false;
+    if ($btnJournal) $btnJournal.setAttribute('aria-pressed', 'false');
+    if ($journalModal) $journalModal.hidden = true;
+  }
+
+  function toggleJournalModal() {
+    if (state.journalOpen) closeJournalModal();
+    else openJournalModal();
+  }
+
   function isPickupUncovered(itemId) {
+    if (itemId === 'card_03') return !!state.mirrorSolved;
+    if (itemId === 'card_05') return !!state.safeOpen;
     for (var i = 0; i < stage.pushables.length; i++) {
       var p = stage.pushables[i];
       if (p.uncovers === itemId) {
@@ -6369,6 +6571,7 @@ function startPrototype(opts) {
     state.roomId = rid;
     state.perchId = null;
     state.onRaft = false;
+    state.dogFollow = true;
     jumpArc = null;
     walkClickTarget = null;
     currentInteract = null;
@@ -6387,7 +6590,7 @@ function startPrototype(opts) {
     var dRes = stage.resolveWalkPos(rd.wingId, hx, hz, dogBehindX, dogBehindZ, { gateOpen: state.gateOpen, perchId: null, onRaft: false }, 0.25);
     dx = dRes.x; dz = dRes.z; dy = stage.getFloorY(dx, rd.wingId, dz); dyaw = hyaw;
 
-    ghosts.forEach(function (g) { g.inst.group.visible = (g.wingId === rd.wingId) && !state.powered; });
+    ghosts.forEach(function (g) { g.inst.group.visible = (g.wingId === rd.wingId) && !isWingPowered(g.wingId); });
 
     exitGraceTimer = 0.85;
     backDoorPushTimer = 0;
@@ -6444,13 +6647,19 @@ function startPrototype(opts) {
       }
     }
     if ($btnInfFlash) {
+      $btnInfFlash.hidden = !state.devMode;
       $btnInfFlash.setAttribute('aria-pressed', state.devInfFlash ? 'true' : 'false');
       $btnInfFlash.textContent = state.devInfFlash ? '∞ Bulbs: ON (I)' : '∞ Bulbs (I)';
+    }
+    if ($btnJournal) {
+      $btnJournal.classList.toggle('hasNew', !!state.journalUnread);
+      $btnJournal.setAttribute('aria-pressed', state.journalOpen ? 'true' : 'false');
     }
     if ($btnLoad) {
       $btnLoad.hidden = !readSavedData();
     }
     if ($btnPower) {
+      $btnPower.hidden = !state.devMode;
       var pOn = isWingPowered(state.wingId);
       $btnPower.setAttribute('aria-pressed', pOn ? 'true' : 'false');
       $btnPower.textContent = state.activePowerWing === 'all' ? 'Power: ALL (P)' : (pOn ? 'Wing: ON (P)' : 'Wing: DARK (P)');
@@ -6490,22 +6699,31 @@ function startPrototype(opts) {
     else if (c === 'KeyS' || c === 'ArrowDown') { keys.down = true; walkClickTarget = null; }
     else if (c === 'ShiftLeft' || c === 'ShiftRight') { keys.run = true; if (state.crouching) { state.crouching = false; refreshToolUI(); } }
     else if (c === 'KeyC' || c === 'ControlLeft' || c === 'ControlRight') { if (state.started) toggleCrouch(); }
-    else if (c === 'KeyE') { if (state.started && !fadeState) doInteract(); }
+    else if (c === 'KeyE') { if (state.started && !fadeState && !state.journalOpen) doInteract(); }
     else if (c === 'Space') {
-      if (state.started && !fadeState) { e.preventDefault(); if (!tryClimbOrDrop()) doInteract(); }
+      if (state.started && !fadeState && !state.journalOpen) { e.preventDefault(); if (!tryClimbOrDrop()) doInteract(); }
     }
     else if (c === 'KeyL') toggleLight();
-    else if (c === 'KeyB') { if (state.started && !fadeState && !state.crtOpen) triggerDogBark(); }
-    else if (c === 'KeyF') { if (!state.crtOpen) triggerFlash(); }
-    else if (c === 'KeyI') toggleDevInfFlash();
-    else if (c === 'KeyQ') { if (state.started && !state.crtOpen) cycleInventory(1); }
-    else if (c === 'KeyU') { if (state.started && !fadeState && !state.crtOpen) useEquippedItem(); }
-    else if (c === 'Escape') { if (state.crtOpen) closeCrtModal(); }
-    else if (c >= 'Digit1' && c <= 'Digit9') {
-      if (state.started && !state.crtOpen) selectInventorySlot(parseInt(c.slice(5), 10) - 1);
+    else if (c === 'KeyB') { if (state.started && !fadeState && !state.crtOpen && !state.journalOpen) triggerDogBark(); }
+    else if (c === 'KeyF') { if (!state.crtOpen && !state.journalOpen) triggerFlash(); }
+    else if (c === 'KeyJ') { if (state.started && !fadeState && !state.crtOpen) toggleJournalModal(); }
+    else if (c === 'KeyD' && e.shiftKey) {
+      state.devMode = !state.devMode;
+      say(state.devMode ? 'DEV TOOLS ON: Power (P) & ∞ Bulbs (I) buttons revealed.' : 'DEV TOOLS HIDDEN.', 3.2);
+      refreshToolUI();
     }
-    else if (c === 'KeyV') { if (state.started && !state.crtOpen) toggleDog(); }
-    else if (c === 'KeyG') { if (state.started && !fadeState && !state.crtOpen) triggerDogSniff(); }
+    else if (c === 'KeyI') toggleDevInfFlash();
+    else if (c === 'KeyQ') { if (state.started && !state.crtOpen && !state.journalOpen) cycleInventory(1); }
+    else if (c === 'KeyU') { if (state.started && !fadeState && !state.crtOpen && !state.journalOpen) useEquippedItem(); }
+    else if (c === 'Escape') {
+      if (state.crtOpen) closeCrtModal();
+      else if (state.journalOpen) closeJournalModal();
+    }
+    else if (c >= 'Digit1' && c <= 'Digit9') {
+      if (state.started && !state.crtOpen && !state.journalOpen) selectInventorySlot(parseInt(c.slice(5), 10) - 1);
+    }
+    else if (c === 'KeyV') { if (state.started && !state.crtOpen && !state.journalOpen) toggleDog(); }
+    else if (c === 'KeyG') { if (state.started && !fadeState && !state.crtOpen && !state.journalOpen) triggerDogSniff(); }
     else if (c === 'KeyM') { if (audio) { audio.setMuted(!audio.isMuted()); refreshToolUI(); } }
     else if (c === 'KeyP') togglePowerPreview();
     else if (c === 'F5') { if (state.started) { e.preventDefault(); saveGame(false); } }
@@ -6548,6 +6766,7 @@ function startPrototype(opts) {
   var tDw = document.getElementById('touchDogWait'); if (tDw) tDw.addEventListener('click', function () { unlockAudio(); if (!fadeState) toggleDog(); });
   var tFl = document.getElementById('touchFlash'); if (tFl) tFl.addEventListener('click', function () { unlockAudio(); triggerFlash(); });
   var tLt = document.getElementById('touchLight'); if (tLt) tLt.addEventListener('click', function () { unlockAudio(); toggleLight(); });
+  var tJr = document.getElementById('touchJournal'); if (tJr) tJr.addEventListener('click', function () { unlockAudio(); if (state.started && !fadeState) toggleJournalModal(); });
 
   function toggleLight() {
     if (!state.hasLantern) return;
@@ -6572,7 +6791,7 @@ function startPrototype(opts) {
     if (state.flashCooldown > 0) return false;
     if (!state.devInfFlash && state.flashBulbs <= 0) {
       if (audio) audio.playEmptyClick();
-      say('Click — dry shutter! Flash bulb burned out. Find spare bulbs around the house (or press I for Dev ∞ Bulbs).', 5.6);
+      say('Click — dry shutter! Flash bulb burned out. Find spare magnesium bulb packs around the house.', 5.6);
       refreshToolUI();
       return false;
     }
@@ -6595,7 +6814,7 @@ function startPrototype(opts) {
       }
     });
     if (!state.devInfFlash && state.flashBulbs === 0) {
-      say('Flash fires — and your last magnesium bulb burns out! Find spare bulbs to reload (or press I for Dev ∞ Bulbs).', 6.0);
+      say('Flash fires — and your last magnesium bulb burns out! Find spare bulb packs to reload.', 6.0);
     }
     refreshToolUI();
     return true;
@@ -6745,8 +6964,9 @@ function startPrototype(opts) {
       $crtBody.innerHTML = 'MAINFRAME TAPE TOWERS &amp; CARD READER OFFLINE.\n\n' +
         '> CURRENT ACTIVE GRID BUS: ' + wingLabel(state.activePowerWing) + '\n' +
         '> PULL THE BUNKER LOAD TRANSFER LEVER (LEFT WALL) TO ROUTE\n' +
-        '  100A HERE (WARNING: BLACKS OUT THE MANSION ABOVE!)\n' +
-        '  OR PRESS P FOR DEV ALL-POWER PREVIEW.<span class="crtCursor"></span>';
+        '  100A HERE (WARNING: BLACKS OUT THE MANSION ABOVE!).' +
+        (state.devMode ? '\n  [DEV] OR PRESS P FOR ALL-POWER PREVIEW.' : '') +
+        '<span class="crtCursor"></span>';
       if ($crtCardBtns) $crtCardBtns.innerHTML = '';
       $crtModal.hidden = false;
       return;
@@ -6826,6 +7046,7 @@ function startPrototype(opts) {
       state.blastDoorOpen = true;
       shakeAmt = Math.max(shakeAmt, 0.30);
       if (audio) audio.playSecretDoor();
+      addJournalNote('blast_open', 'All 5 IBM Tape Towers locked! East Steel Blast Door open to the Sub-Level Anomaly Vault.');
       msg = 'ALL 5 TAPE TOWERS LOCKED! The east Steel Blast Door grinds upward into the Sub-Level Anomaly Vault!';
     }
     return msg;
@@ -6835,7 +7056,7 @@ function startPrototype(opts) {
     if (!isWingPowered('bunker_wing')) {
       if (audio) audio.playTone('gate');
       openCrtModal('');
-      say('Route 100A to Mainframe Bunker first (pull the Bunker Load Transfer Lever, or press P for Dev ALL).', 6.4);
+      say('Route 100A to Mainframe Bunker first (pull the Bunker Load Transfer Lever on the left wall).', 6.4);
       return false;
     }
     var pc = PUNCH_CARD_DEFS.find(function (c) { return c.id === cardId; });
@@ -6848,6 +7069,12 @@ function startPrototype(opts) {
     hero.playOnce('use_tool');
     if (audio) { audio.playCardRead(); audio.playTapeReverseWhine(); }
     var mutMsg = applyTowerWorldMutation(pc.id);
+    if (pc.id === 'card_01') addJournalNote('dec_01', 'Tower 1 ▲ decoded: Remaining cards sit in Library, Grand Foyer, Wine Cellar & Safe Power Vault.');
+    else if (pc.id === 'card_02') addJournalNote('dec_02', 'Tower 2 ● decoded: Rear Hall Sub-Panel B central wing router is now unlocked.');
+    else if (pc.id === 'card_03') addJournalNote('dec_03', 'Tower 3 ◆ decoded: Grandfather Clock ticks 4:20 → 4:21! Spirits grow calmer.');
+    else if (pc.id === 'card_04') addJournalNote('dec_04', 'Tower 4 ■ decoded: Sump pumps drained cellar flood (-0.45m) & confirmed vault code 4-2-0.');
+    else if (pc.id === 'card_05') addJournalNote('dec_05', 'Tower 5 ⬢ decoded: Resonance seals dropped. Check Carriage House Stall 01 for Anomaly Card #06.');
+    else if (pc.id === 'card_06') addJournalNote('dec_06', 'Anomaly Card #06 ◈ decoded: SF90 Rift Override armed for the Finale Vault (Ending B+).');
     openCrtModal(pc.id);
     if (mutMsg) say(mutMsg, 7.6);
     updateGridStatusUI();
@@ -6890,12 +7117,37 @@ function startPrototype(opts) {
       return false;
     }
     if (item === 'fuse') {
-      if (rd.id === 'power_vault' && !state.powered && Math.hypot(lx - 5.65, hz - (-1.75)) < 1.85) {
-        hero.playOnce('use_tool'); setPowerState(true);
+      if (rd.id === 'power_vault' && !state.gridOnline && Math.hypot(lx - 5.65, hz - (-1.75)) < 1.85) {
+        hero.playOnce('use_tool');
+        state.gridOnline = true;
+        routeWingPower('service_wing', false);
+        addJournalNote('grid_on', '100A Ceramic Fuse installed! Generator powers one wing at a time — use Sub-Panel B or Bunker Lever to route.');
         if (state.started && !opts.autoStart) saveGame(true);
         return true;
       }
       say('The 100A Heavy Ceramic Fuse belongs in the Main Estate Breaker cabinet inside the Flooded Power Vault.', 5.0);
+      return false;
+    }
+    if (item === 'ballast') {
+      var nearPl = null, bestPD = 1.45;
+      for (var pli = 0; pli < stage.plates.length; pli++) {
+        var pl = stage.plates[pli];
+        if (pl.roomId === rd.id) {
+          var pd = Math.hypot(hx - pl.wx, hz - pl.z);
+          if (pd < bestPD) { bestPD = pd; nearPl = pl; }
+        }
+      }
+      if (nearPl && !state.ballastPlateId) {
+        state.ballastPlateId = nearPl.id;
+        state.ballastPlaced = true;
+        hero.playOnce('use_tool');
+        if (audio) audio.playPlateClick();
+        say('Set the Iron Ballast Weight onto ' + nearPl.label + '! It holds the brass plate locked while you explore.', 5.4);
+        renderInventoryUI();
+        if (state.started && !opts.autoStart) saveGame(true);
+        return true;
+      }
+      say('Carry the Iron Ballast Weight onto a sunken brass floor pressure plate (Library, Cellar Storage, Power Vault, or Finale Vault) and press U / E.', 5.4);
       return false;
     }
     if (nearReader) {
@@ -6945,6 +7197,7 @@ function startPrototype(opts) {
         dumbwaiterCargo: state.dumbwaiterCargo,
         hasBallast: state.hasBallast,
         ballastPlaced: state.ballastPlaced,
+        ballastPlateId: state.ballastPlateId,
         pushablePos: state.pushablePos,
         stats: state.stats,
         dogBarksLeft: state.dogBarksLeft,
@@ -6954,13 +7207,17 @@ function startPrototype(opts) {
         portraitSolved: state.portraitSolved,
         pianoPlayed: state.pianoPlayed,
         bellRung: state.bellRung,
+        clockChecked: state.clockChecked,
         mirrorChecked: state.mirrorChecked,
+        mirrorSolved: state.mirrorSolved,
         libraryBustTurned: state.libraryBustTurned,
         secretLibraryOpen: state.secretLibraryOpen,
         punchCards: state.punchCards,
         cardsDecoded: state.cardsDecoded,
         equippedItem: state.equippedItem,
         pinballBulbTaken: state.pinballBulbTaken,
+        journalNotes: state.journalNotes,
+        journalUnread: state.journalUnread,
         ghosts: ghosts.map(function (g) {
           return { id: g.id, x: g.x, y: g.y, z: g.z, yaw: g.yaw, wpIdx: g.wpIdx, dissolvedTimer: g.dissolvedTimer };
         })
@@ -7029,6 +7286,7 @@ function startPrototype(opts) {
     state.dumbwaiterCargo = sv.dumbwaiterCargo || 'ballast';
     state.hasBallast = !!sv.hasBallast;
     state.ballastPlaced = !!sv.ballastPlaced;
+    state.ballastPlateId = sv.ballastPlateId || '';
     state.pushablePos = sv.pushablePos ? Object.assign({}, sv.pushablePos) : {};
     state.grabbedPushableId = null;
     state.stats = sv.stats ? Object.assign({ bulbsUsed: 0, guardBarks: 0, barricadesHit: 0 }, sv.stats) : { bulbsUsed: 0, guardBarks: 0, barricadesHit: 0 };
@@ -7039,13 +7297,19 @@ function startPrototype(opts) {
     state.portraitSolved = !!sv.portraitSolved;
     state.pianoPlayed = !!sv.pianoPlayed;
     state.bellRung = !!sv.bellRung;
+    state.clockChecked = !!sv.clockChecked;
     state.mirrorChecked = !!sv.mirrorChecked;
+    state.mirrorSolved = !!sv.mirrorSolved;
+    state.mirrorFlashTimer = 0;
     state.libraryBustTurned = !!sv.libraryBustTurned;
     state.secretLibraryOpen = !!sv.secretLibraryOpen;
     state.punchCards = sv.punchCards ? Object.assign({}, sv.punchCards) : {};
     state.cardsDecoded = sv.cardsDecoded ? Object.assign({}, sv.cardsDecoded) : {};
     state.equippedItem = sv.equippedItem || '';
     state.pinballBulbTaken = !!sv.pinballBulbTaken;
+    state.journalNotes = Array.isArray(sv.journalNotes) ? sv.journalNotes.slice() : [];
+    state.journalUnread = !!sv.journalUnread;
+    closeJournalModal();
     closeCrtModal();
 
     jumpArc = null; fadeState = null; walkClickTarget = null;
@@ -7066,7 +7330,7 @@ function startPrototype(opts) {
         }
       });
     }
-    ghosts.forEach(function (g) { g.inst.group.visible = (g.wingId === state.wingId) && !state.powered; });
+    ghosts.forEach(function (g) { g.inst.group.visible = (g.wingId === state.wingId) && !isWingPowered(g.wingId); });
 
     syncWorldPropsFromState();
     snapCameraToWing();
@@ -7103,7 +7367,7 @@ function startPrototype(opts) {
 
     var startled = 0, nearestG = null, bestD = 999;
     ghosts.forEach(function (g) {
-      if (state.powered || g.wingId !== state.wingId || g.dissolvedTimer > 0) return;
+      if (isWingPowered(g.wingId) || g.wingId !== state.wingId || g.dissolvedTimer > 0) return;
       var d = Math.hypot(g.x - dx, g.z - dz);
       if (d < bestD) { bestD = d; nearestG = g; }
       if (d < 8.8) { g.barkStunTimer = 4.0; g.aiMode = 'recoil'; g.state = 'retreat'; startled++; }
@@ -7249,10 +7513,10 @@ function startPrototype(opts) {
     } else if (rid === 'cellar_storage') {
       if (!state.hasFuse) return { id: 'fuse', wx: ox + 0.20, z: -1.35, hint: 'Your shepherd sniffs at the heavy ceramic Master Fuse resting on the storage island workbench!' };
     } else if (rid === 'power_vault') {
-      if (!state.safeOpen) return { id: 'safe', wx: ox + 2.35, z: -1.55, hint: 'Your shepherd stares at the riveted Steel Safe Room door—try the 4-2-0 code!' };
-      if (!state.powered) return { id: 'breaker', wx: ox + 5.65, z: -1.55, hint: 'Your shepherd barks softly at the blinking Master Electrical Breaker cabinet.' };
+      if (!state.safeOpen) return { id: 'safe', wx: ox + 2.35, z: -1.55, hint: 'Your shepherd stares at the riveted Steel Safe Room door—weight the pedal plate and try 4-2-0!' };
+      if (!state.gridOnline) return { id: 'breaker', wx: ox + 5.65, z: -1.55, hint: 'Your shepherd barks softly at the blinking Master Electrical Breaker cabinet.' };
     } else if (rid === 'foyer') {
-      if (!state.mirrorChecked) return { id: 'mirror', wx: ox - 4.20, z: -1.35, hint: 'Your shepherd tilts his head at the fogged mirror and gives a soft bark—try cutting your lantern (L)!' };
+      if (!state.mirrorSolved) return { id: 'mirror', wx: ox - 4.20, z: -1.35, hint: 'Your shepherd tilts his head at the fogged mirror and gives a soft bark—try cutting your lantern (L) in the dark!' };
     } else if (rid === 'gallery') {
       if (!state.portraitSolved) {
         var pXs = [-4.65, -1.55, 1.55, 4.65];
@@ -7262,7 +7526,8 @@ function startPrototype(opts) {
     } else if (rid === 'library') {
       if (!state.readLedger) return { id: 'ledger', wx: ox + 0.15, z: 0.72, hint: 'Your shepherd rests his chin near the open Household Ledger on the mahogany desk and barks softly.' };
       if (!state.libraryBustTurned) return { id: 'bust', wx: ox + 1.15, z: -1.45, hint: 'Your shepherd stares intently up at the bronze statue on the right edge of the fireplace mantel.' };
-      if (!state.secretLibraryOpen) return { id: 'book', wx: ox + 3.35, z: -1.45, hint: 'Your shepherd paws at the center bay of the east walnut bookcase—a crimson book juts slightly outward!' };
+      if (!state.secretLibraryOpen) return { id: 'book', wx: ox + 3.35, z: -1.45, hint: 'Your shepherd paws at the center bay of the east walnut bookcase—weight the Hearth Plate too!' };
+      if (!state.punchCards.card_02) return { id: 'card_02', wx: ox + 2.30, z: -1.30, hint: 'Your shepherd barks upward at the high east walnut shelf—slide the rolling ladder here and climb (Space)!' };
     } else if (rid === 'computer_bunker') {
       if (!state.punchCards.card_01) return { id: 'card_01', wx: ox - 1.45, z: -0.35, hint: 'Your shepherd paws at an IBM punch card lying on the bunker concrete floor near the CRT monitor!' };
       return { id: 'reader', wx: ox - 0.85, z: -0.95, hint: 'Your shepherd gazes up at the glowing green CRT monitor and Hollerith punch-card hopper.' };
@@ -7307,17 +7572,17 @@ function startPrototype(opts) {
       return null;
     }
 
-    // Boarding floating steamer trunk from ANY dry pier or island across the 64m cavern!
-    if (rd.isCavern && state.trunkState === 'water' && !state.onRaft) {
-      if (Math.hypot(hx - state.trunkX, hz - state.trunkZ) < 2.85) {
-        return { id: 'board_raft', label: 'E · Board Floating Steamer Trunk' };
-      }
-    }
-
     // Collectible IBM 80-Column Punch Cards take priority when uncovered & standing right over them!
     for (var pci2 = 0; pci2 < PUNCH_CARD_DEFS.length; pci2++) {
       var pc2 = PUNCH_CARD_DEFS[pci2];
-      if (pc2.roomId === rid && !state.punchCards[pc2.id] && isPickupUncovered(pc2.id) && Math.hypot(lx - pc2.lx, hz - pc2.z) < 1.05) {
+      if (pc2.roomId !== rid || state.punchCards[pc2.id] || !isPickupUncovered(pc2.id)) continue;
+      if (pc2.id === 'card_02') {
+        if (state.perchId === 'push_library_ladder' && Math.abs(lx - pc2.lx) < 1.05) {
+          return { id: 'punch_card', cardId: pc2.id, label: pc2.label };
+        }
+        continue;
+      }
+      if (Math.hypot(lx - pc2.lx, hz - pc2.z) < 1.05) {
         return { id: 'punch_card', cardId: pc2.id, label: pc2.label };
       }
     }
@@ -7349,10 +7614,17 @@ function startPrototype(opts) {
     } else if (rid === 'wine_cellar') {
       if (Math.hypot(lx, hz - (-1.55)) < 1.65) return { id: 'wine_casks', label: 'E · Inspect 1898 Sherry Cask Plaque' };
     } else if (rid === 'cellar_storage') {
-      if (!state.hasFuse && Math.hypot(lx - 0.20, hz - (-1.55)) < 1.55) return { id: 'take_fuse', label: 'E · Take Heavy Ceramic Master Fuse' };
+      if (!state.hasFuse && Math.hypot(lx - 0.20, hz - (-1.55)) < 1.55) {
+        return stage.isPlatePressed('plate_storage')
+          ? { id: 'take_fuse', label: 'E · Take Heavy Ceramic Master Fuse' }
+          : { id: 'take_fuse', label: 'Locked · Weight Brass Relay Plate (Slide Crate or Dog V) for Fuse' };
+      }
     } else if (rid === 'power_vault') {
       if (Math.hypot(lx - 2.35, hz - (-1.75)) < 1.50) {
-        return { id: 'vault_safe', label: state.safeOpen ? 'E · Inspect Open Stillwater Safe Room' : 'E · Dial Safe Room Vault Wheel (4-2-0)' };
+        if (state.safeOpen) return { id: 'vault_safe', label: 'E · Inspect Open Stillwater Safe Room' };
+        return stage.isPlatePressed('plate_vault')
+          ? { id: 'vault_safe', label: 'E · Dial Safe Room Vault Wheel (4-2-0)' }
+          : { id: 'vault_safe', label: 'Locked · Weight Safe Pedal Plate (Slide Steel Dolly or Dog V)' };
       }
       if (Math.hypot(lx - 5.65, hz - (-1.75)) < 1.60) {
         if (!state.gridOnline) {
@@ -7372,7 +7644,10 @@ function startPrototype(opts) {
       if (Math.hypot(lx - 4.40, hz - (-1.65)) < 1.35) return { id: 'hall_window', label: 'E · Peer Through Hall Rain Window' };
     } else if (rid === 'foyer') {
       if (Math.hypot(lx - (-2.35), hz - (-1.85)) < 1.15 && ly < 0.5) return { id: 'foyer_clock', label: state.towersDecoded.card_03 ? 'E · Examine Grandfather Clock (Ticking Past 4:20!)' : 'E · Examine Grandfather Clock (Stopped at 4:20)' };
-      if (Math.hypot(lx - (-4.20), hz - (-1.65)) < 1.30 && ly < 0.5) return { id: 'foyer_mirror', label: state.lightOn ? 'E · Inspect Fogged Mirror (Try Lantern Off)' : 'E · Read Frost Inscription in Mirror' };
+      if (Math.hypot(lx - (-4.20), hz - (-1.65)) < 1.30 && ly < 0.5) {
+        var fLit = isWingPowered('front_wing');
+        return { id: 'foyer_mirror', label: (state.lightOn || fLit) ? 'E · Inspect Fogged Mirror (Cut Power & Lantern L)' : 'E · Read Frost Inscription in Mirror' };
+      }
       if (Math.hypot(lx - (-6.05), hz - (-1.75)) < 1.15 && ly < 0.5) return { id: 'foyer_closet', label: 'E · Check Carved Coat Closet' };
       if (ly > 2.2 && lx > 5.8) return { id: 'foyer_upper', label: 'E · Inspect Sealed 2nd-Floor Gallery Wing' };
     } else if (rid === 'gallery') {
@@ -7389,7 +7664,13 @@ function startPrototype(opts) {
         return { id: 'library_bust', label: state.libraryBustTurned ? 'E · Examine Turned Bronze Mantel Bust' : 'E · Turn Bronze Mantel Bust Toward East Shelves' };
       }
       if (!state.secretLibraryOpen && Math.hypot(lx - 3.35, hz - (-1.90)) < 1.30) {
-        return { id: 'secret_book', label: 'E · Pull Protruding Crimson Volume on East Bookcase' };
+        if (!state.libraryBustTurned) return { id: 'secret_book', label: 'Locked · Turn Bronze Mantel Bust First' };
+        return stage.isPlatePressed('plate_library')
+          ? { id: 'secret_book', label: 'E · Pull Protruding Crimson Volume on East Bookcase' }
+          : { id: 'secret_book', label: 'Locked · Weight Hearth Plate (Dog V or Iron Ballast)' };
+      }
+      if (!state.punchCards.card_02 && state.perchId !== 'push_library_ladder' && Math.abs(lx - 2.30) < 1.15 && hz < -0.75) {
+        return { id: 'card_02_high_hint', label: 'High Shelf · Slide Rolling Walnut Ladder here (E) & Climb (Space) for Card #02' };
       }
       if (Math.hypot(lx - 0.15, hz - 0.05) < 1.50) return { id: 'read_ledger', label: state.readLedger ? 'E · Re-read Stillwater Household Ledger' : 'E · Read Open Household Ledger' };
       if (Math.hypot(lx - 1.72, hz - 0.10) < 1.10) return { id: 'spin_globe', label: 'E · Spin Antique Brass Globe' };
@@ -7429,10 +7710,40 @@ function startPrototype(opts) {
       if (lx > 5.65 && Math.abs(hz) < 1.45) return { id: 'garden_doors', label: 'E · Inspect Chained Iron Garden Doors' };
     }
 
+    // Placing Iron Ballast onto a nearby unpressed Brass Pressure Plate (never hijacks already-pressed plates or room puzzles!)
+    if (state.hasBallast && !state.ballastPlateId && !state.onRaft && !state.perchId) {
+      for (var pli2 = 0; pli2 < stage.plates.length; pli2++) {
+        var pl2 = stage.plates[pli2];
+        if (pl2.roomId === rid && !pl2.pressed && Math.hypot(hx - pl2.wx, hz - pl2.z) < 1.25) {
+          return { id: 'place_ballast', plateId: pl2.id, label: 'E / U · Set Iron Ballast on ' + pl2.label };
+        }
+      }
+    }
+
+    // Picking Iron Ballast back up from a Brass Pressure Plate (after main room puzzles)
+    if (state.ballastPlateId && !state.onRaft && !state.perchId) {
+      for (var pli3 = 0; pli3 < stage.plates.length; pli3++) {
+        var pl3 = stage.plates[pli3];
+        if (pl3.id === state.ballastPlateId && pl3.roomId === rid && Math.hypot(hx - pl3.wx, hz - pl3.z) < 1.25) {
+          return { id: 'take_ballast_plate', plateId: pl3.id, label: 'E · Pick Up Iron Ballast from ' + pl3.label };
+        }
+      }
+    }
+
     // Nearby Movable Pushable Object (E to grab, A/D to slide!)
     var nearPush = stage.findNearbyPushable(state.wingId, hx, hz);
     if (nearPush && !state.perchId && !state.onRaft) {
-      return { id: 'grab_push', pushId: nearPush.id, label: 'E · Grab & Slide ' + nearPush.label + ' (A/D)' };
+      var pushLbl = nearPush.id === 'library_ladder'
+        ? 'E · Slide Rolling Walnut Ladder (A/D) · Space to Climb'
+        : ('E · Grab & Slide ' + nearPush.label + ' (A/D)');
+      return { id: 'grab_push', pushId: nearPush.id, label: pushLbl };
+    }
+
+    // Boarding floating steamer trunk from ANY dry pier or island (below pickups so it never hijacks island items!)
+    if (rd.isCavern && state.trunkState === 'water' && !state.onRaft) {
+      if (Math.hypot(hx - state.trunkX, hz - state.trunkZ) < 2.15) {
+        return { id: 'board_raft', label: 'E · Board Floating Steamer Trunk' };
+      }
     }
 
     // Spare Magnesium Flash Bulb Packs across rooms
@@ -7473,10 +7784,36 @@ function startPrototype(opts) {
       if (audio) audio.playFootstep('wood', false);
       refreshToolUI(); return;
     }
+    if (act.id === 'place_ballast') {
+      state.ballastPlateId = act.plateId;
+      state.ballastPlaced = true;
+      var plObj = stage.plates.find(function (p) { return p.id === act.plateId; });
+      hero.playOnce('use_tool');
+      if (audio) audio.playPlateClick();
+      say('Set the Iron Ballast Weight onto ' + (plObj ? plObj.label : 'the brass plate') + '! It stays weighted down while you work.', 5.4);
+      if (state.started && !opts.autoStart) saveGame(true);
+      refreshToolUI(); return;
+    }
+    if (act.id === 'take_ballast_plate') {
+      state.ballastPlateId = '';
+      state.ballastPlaced = false;
+      state.equippedItem = 'ballast';
+      hero.playOnce('pick_up');
+      if (audio) audio.playTone('pickup');
+      say('Picked up the Iron Ballast Weight — placed back on deck.', 4.0);
+      if (state.started && !opts.autoStart) saveGame(true);
+      refreshToolUI(); return;
+    }
+    if (act.id === 'card_02_high_hint') {
+      if (audio) audio.playTone('gate');
+      say('A manila IBM punch card rests high on the upper walnut shelf — slide the Rolling Walnut Ladder over (E) and climb it (Space)!', 6.2);
+      return;
+    }
     if (act.id === 'crank_pin') {
       state.crankPinFound = true;
       if (stage.props.crankPin) stage.props.crankPin.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+      addJournalNote('crank_pin', 'Found Brass Crank Pin in the Solarium potting soil — unjams Rear Hall Sub-Panel B.');
       say('Collected Brass Crank Pin! Carry it to Rear Hall Sub-Panel B to unlock 1-wing power routing.', 6.0);
       if (state.started && !opts.autoStart) saveGame(true);
       refreshToolUI(); return;
@@ -7523,6 +7860,7 @@ function startPrototype(opts) {
       hero.playOnce('use_tool');
       state.gridOnline = true;
       routeWingPower('service_wing', false);
+      addJournalNote('grid_on', '100A Ceramic Fuse installed! Generator powers one wing at a time — use Sub-Panel B or Bunker Lever to route.');
       if (state.started && !opts.autoStart) saveGame(true);
       return;
     }
@@ -7547,7 +7885,7 @@ function startPrototype(opts) {
     } else if (act.id === 'camera') {
       state.hasCamera = true; state.flashBulbs = 3; stage.props.camera.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-      say('1890s magnesium press flash camera (F) loaded with 3 bulbs! Find spare packs around the house — or press I for Dev ∞ Bulbs.', 7.0);
+      say('1890s magnesium press flash camera (F) loaded with 3 bulbs! Find spare bulb packs scattered through the house.', 6.6);
       if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'bulb_pack') {
       state.bulbsCollected[act.bulbId] = true;
@@ -7559,6 +7897,7 @@ function startPrototype(opts) {
     } else if (act.id === 'key') {
       state.hasKey = true; stage.props.key.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+      addJournalNote('cellar_key', 'Found Tarnished Cellar Key behind the Kitchen pantry crate — opens the east cellar gate.');
       say('Tarnished brass key stamped CELLAR. Walk right to the east stairway gate.', 5.5);
       if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'gate_locked') {
@@ -7583,23 +7922,34 @@ function startPrototype(opts) {
       stage.triggerRipple(state.trunkX, state.trunkZ); if (audio) audio.playFootstep('stone', true);
     } else if (act.id === 'wine_casks') {
       if (audio) audio.playTone('gate');
+      addJournalNote('wine_note', '1898 sherry cask note: "Spare 100A Ceramic Fuse stored east on the Heirloom Storage island."');
       say('Chalk note scratched onto the 1898 sherry cask: "Spare 100-Amp Ceramic Fuse stored east on the Heirloom Storage island."', 7.0);
     } else if (act.id === 'take_fuse') {
+      if (!stage.isPlatePressed('plate_storage')) {
+        if (audio) audio.playTone('gate');
+        say('A brass spring clamp locks the 100A Fuse! Weight the Storage Relay Plate (slide Heirloom Crate or Dog V).', 6.2);
+        return;
+      }
       state.hasFuse = true; stage.props.fuse.visible = false;
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+      addJournalNote('fuse_got', 'Collected 100A Ceramic Master Fuse — install in the Power Vault breaker east across the flooded cavern.');
       say('Heavy Ceramic Master Fuse collected! Board the raft and paddle east to the Boiler & Safe Power Vault.', 6.6);
       if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'vault_safe') {
       if (state.safeOpen) {
         say('Inside the dry steel Safe Room sits the 1891 Stillwater Estate Deed and dry storm blankets.', 5.8);
-      } else if (state.mirrorChecked || state.readLedger) {
+      } else if (!stage.isPlatePressed('plate_vault')) {
+        if (audio) audio.playTone('gate');
+        say('The safe wheel is deadlocked by a floor pedal! Slide the Steel Parts Dolly onto the Safe Pedal Plate (or command Dog V).', 6.5);
+      } else if (state.mirrorSolved || state.readLedger || state.cardsDecoded.card_04 || state.clockChecked) {
         state.safeOpen = true; state.health = 100; state.dogBarksLeft = 3; state.dogTiredTimer = 0;
         hero.playOnce('use_tool'); if (audio) audio.playBell();
-        say('Click—clunk! Dialing 4-2-0 swings open the Steel Safe Room! Dry warmth restores your health & courage completely!', 7.5);
+        addJournalNote('safe_open', 'Opened 4-2-0 Steel Safe Room! Punch Card #05 unlocked inside.');
+        say('Click—clunk! Dialing 4-2-0 swings open the Steel Safe Room! Warmth returns — and IBM Punch Card #05 gleams inside!', 7.5);
         if (state.started && !opts.autoStart) saveGame(true);
       } else {
         if (audio) audio.playTone('gate');
-        say('Locked 3-digit brass vault dial. Check the Fogged Mirror (lantern OFF) in the Grand Foyer or the Household Ledger in the Library!', 6.8);
+        say('Locked 3-digit brass vault dial. Check the Fogged Mirror in the dark Grand Foyer, the Grandfather Clock, or the Library Ledger!', 6.8);
       }
     } else if (act.id === 'breaker_nofuse') {
       if (audio) audio.playTone('gate');
@@ -7612,12 +7962,33 @@ function startPrototype(opts) {
     } else if (act.id === 'hall_window') {
       say('Rain sheets across the leaded glass. Walk right into the Solarium or left into the Grand Dining Room.', 5.6);
     } else if (act.id === 'foyer_clock') {
+      state.clockChecked = true;
       if (audio) audio.playTone('gate');
-      say('The Stillwater grandfather clock stopped dead at 4:20 — salt water still crusts the brass pendulum from Sept. 8, 1900.', 6.5);
+      addJournalNote('clock_420', 'Grandfather Clock stopped dead at 4:20 — salt water crusts the pendulum from Sept. 8, 1900.');
+      if (!state.mirrorSolved) {
+        say('Stopped dead at 4:20. A sealed brass card compartment sits locked at its base — check the fogged mirror to the left in the dark!', 6.8);
+      } else {
+        say('The Stillwater grandfather clock stopped dead at 4:20 — its lower brass card hatch now hangs unlatched.', 6.5);
+      }
     } else if (act.id === 'foyer_mirror') {
-      state.mirrorChecked = true;
-      if (state.lightOn) say('Your brass lantern throws blind glare across the fogged glass. Cut the lantern (L) to read what hides in the frost.', 6.2);
-      else { if (audio) audio.playTone('pickup'); say('Traced through icy condensation from inside the glass: "4 · 2 · 0 — FIND THE LEDGER IN THE LIBRARY."', 7.0); }
+      var frontLitNow = isWingPowered('front_wing');
+      if (state.lightOn || frontLitNow) {
+        say('Blinding glare washes over the fogged glass. You need BOTH Front-Wing Power OFF and Lantern OFF (L) to read it.', 6.4);
+      } else {
+        state.mirrorChecked = true;
+        if (!state.mirrorSolved) {
+          state.mirrorSolved = true;
+          state.mirrorFlashTimer = 1.25;
+          shakeAmt = Math.max(shakeAmt, 0.14);
+          if (audio) { audio.playBell(); audio.updateGhostMoan(0.85, true, false, elapsed); }
+          addJournalNote('mirror_420', 'Dark Foyer Mirror revealed "4 · 2 · 0 — FIND THE LEDGER (Library)" and unlatched Card #03 in the Grandfather Clock!');
+          say('A pale face flashes in the frost: "4 · 2 · 0 — LIBRARY LEDGER." Behind you, the Grandfather Clock hatch pops open!', 7.8);
+          if (state.started && !opts.autoStart) saveGame(true);
+        } else {
+          if (audio) audio.playTone('pickup');
+          say('Traced in icy frost: "4 · 2 · 0 — FIND THE LEDGER IN THE LIBRARY."', 6.0);
+        }
+      }
     } else if (act.id === 'foyer_closet') {
       say('Moth-eaten oilskin slickers hang in deep shadow. Crouch here (C) with your lantern off to vanish completely.', 5.4);
     } else if (act.id === 'foyer_upper') {
@@ -7635,22 +8006,24 @@ function startPrototype(opts) {
       ];
       if (allLit && !state.portraitSolved) {
         state.portraitSolved = true; if (audio) audio.playBell();
+        addJournalNote('portraits_done', 'All 4 Gallery portrait lamps lit: "The hour the clocks stopped (4:20) opens the vault. Check the Library Ledger."');
         say('All four brass portrait lamps burn warm gold! A brass chime echoes — "Check the Household Ledger in the East Library."', 7.2);
       } else say(lore[pi], 5.8);
     } else if (act.id === 'play_piano') {
       state.pianoPlayed = true; hero.playOnce('use_tool'); if (audio) audio.playPianoChord();
       var maid = ghosts.find(function (g) { return g.id === 'maid'; });
-      if (maid && !state.powered && maid.dissolvedTimer <= 0) {
+      if (maid && !isWingPowered(maid.wingId) && maid.dissolvedTimer <= 0) {
         maid.aiMode = 'investigate'; maid.investX = gOx - 3.75; maid.investZ = 0.95; maid.investTimer = 6.5;
         say('A haunting minor chord rings across the Gallery—drawing the Ghost Maid toward the ebony piano!', 6.0);
       } else say('Damp felt hammers strike a hollow, lingering chord through the dusty gallery.', 5.0);
     } else if (act.id === 'read_ledger') {
       state.readLedger = true; hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-      say('HOUSEHOLD LEDGER — Sept. 8, 1900, 4:20 PM: "Vault code 4-2-0. For the secret sub-level annex, turn the bronze mantel bust toward the east shelves, then pull the crimson volume."', 9.0);
+      addJournalNote('ledger', 'Library Ledger: "Vault code 4-2-0. To open the secret annex, turn the bronze mantel bust, weight the Hearth Plate (Dog V or Ballast), then pull the crimson volume."');
+      say('HOUSEHOLD LEDGER — Sept. 8, 1900, 4:20 PM: "Vault code 4-2-0. Turn the bronze mantel bust, weight the Hearth Plate, then pull the crimson volume."', 9.0);
     } else if (act.id === 'library_bust') {
       if (!state.libraryBustTurned) {
         state.libraryBustTurned = true; hero.playOnce('use_tool'); if (audio) audio.playTone('gate');
-        say('Click! The heavy bronze bust pivots 90 degrees toward the east bookcase — a hidden counterweight drops inside the wall!', 6.4);
+        say('Click! The heavy bronze bust pivots 90 degrees toward the east bookcase — now weight the Hearth Plate and pull the crimson book!', 6.8);
         if (state.started && !opts.autoStart) saveGame(true);
       } else {
         say('The bronze mantel bust points straight toward the middle bay of the tall east walnut bookcase.', 5.0);
@@ -7659,9 +8032,13 @@ function startPrototype(opts) {
       if (!state.libraryBustTurned) {
         if (audio) audio.playTone('gate');
         say('The thick crimson leather volume ("STILLWATER SURVEY, 1962") catches on a hidden brass bolt — check the fireplace mantel statue first.', 6.2);
+      } else if (!stage.isPlatePressed('plate_library')) {
+        if (audio) audio.playTone('gate');
+        say('A floor counterweight is missing — command your shepherd to Sit (V) or set the Dining Iron Ballast on the Hearth Plate!', 6.6);
       } else {
         state.secretLibraryOpen = true; shakeAmt = Math.max(shakeAmt, 0.24);
         hero.playOnce('use_tool'); if (audio) audio.playSecretDoor();
+        addJournalNote('secret_bunker', 'Secret Library bookcase swung open — concrete steps lead to the 1962 IBM Mainframe Bunker!');
         say('A deep gear rumble shakes the floorboards! The east walnut bookcase swings inward, revealing a secret 1960s concrete bunker passage!', 7.5);
         if (state.started && !opts.autoStart) saveGame(true);
       }
@@ -7672,6 +8049,7 @@ function startPrototype(opts) {
         if (stage.props.punchCards && stage.props.punchCards[pcd.id]) stage.props.punchCards[pcd.id].visible = false;
         state.equippedItem = pcd.id; // Put newly found punch card right on deck!
         hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+        addJournalNote('got_' + pcd.id, 'Collected IBM ' + pcd.shortName + ' — bring to the Mainframe Punch-Card Reader.');
         say('Collected IBM ' + pcd.shortName + '! Placed on deck — carry it to the Mainframe Punch-Card Reader and press U to decode on the CRT.', 6.8);
         if (state.started && !opts.autoStart) saveGame(true);
       }
@@ -7681,13 +8059,13 @@ function startPrototype(opts) {
       } else {
         // If Hero has an undecoded card, offer quick access via CRT terminal too!
         var firstUndecoded = PUNCH_CARD_DEFS.find(function (c) { return state.punchCards[c.id] && !state.cardsDecoded[c.id]; });
-        if (firstUndecoded && state.powered) feedPunchCardToMainframe(firstUndecoded.id);
+        if (firstUndecoded && isWingPowered('bunker_wing')) feedPunchCardToMainframe(firstUndecoded.id);
         else openCrtModal(state.activeCrtCard || '');
       }
     } else if (act.id === 'mainframe_reels') {
-      say(state.powered
+      say(isWingPowered('bunker_wing')
         ? 'Towering 1960s IBM cabinets hum at 60 Hz — 2-inch magnetic reel-to-reel tapes jerk and spin as relays click across the console.'
-        : 'Giant 1960s olive-drab & steel IBM tape cabinets sit frozen in silence. Restore the 100A Master Breaker in the flooded Power Vault (or press P) to bring the reels alive!', 6.8);
+        : 'Giant 1960s olive-drab & steel IBM tape cabinets sit frozen in silence. Pull the Bunker Load Transfer Lever on the left wall to route 100A here!', 6.8);
     } else if (act.id === 'pool_table') {
       if (audio) audio.playTone('pickup');
       say('Weathered green-felt pool table with a torn corner pocket and chalk dust — a Cold War rec-room cover built so outsiders would never question the concrete bunker.', 6.8);
@@ -7718,15 +8096,16 @@ function startPrototype(opts) {
     } else if (act.id === 'ring_bell') {
       state.bellRung = true; hero.playOnce('use_tool'); if (audio) audio.playBell();
       var butler = ghosts.find(function (g) { return g.id === 'butler'; });
-      if (butler && !state.powered && butler.dissolvedTimer <= 0) {
+      if (butler && !isWingPowered(butler.wingId) && butler.dissolvedTimer <= 0) {
         butler.aiMode = 'investigate'; butler.investX = dOx + 2.35; butler.investZ = -1.55; butler.investTimer = 7.5;
         say('The brass service bell chimes sharply! The Ghost Butler glides to answer it—slip past behind the banquet table!', 6.4);
       } else say('A crisp brass service bell echoes across the empty banquet hall.', 4.6);
     } else if (act.id === 'dumbwaiter') {
       if (state.dumbwaiterCargo === 'ballast') {
-        state.dumbwaiterCargo = 'empty'; state.hasBallast = true;
+        state.dumbwaiterCargo = 'empty'; state.hasBallast = true; state.equippedItem = 'ballast';
         hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-        say('Pulled heavy cast-iron Dumbwaiter Ballast Weight! Useful to hold down floor pressure plates in the Library or Basement.', 6.2);
+        addJournalNote('ballast', 'Collected Iron Dumbwaiter Ballast Weight — set it on any brass floor pressure plate (U / E).');
+        say('Pulled heavy cast-iron Dumbwaiter Ballast Weight! Place it on any brass floor pressure plate (Library or Basement) with U / E.', 6.2);
       } else {
         if (audio) audio.playTone('gate');
         say('Wooden dumbwaiter shaft running straight down to the kitchen scullery. Cold salt mist rises from the flooded cavern.', 5.8);
@@ -7751,7 +8130,8 @@ function startPrototype(opts) {
     updateGridStatusUI();
       if (isTouch) { var tc = document.getElementById('touchPad'); if (tc) tc.hidden = false; }
       updateRoomHeader('mudroom');
-      say('Explore all 13 rooms & the 64-meter flooded basement! Remember: lantern light reveals clues but won\'t scare ghosts—use Stealth (C), Dog Bark (B, 3 barks), or Flash (F).', 7.8);
+      addJournalNote('intro', 'Sheltered from the storm inside Stillwater House (4:20 AM). Gather matches, lantern & camera — press J anytime to review clues.');
+      say('Explore all 17 rooms — press J anytime for your Case Journal. Remember: lantern light reveals clues but won\'t scare ghosts (use C, B, or F).', 7.8);
       refreshToolUI();
     });
   }
@@ -7761,6 +8141,9 @@ function startPrototype(opts) {
   if ($btnDogWait) $btnDogWait.addEventListener('click', function () { unlockAudio(); if (!fadeState && !state.crtOpen) toggleDog(); });
   if ($btnDogSniff) $btnDogSniff.addEventListener('click', function () { unlockAudio(); if (!fadeState && !state.crtOpen) triggerDogSniff(); });
   if ($btnFlash) $btnFlash.addEventListener('click', function () { unlockAudio(); triggerFlash(); });
+  if ($btnJournal) $btnJournal.addEventListener('click', function () { unlockAudio(); if (state.started && !fadeState) toggleJournalModal(); });
+  if ($jrnCloseBtn) $jrnCloseBtn.addEventListener('click', function () { closeJournalModal(); });
+  if ($journalModal) $journalModal.addEventListener('click', function (e) { if (e.target === $journalModal) closeJournalModal(); });
   if ($btnPower) $btnPower.addEventListener('click', function () { unlockAudio(); togglePowerPreview(); });
   if ($btnMute) $btnMute.addEventListener('click', function () { unlockAudio(); if (audio) { audio.setMuted(!audio.isMuted()); refreshToolUI(); } });
   if ($btnQual) $btnQual.addEventListener('click', function () {
@@ -7787,6 +8170,7 @@ function startPrototype(opts) {
     elapsed += dt;
     if (exitGraceTimer > 0) exitGraceTimer = Math.max(0, exitGraceTimer - dt);
     if (state.cardReadingTimer > 0) state.cardReadingTimer = Math.max(0, state.cardReadingTimer - dt);
+    if (state.mirrorFlashTimer > 0) state.mirrorFlashTimer = Math.max(0, state.mirrorFlashTimer - dt);
 
     if (fadeState) {
       fadeState.t += dt;
@@ -7817,7 +8201,7 @@ function startPrototype(opts) {
 
     // 2D input vector
     var rawInX = 0, rawInZ = 0, usingKeys = false;
-    if (state.started && !jumpArc && !fadeState && !state.crtOpen) {
+    if (state.started && !jumpArc && !fadeState && !state.crtOpen && !state.journalOpen) {
       if (keys.left) rawInX -= 1;
       if (keys.right) rawInX += 1;
       if (keys.up) rawInZ -= 1;
@@ -8119,17 +8503,19 @@ function startPrototype(opts) {
       }
     }
 
-    // Floor Pressure Plates check (heavy counterweight pushable OR Dog Sit/Wait [V]!)
+    // Floor Pressure Plates check (heavy counterweight pushable, Iron Ballast Weight, OR Dog Sit/Wait [V]!)
     stage.plates.forEach(function (pl) {
       var isDown = false;
-      if (pl.wingId === state.wingId) {
+      if (state.ballastPlateId === pl.id) {
+        isDown = true;
+      } else if (pl.wingId === state.wingId) {
         // 1. Check counterweight pushables
         for (var pi = 0; pi < stage.pushables.length; pi++) {
           var pObj = stage.pushables[pi];
-          if (pObj.counterweight && Math.hypot(pObj.wx - pl.wx, pObj.z - pl.z) < 0.85) { isDown = true; break; }
+          if (pObj.counterweight && Math.hypot(pObj.wx - pl.wx, pObj.z - pl.z) < 0.95) { isDown = true; break; }
         }
         // 2. Check German Shepherd Sit/Wait (V)
-        if (!isDown && !state.dogFollow && Math.hypot(dx - pl.wx, dz - pl.z) < 1.15) isDown = true;
+        if (!isDown && !state.dogFollow && Math.hypot(dx - pl.wx, dz - pl.z) < 1.20) isDown = true;
       }
       if (isDown !== !!pl.pressed) {
         pl.pressed = isDown;
@@ -8287,7 +8673,7 @@ function startPrototype(opts) {
       }
     });
 
-    if (nearestGhost && !state.powered && nearestGhost.dissolvedTimer <= 0 && nearestGhostDist < 9.5) {
+    if (nearestGhost && !isWingPowered(state.wingId) && nearestGhost.dissolvedTimer <= 0 && nearestGhostDist < 9.5) {
       var auraPulse = 1.0 + 0.25 * Math.sin(elapsed * (anyDraining ? 18.0 : 7.5));
       ghostAuraLight.position.set(nearestGhost.x, nearestGhost.y + 1.25, nearestGhost.z + 0.4);
       ghostAuraLight.intensity = (anyDraining ? 3.2 : (anyHunting ? 1.95 : 0.75)) * auraPulse;
@@ -8310,7 +8696,7 @@ function startPrototype(opts) {
     } else {
       state.safeRegenTimer += dt;
       if (state.health < 100 && state.safeRegenTimer > 3.2) {
-        state.health = Math.min(100, state.health + (state.powered ? 18.0 : 6.5) * dt);
+        state.health = Math.min(100, state.health + (isWingPowered(state.wingId) ? 18.0 : 6.5) * dt);
       }
     }
     updateMetersUI();
@@ -8331,7 +8717,7 @@ function startPrototype(opts) {
 
     if (!state.onRaft) {
       var dogTargetX = dx, dogTargetZ = dz, dogMaxSpd = 1.55, lookHead = 0;
-      var ghostClose = nearestGhost && !state.powered && nearestGhost.dissolvedTimer <= 0 && nearestGhostDist < 5.8;
+      var ghostClose = nearestGhost && !isWingPowered(state.wingId) && nearestGhost.dissolvedTimer <= 0 && nearestGhostDist < 5.8;
 
       if (dogJumpArc) {
         // Real 3D parabolic jump UP onto or DOWN off furniture / benches / tables!
@@ -8550,7 +8936,7 @@ function startPrototype(opts) {
       shakeAmt = Math.max(shakeAmt, 0.06);
       if (audio) audio.playThunder(!rd.isOutdoor && state.roomId !== 'mudroom' && state.roomId !== 'solarium');
     });
-    if (audio) audio.updateEnvironment((rd.isOutdoor || state.roomId === 'mudroom' || state.roomId === 'solarium') ? 1.0 : 25.0, rd.inCellar, state.powered);
+    if (audio) audio.updateEnvironment((rd.isOutdoor || state.roomId === 'mudroom' || state.roomId === 'solarium') ? 1.0 : 25.0, rd.inCellar, isWingPowered(state.wingId));
 
     currentInteract = state.started ? computeInteractable() : null;
     if ($prompt) {
@@ -8853,17 +9239,237 @@ function startPrototype(opts) {
       return { saved: saved, loaded: loaded, roomId: state.roomId, onRaft: state.onRaft, hasFuse: state.hasFuse, flashBulbs: state.flashBulbs };
     },
     simLibrarySecretToBunker: function () {
-      // Trigger Bronze Bust -> Pull Crimson Book -> Open Secret Bookcase -> Enter 1960s Mainframe Bunker!
+      // Trigger Bronze Bust -> verify Secret Book blocked WITHOUT plate_library -> weight Hearth Plate -> pull Crimson Book!
       enterRoomImmediate('library', 1.15, -1.65, 3.14);
       state.libraryBustTurned = false; state.secretLibraryOpen = false;
+      state.ballastPlateId = ''; state.ballastPlaced = false;
       doInteract(); // Turn bronze mantel bust
       var bustAfter = state.libraryBustTurned;
       enterRoomImmediate('library', 3.35, -1.65, 3.14);
-      doInteract(); // Pull protruding crimson volume -> opens secret bookcase!
+      state.dogFollow = true;
+      for (var k = 0; k < 4; k++) stepFrame(0.05);
+      doInteract(); // Should stay LOCKED without Hearth Plate weighted!
+      var blockedWithoutPlate = !state.secretLibraryOpen;
+      state.dogFollow = false;
+      dx = stage.rooms.library.ox + 0.45; dz = -1.15; dy = 0;
+      for (var i = 0; i < 6; i++) stepFrame(0.05);
+      doInteract(); // Pull protruding crimson volume with plate_library pressed!
       var openAfter = state.secretLibraryOpen;
       stepFrame(0.05);
-      return { bustAfter: bustAfter, openAfter: openAfter };
+      return { bustAfter: bustAfter, blockedWithoutPlate: blockedWithoutPlate, openAfter: openAfter };
     },
+    simFullChristmasPlaythrough: function () {
+      var log = {};
+      function tick(n) { for (var i = 0; i < (n || 6); i++) stepFrame(0.05); }
+      // Reset cleanly to fresh start
+      state.hasMatches = false; state.hasLantern = false; state.hasCamera = false; state.flashBulbs = 3; state.devInfFlash = false;
+      state.hasKey = false; state.gateOpen = false; state.hasFuse = false; state.safeOpen = false;
+      state.gridOnline = false; state.powered = false; state.activePowerWing = 'none';
+      state.lightOn = false; state.clockChecked = false; state.mirrorChecked = false; state.mirrorSolved = false;
+      state.readLedger = false; state.libraryBustTurned = false; state.secretLibraryOpen = false;
+      state.crankPinFound = false; state.subPanelUnlocked = false;
+      state.dumbwaiterCargo = 'ballast'; state.hasBallast = false; state.ballastPlaced = false; state.ballastPlateId = '';
+      state.punchCards = {}; state.cardsDecoded = {}; state.towersDecoded = {};
+      state.cellarDrained = false; state.blastDoorOpen = false; state.endingShown = ''; state.journalNotes = [];
+      state.trunkState = 'pier'; state.trunkX = blOx - 4.25; state.trunkY = bOy; state.trunkZ = 0.25; state.onRaft = false;
+      stage.pushables.forEach(function (p) { stage.movePushable(p.id, p.initWX); });
+      closeCrtModal(); closeJournalModal(); if ($endingModal) $endingModal.hidden = true;
+
+      // 1. Mudroom gear
+      enterRoomImmediate('mudroom', -2.35, -1.30, 3.14); doInteract();
+      enterRoomImmediate('mudroom',  3.35, -1.55, 3.14); doInteract();
+      enterRoomImmediate('mudroom',  2.75,  0.90, 3.14); doInteract();
+      log.mudroomGear = !!(state.hasMatches && state.hasLantern && state.hasCamera);
+
+      // 2. Kitchen pushable key + gate
+      enterRoomImmediate('kitchen', -2.65, -0.50, 3.14);
+      log.keyBlocked = !isPickupUncovered('key');
+      stage.movePushable('pantry_crate', stage.getPushableById('pantry_crate').initWX + 1.25);
+      doInteract();
+      enterRoomImmediate('kitchen', 4.10, 0.0, 1.57); doInteract();
+      log.kitchenKeyGate = !!(state.hasKey && state.gateOpen);
+
+      // 3. Wine Cellar sherry cask -> Card #04
+      enterRoomImmediate('wine_cellar', -1.15, -1.30, 3.14);
+      log.card04Blocked = !isPickupUncovered('card_04');
+      stage.movePushable('sherry_cask', stage.getPushableById('sherry_cask').initWX + 1.15);
+      doInteract();
+      log.card04Got = !!state.punchCards.card_04;
+
+      // 4. Cellar Storage plate_storage -> Fuse
+      enterRoomImmediate('cellar_storage', 0.20, -1.45, 3.14);
+      state.dogFollow = true; tick(4); doInteract();
+      log.fuseBlocked = !state.hasFuse;
+      stage.movePushable('heirloom_crate', stage.rooms.cellar_storage.ox + 1.15);
+      tick(6); doInteract();
+      log.fuseGot = !!state.hasFuse;
+
+      // 5. Power Vault plate_vault + 4-2-0 Safe -> Card #05 + 1-Wing Fuse Breaker
+      enterRoomImmediate('power_vault', 2.35, -1.55, 3.14);
+      state.dogFollow = true; tick(4); doInteract();
+      log.safeBlockedNoPlate = !state.safeOpen;
+      log.card05Blocked = !isPickupUncovered('card_05');
+      stage.movePushable('vault_dolly', stage.rooms.power_vault.ox + 2.35);
+      tick(6);
+      state.mirrorSolved = true; // Temporarily verify code check separately below
+      state.mirrorSolved = false;
+      doInteract();
+      log.safeBlockedNoCode = !state.safeOpen;
+
+      // 6. Dining Dumbwaiter Iron Ballast
+      enterRoomImmediate('dining', -6.05, -1.55, 3.14); doInteract();
+      log.ballastGot = !!state.hasBallast;
+
+      // 7. Foyer Dark Mirror -> Card #03
+      enterRoomImmediate('foyer', -4.20, -1.45, 3.14);
+      state.lightOn = true; tick(4); doInteract();
+      log.mirrorBlockedLit = !state.mirrorSolved && !isPickupUncovered('card_03');
+      state.lightOn = false; tick(4); doInteract();
+      log.mirrorSolved = !!state.mirrorSolved && isPickupUncovered('card_03');
+      enterRoomImmediate('foyer', -2.15, -1.25, 3.14); doInteract();
+      log.card03Got = !!state.punchCards.card_03;
+
+      // 8. Now open Power Vault 4-2-0 Safe -> Card #05 + install 100A Fuse (1-wing only!)
+      enterRoomImmediate('power_vault', 2.35, -1.55, 3.14); tick(4); doInteract();
+      log.safeOpen = !!state.safeOpen && isPickupUncovered('card_05');
+      enterRoomImmediate('power_vault', 1.35, -1.45, 3.14); doInteract();
+      log.card05Got = !!state.punchCards.card_05;
+      enterRoomImmediate('power_vault', 5.65, -1.55, 3.14);
+      state.equippedItem = 'fuse'; useEquippedItem();
+      log.gridOneWingOnly = !!(state.gridOnline && state.activePowerWing === 'service_wing' && !state.powered);
+
+      // 9. Solarium Crank Pin + Rear Hall Sub-Panel B
+      enterRoomImmediate('solarium', 2.45, -0.85, 3.14); doInteract();
+      enterRoomImmediate('rear_hall', 2.35, -1.55, 3.14); doInteract();
+      log.subPanelWorks = !!(state.crankPinFound && state.subPanelUnlocked && state.activePowerWing === 'rear_wing');
+
+      // 10. Library Ledger + Bust + Iron Ballast on plate_library + Secret Book + Ladder climb -> Card #02
+      enterRoomImmediate('library', 0.15, 0.05, 3.14); doInteract();
+      enterRoomImmediate('library', 1.15, -1.65, 3.14); doInteract();
+      enterRoomImmediate('library', 3.35, -1.65, 3.14); state.dogFollow = true; tick(4); doInteract();
+      log.secretBlockedNoPlate = !state.secretLibraryOpen;
+      enterRoomImmediate('library', 0.45, -1.15, 3.14);
+      state.equippedItem = 'ballast'; useEquippedItem(); tick(6);
+      log.ballastHoldPlate = stage.isPlatePressed('plate_library');
+      enterRoomImmediate('library', 3.35, -1.65, 3.14); doInteract();
+      log.secretOpen = !!state.secretLibraryOpen;
+      enterRoomImmediate('library', 2.30, -1.15, 3.14); tick(4); doInteract();
+      log.card02BlockedFloor = !state.punchCards.card_02;
+      stage.movePushable('library_ladder', stage.rooms.library.ox + 2.30);
+      enterRoomImmediate('library', 2.30, -1.52, 3.14);
+      state.perchId = 'push_library_ladder'; hy = 1.78; tick(4); doInteract();
+      log.card02GotHigh = !!state.punchCards.card_02;
+
+      // 11. Carriage House SF90 Tack Chest -> Card #06
+      enterRoomImmediate('carriage_house', -3.45, -0.10, 3.14);
+      log.card06Blocked = !isPickupUncovered('card_06');
+      stage.movePushable('tack_crate', stage.getPushableById('tack_crate').initWX - 1.15);
+      doInteract();
+      log.card06Got = !!state.punchCards.card_06;
+
+      // 12. Bunker Sorter Cart -> Card #01 + Bunker Load Lever + Decode All 5 Towers -> Blast Door
+      enterRoomImmediate('computer_bunker', -1.45, -0.35, 3.14);
+      log.card01Blocked = !isPickupUncovered('card_01');
+      stage.movePushable('sorter_cart', stage.getPushableById('sorter_cart').initWX - 1.25);
+      doInteract();
+      log.card01Got = !!state.punchCards.card_01;
+      enterRoomImmediate('computer_bunker', -6.05, -1.55, 3.14); doInteract();
+      log.bunkerRouted = state.activePowerWing === 'bunker_wing';
+      ['card_01', 'card_02', 'card_03', 'card_04', 'card_05'].forEach(function (c) { feedPunchCardToMainframe(c); });
+      closeCrtModal();
+      log.blastDoorOpen = !!state.blastDoorOpen && !!state.cellarDrained;
+
+      // 13. Finale Vault: Dog V on plate_purge -> Ending A (purge), then Ending B+ (sf90_rift)
+      enterRoomImmediate('finale_vault', 1.28, -0.65, 3.14);
+      state.dogFollow = true; tick(4); doInteract();
+      log.purgeBlockedNoDog = !state.endingShown;
+      dx = stage.rooms.finale_vault.ox - 2.35; dz = 0.25; dy = 0; state.dogFollow = false; tick(6);
+      doInteract();
+      log.endingAPurge = (state.endingShown === 'purge');
+      if ($endingModal) $endingModal.hidden = true; state.endingShown = '';
+      enterRoomImmediate('finale_vault', 4.45, -0.75, 3.14); doInteract();
+      log.endingBSf90 = (state.endingShown === 'sf90_rift');
+      if ($endingModal) $endingModal.hidden = true; state.endingShown = '';
+
+      // 14. Journal populated
+      log.journalNotesCount = state.journalNotes.length;
+      log.journalOk = state.journalNotes.length >= 8;
+
+      var allOk = Object.keys(log).every(function (k) { return k === 'journalNotesCount' ? log[k] >= 8 : !!log[k]; });
+      return { allOk: allOk, log: log };
+    },
+    poseV12Audit: function (mode) {
+      keys.left = keys.right = keys.up = keys.down = keys.run = false;
+      closeCrtModal(); closeJournalModal();
+      if ($endingModal) $endingModal.hidden = true;
+      if (mode === 'title_hook') {
+        state.started = false;
+        if (startCard) startCard.hidden = false;
+        if (toolsEl) toolsEl.hidden = true;
+        if ($healthWrap) $healthWrap.hidden = true;
+        if ($gridStatus) $gridStatus.hidden = true;
+        if ($invBar) $invBar.hidden = true;
+        return { mode: mode, startVisible: !!(startCard && !startCard.hidden) };
+      }
+      state.started = true;
+      if (startCard) startCard.hidden = true;
+      if (toolsEl) toolsEl.hidden = false;
+      if ($healthWrap) $healthWrap.hidden = false;
+      if ($gridStatus) $gridStatus.hidden = false;
+      if (mode === 'journal') {
+        state.gridOnline = true; state.activePowerWing = 'front_wing';
+        state.mirrorSolved = true; state.cellarDrained = false;
+        state.punchCards.card_01 = true; state.cardsDecoded.card_01 = true; state.towersDecoded.card_01 = true;
+        state.punchCards.card_02 = true;
+        addJournalNote('intro', 'Sheltered from the storm inside Stillwater House (4:20 AM).');
+        addJournalNote('mirror_420', 'Dark Foyer Mirror revealed "4 · 2 · 0 — FIND THE LEDGER (Library)" and unlatched Card #03 in the Grandfather Clock!');
+        addJournalNote('dec_01', 'Tower 1 ▲ decoded: Remaining cards sit in Library, Grand Foyer, Wine Cellar & Safe Power Vault.');
+        enterRoomImmediate('library', 0.45, 0.25, 1.45);
+        for (var i = 0; i < 8; i++) stepFrame(0.05);
+        openJournalModal();
+      } else if (mode === 'library_ladder') {
+        routeWingPower('front_wing', true);
+        state.ballastPlateId = 'plate_library'; state.ballastPlaced = true; state.hasBallast = true;
+        state.libraryBustTurned = true; state.punchCards.card_02 = false;
+        stage.movePushable('library_ladder', stage.rooms.library.ox + 2.30);
+        enterRoomImmediate('library', 2.30, -1.52, 3.14);
+        state.perchId = 'push_library_ladder'; hy = 1.78;
+        dx = stage.rooms.library.ox + 1.15; dz = -0.35; dy = 0;
+        for (var j = 0; j < 14; j++) stepFrame(0.05);
+      } else if (mode === 'foyer_mirror') {
+        routeWingPower('none', true);
+        state.lightOn = false; state.mirrorSolved = true; state.mirrorFlashTimer = 0.85;
+        state.punchCards.card_03 = false;
+        enterRoomImmediate('foyer', -3.85, -1.15, 3.14);
+        dx = stage.rooms.foyer.ox - 2.65; dz = -0.35; dy = 0;
+        for (var m = 0; m < 10; m++) stepFrame(0.05);
+      } else if (mode === 'lightning_echo') {
+        routeWingPower('none', true);
+        state.lightOn = false;
+        enterRoomImmediate('kitchen', -2.65, 0.45, 1.50);
+        stage.triggerLightningNow();
+        stepFrame(0.04); // First flash spike — double silhouette visible!
+      } else if (mode === 'ending_a') {
+        state.blastDoorOpen = true;
+        ['card_01', 'card_02', 'card_03', 'card_04', 'card_05', 'card_06'].forEach(function (c) {
+          state.punchCards[c] = true; state.towersDecoded[c] = true;
+        });
+        state.cellarDrained = true;
+        routeWingPower('bunker_wing', true);
+        enterRoomImmediate('finale_vault', 1.25, -0.35, 3.14);
+        for (var e = 0; e < 12; e++) stepFrame(0.05);
+        showEnding('purge');
+      }
+      refreshToolUI();
+      return {
+        mode: mode,
+        room: state.roomId,
+        journalOpen: state.journalOpen,
+        echoVisible: stage.isLightningEchoVisible ? stage.isLightningEchoVisible() : false,
+        lightningPulse: stage.getLightningPulse ? +stage.getLightningPulse().toFixed(2) : 0
+      };
+    },
+    isLightningEchoVisible: function () { return stage.isLightningEchoVisible ? stage.isLightningEchoVisible() : false; },
     simInventoryAndCrtRead: function () {
       // Collect Card #01 on Bunker floor -> select on deck -> press Use (U) at Hollerith Reader with Power ON -> CRT displays green-on-black text!
       state.powered = true;
