@@ -356,8 +356,26 @@
     font-family:var(--mono);font-size:11.5px;color:var(--muted);
     display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;
   }
+  /* Animated Gameplay Demos Grid */
+  .demos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+  .demo-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  .demo-card video{
+    display:block;width:100%;height:auto;background:#020507;
+  }
+  .demo-meta{padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+  .demo-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .demo-title{font-family:var(--display);font-size:21px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--paper)}
+  .demo-keys{font-family:var(--mono);font-size:10.5px;color:var(--amber);background:rgba(255,155,66,.12);border:1px solid rgba(255,155,66,.4);padding:2px 7px;border-radius:3px}
+  .demo-desc{font-size:13.5px;color:#c9d6d1;margin:0}
   @media (max-width:760px){
     .endings{grid-template-columns:1fr}
+    .demos-grid{grid-template-columns:1fr}
     .arrow-h{display:none}
   }
 </style>
@@ -379,6 +397,7 @@
   </header>
 
   <nav class="qnav" aria-label="Quick navigation">
+    <a href="#demos">Video Demos</a>
     <a href="#controls">Controls</a>
     <a href="#map">17-Room Map</a>
     <a href="#cards">6 Punch Cards</a>
@@ -391,6 +410,55 @@
     <img src="images/55_v12_title_story_hook.jpg" alt="Stillwater House title screen">
     <figcaption><span>Open the game in Chrome, Safari, or Edge — click any screenshot in this guide to zoom in!</span><span>Title Screen</span></figcaption>
   </figure>
+
+  <section id="demos">
+    <h2>Animated How-To Gameplay Clips</h2>
+    <p class="intro">Short, looping recordings straight from the live game showing every core move — watch how pushing, climbing, rafting, dog guard duty, the dark mirror, and the mainframe all work!</p>
+    <div class="demos-grid">
+      <div class="demo-card">
+        <video src="videos/01_push_crate_key.mp4" poster="images/44_v11_kitchen_pushable_key.jpg" autoplay loop muted playsinline controls preload="metadata"></video>
+        <div class="demo-meta">
+          <div class="demo-top"><span class="demo-title">1. Push Crate &amp; Grab Key</span><span class="demo-keys">E + A / D</span></div>
+          <p class="demo-desc">Grip the Kitchen pantry crate, bend over &amp; push it right to uncover the Cellar Key, then kneel to pick it up.</p>
+        </div>
+      </div>
+      <div class="demo-card">
+        <video src="videos/02_mantle_dog_jump.mp4" poster="images/44_v11_kitchen_pushable_key.jpg" autoplay loop muted playsinline controls preload="metadata"></video>
+        <div class="demo-meta">
+          <div class="demo-top"><span class="demo-title">2. Mantle &amp; Dog Jump</span><span class="demo-keys">Space</span></div>
+          <p class="demo-desc">Plant both hands &amp; pull your knee up onto the Kitchen Island — your German Shepherd leaps up right beside you!</p>
+        </div>
+      </div>
+      <div class="demo-card">
+        <video src="videos/03_trunk_shove_raft.mp4" poster="images/62_v13_shove_trunk.jpg" autoplay loop muted playsinline controls preload="metadata"></video>
+        <div class="demo-meta">
+          <div class="demo-top"><span class="demo-title">3. Shove Trunk &amp; Raft</span><span class="demo-keys">E + WASD</span></div>
+          <p class="demo-desc">Heave the oak steamer trunk into the flooded cavern, hop aboard, and paddle east across the 64-meter canal.</p>
+        </div>
+      </div>
+      <div class="demo-card">
+        <video src="videos/04_dog_plate_guard.mp4" poster="images/48_v11_finale_vault_lit.jpg" autoplay loop muted playsinline controls preload="metadata"></video>
+        <div class="demo-meta">
+          <div class="demo-top"><span class="demo-title">4. Dog Plate &amp; Guard Bark</span><span class="demo-keys">V / B</span></div>
+          <p class="demo-desc">Sit your shepherd on a brass pressure plate to unlock mechanisms while he auto-barks incoming ghosts back!</p>
+        </div>
+      </div>
+      <div class="demo-card">
+        <video src="videos/05_mirror_and_ladder.mp4" poster="images/57_v12_library_ladder_card02.jpg" autoplay loop muted playsinline controls preload="metadata"></video>
+        <div class="demo-meta">
+          <div class="demo-top"><span class="demo-title">5. Dark Mirror &amp; Ladder</span><span class="demo-keys">L &middot; E + Space</span></div>
+          <p class="demo-desc">Cut your lantern to reveal the <code>4-2-0</code> mirror clue, then slide &amp; climb the Library ladder rung-by-rung for Card #02.</p>
+        </div>
+      </div>
+      <div class="demo-card">
+        <video src="videos/06_doors_and_mainframe.mp4" poster="images/43_v11_bunker_fixed_5towers.jpg" autoplay loop muted playsinline controls preload="metadata"></video>
+        <div class="demo-meta">
+          <div class="demo-top"><span class="demo-title">6. Doors &amp; Mainframe CRT</span><span class="demo-keys">Walk &middot; E / U</span></div>
+          <p class="demo-desc">Swing through hinged Victorian doors, pull the Bunker Load Lever to wake the 5 Tape Towers, and decode Card #01.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <section id="controls">
     <h2>1. Controls &amp; Survival Cheat Sheet</h2>

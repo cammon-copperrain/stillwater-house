@@ -8395,6 +8395,7 @@ function startPrototype(opts) {
 
   // ---- Main Simulation Tick ----
   var lastTime = performance.now();
+  var manualStep = false;
 
   function stepFrame(dt) {
     elapsed += dt;
@@ -9278,7 +9279,7 @@ function startPrototype(opts) {
     var now = performance.now();
     var dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
     lastTime = now;
-    stepFrame(dt);
+    if (!manualStep) stepFrame(dt);
     if (composer) composer.render();
     else renderer.render(scene, camera);
     requestAnimationFrame(renderFrame);
@@ -10044,6 +10045,90 @@ function startPrototype(opts) {
       return { mode: mode, dogMode: dogLastMode, dx: +dx.toFixed(2), dy: +dy.toFixed(2), dz: +dz.toFixed(2), dogPerchId: dogPerchId };
     },
     heroReady: function () { return hero.ready(); },
+    setManualStep: function (on) { manualStep = !!on; },
+    step: function (dt) {
+      stepFrame(dt || 0.05);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
+    },
+    setKeys: function (k) { Object.assign(keys, k || {}); },
+    interact: function () { currentInteract = computeInteractable(); doInteract(); },
+    climb: function () { return tryClimbOrDrop(); },
+    toggleDog: function () { toggleDog(); },
+    toggleLight: function () { toggleLight(); },
+    useItem: function () { return useEquippedItem(); },
+    setClipState: function (fnName) {
+      keys.left = keys.right = keys.up = keys.down = keys.run = false;
+      closeCrtModal(); closeJournalModal();
+      if ($endingModal) $endingModal.hidden = true;
+      state.started = true; state.sayTimer = 0; if ($say) $say.style.opacity = '0';
+      state.grabbedPushableId = null; jumpArc = null; state.perchId = null; state.onRaft = false;
+      syncHeroTwoHanded(false); heroRateCur = 1.0; hero.setRate(1.0);
+      heroOneShotTimer = 0; pendingTrunkShoveTimer = 0; state.barkCooldown = 0; state.dogTiredTimer = 0; state.dogBarksLeft = 3;
+      if (startCard) startCard.hidden = true;
+      if (toolsEl) toolsEl.hidden = false;
+      if ($healthWrap) $healthWrap.hidden = false;
+      if ($gridStatus) $gridStatus.hidden = false;
+      if (fnName === 'push_crate') {
+        state.hasKey = false; state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+        var kp = stage.getPushableById('pantry_crate');
+        if (kp) stage.movePushable('pantry_crate', kp.initWX);
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('kitchen', -3.35, -1.15, 1.57);
+        dx = hx - 0.95; dz = -0.55; dy = 0; state.dogFollow = true;
+      } else if (fnName === 'mantle_dog') {
+        state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('kitchen', -0.45, 0.95, 3.14);
+        dx = hx - 0.70; dz = 1.05; dy = 0; state.dogFollow = true; dogForceSniffTimer = 0;
+      } else if (fnName === 'trunk_raft') {
+        state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+        state.gateOpen = true; state.cellarDrained = false;
+        state.trunkState = 'pier'; state.trunkX = blOx - 4.25; state.trunkY = bOy; state.trunkZ = 0.25;
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('basement_landing', -4.95, 0.25, 1.57);
+        dx = hx - 0.85; dz = 0.35; dy = bOy; state.dogFollow = true;
+      } else if (fnName === 'dog_guard') {
+        state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+        state.cellarDrained = true; state.safeOpen = false;
+        routeWingPower('none', true);
+        enterRoomImmediate('power_vault', 2.35, -1.05, -1.57);
+        dx = stage.rooms.power_vault.ox + 2.35; dz = -1.05; dy = bOy; state.dogFollow = true;
+        var cw = ghosts.find(function (g) { return g.id === 'cellar_warden'; });
+        if (cw) { cw.x = stage.rooms.power_vault.ox - 2.45; cw.z = -0.85; cw.dissolvedTimer = 0; cw.barkStunTimer = 0; cw.aiMode = 'patrol'; }
+      } else if (fnName === 'mirror_start') {
+        state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+        state.mirrorSolved = false; state.mirrorChecked = false; state.punchCards.card_03 = false;
+        routeWingPower('none', true);
+        enterRoomImmediate('foyer', -3.85, -1.15, 3.14);
+        dx = stage.rooms.foyer.ox - 2.85; dz = -0.45; dy = 0;
+      } else if (fnName === 'ladder_start') {
+        state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+        state.secretLibraryOpen = true; state.libraryBustTurned = true; state.punchCards.card_02 = false;
+        var ld = stage.getPushableById('library_ladder');
+        if (ld) stage.movePushable('library_ladder', stage.rooms.library.ox + 1.15);
+        routeWingPower('front_wing', true);
+        enterRoomImmediate('library', 0.45, -1.48, 1.57);
+        dx = stage.rooms.library.ox - 0.55; dz = -0.75; dy = 0;
+      } else if (fnName === 'door_walk') {
+        state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('mudroom', 2.85, 0.0, 1.57);
+        dx = 1.95; dz = 0.0; dy = 0; state.dogFollow = true;
+      } else if (fnName === 'bunker_crt') {
+        state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+        state.punchCards.card_01 = true; state.cardsDecoded = {}; state.towersDecoded = {};
+        state.equippedItem = 'card_01';
+        routeWingPower('none', true);
+        enterRoomImmediate('computer_bunker', -5.95, -1.45, 3.14);
+        dx = -5.05; dz = -0.55; dy = 0; state.dogFollow = true;
+      }
+      refreshToolUI();
+      for (var k = 0; k < 4; k++) stepFrame(0.03);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
+      return { fnName: fnName, room: state.roomId, hx: +hx.toFixed(2), hz: +hz.toFixed(2) };
+    },
     dogReady: function () { return dog.ready(); },
     ghostsReady: function () { return ghosts.every(function (g) { return g.inst.ready(); }); },
     roomList: function () { return Object.keys(stage.rooms); },
