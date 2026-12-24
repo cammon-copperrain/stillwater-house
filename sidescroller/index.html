@@ -3974,6 +3974,20 @@ var WING_DEFS = {
     dividers: [
       { wx: 9.20, floorY: 0.0, roomH: 4.70, doorHalfZ: 1.15, doorH: 2.75, blastGated: true }
     ]
+  },
+  sub_canal_wing: {
+    id: 'sub_canal_wing',
+    rooms: ['cistern_sluice', 'sunken_boathouse'],
+    camYOff: 2.75,
+    lookYOff: 1.45,
+    camZ: 12.60,
+    xMin: -7.65,
+    xMax: 24.05,
+    camMinX: -1.40,
+    camMaxX: 17.80,
+    dividers: [
+      { wx: 8.20, floorY: -2.50, roomH: 4.95, doorHalfZ: 1.48, doorH: 3.30, isCanal: true }
+    ]
   }
 };
 
@@ -4177,8 +4191,14 @@ var ROOM_DEFS = {
     hideSpots: [
       { id: 'behind_casks', x0: -3.35, x1: -1.25, z0: -2.05, z1: -0.32, label: 'Behind Wine Casks' }
     ],
-    backDoors: [],
-    exitHint: '← Cistern Landing · Sherry Cask Island · Storage →'
+    backDoors: [
+      {
+        id: 'to_cistern_sluice', lx: -4.25, z: -1.85, radius: 1.45, raftDoor: true,
+        targetRoom: 'cistern_sluice', spawnLX: -4.25, spawnZ: -1.05, spawnYaw: 0.0,
+        label: 'Paddle ↑ / E · Enter Tidal Cistern Sluice Room', spillColor: 0x5ea2c8
+      }
+    ],
+    exitHint: '← Cistern Landing · ↑ Sluice Room · Sherry Cask Island · Storage →'
   },
 
   cellar_storage: {
@@ -4209,8 +4229,14 @@ var ROOM_DEFS = {
     hideSpots: [
       { id: 'behind_storage_crates', x0: -4.10, x1: -2.20, z0: -2.05, z1: -0.32, label: 'Behind Heirloom Crates' }
     ],
-    backDoors: [],
-    exitHint: '← Wine Cellar · Fuse Island · Boiler & Safe Vault →'
+    backDoors: [
+      {
+        id: 'to_sunken_boathouse', lx: 4.45, z: -1.85, radius: 1.45, raftDoor: true,
+        targetRoom: 'sunken_boathouse', spawnLX: 3.60, spawnZ: -1.05, spawnYaw: 0.0,
+        label: 'Paddle ↑ / E · Enter Sunken Boathouse Grotto', spillColor: 0x4ec4b2
+      }
+    ],
+    exitHint: '← Wine Cellar · Fuse Island · ↑ Boathouse · Boiler & Safe Vault →'
   },
 
   power_vault: {
@@ -4503,6 +4529,77 @@ var ROOM_DEFS = {
     hideSpots: [],
     backDoors: [],
     exitHint: '← Mainframe Bunker · Resonance Core Purge (Dog Plate) · Fortune Vault (4-2-0)'
+  },
+
+  // ---- WING 5: FLOODED SUB-CANAL BRANCHING ANNEX (Rooms #18 & #19, 32m continuous!) ----
+  cistern_sluice: {
+    id: 'cistern_sluice', wingId: 'sub_canal_wing',
+    ox: 0.0, oy: -2.15, roomW: 16.0, roomD: 5.4, roomH: 4.60, baseFloorY: -0.34,
+    openLeft: false, openRight: true, doorHalfZ: 1.48, doorTopY: 3.30,
+    spanX: [-8.20, 8.20], stormScale: 0.85, aspect: 21 / 9,
+    name: 'Tidal Cistern Sluice Room', surface: 'stone', inCellar: true, isCavern: true,
+    camPos: [0.0, 2.75, 12.60], lookAt: [0.0, 1.45, -0.35],
+    assets: 'cistern_sluice',
+    dryZones: [
+      { id: 'sluice_catwalk', lx0: -2.20, lx1: 2.20, z0: -2.35, z1: -0.62 }
+    ],
+    fgCutouts: [
+      { assets: 'cistern_sluice_pipe', z: 0.25, uv: { u0: 0.24952, u1: 0.34286, v0: 0.21111, v1: 0.50222 } }
+    ],
+    bounds: { xMin: -7.65, xMax: 8.20, zMin: -2.18, zMax: 2.05 },
+    powerLights: [
+      { pos: [-4.0, 3.35, -0.25], maxI: 2.8, dist: 15, col: 0xff9d42 },
+      { pos: [ 0.0, 3.35, -0.25], maxI: 3.0, dist: 15, col: 0xff9d42 },
+      { pos: [ 4.0, 3.35, -0.25], maxI: 2.8, dist: 15, col: 0xff9d42 }
+    ],
+    obstacles: [
+      { id: 'sluice_valve_fg', x0: -3.95, x1: -2.82, z0: -0.18, z1: 0.70, topY: 1.35, blocksLOS: true, noClimb: true, label: 'Submerged Iron Valve Pier' }
+    ],
+    hideSpots: [
+      { id: 'behind_sluice_valve', x0: -4.15, x1: -2.65, z0: -1.95, z1: -0.25, label: 'Behind Valve Pier' }
+    ],
+    backDoors: [
+      {
+        id: 'to_wine_cellar', lx: -4.25, z: -1.85, radius: 1.45, raftDoor: true,
+        targetRoom: 'wine_cellar', spawnLX: -4.25, spawnZ: -1.05, spawnYaw: 0.0,
+        label: 'Paddle ↑ / E · Return to Wine Cellar Canal', spillColor: 0x6ea8cc
+      }
+    ],
+    exitHint: '↑ Wine Cellar · Brass Sluice Wheel · Sunken Boathouse →'
+  },
+
+  sunken_boathouse: {
+    id: 'sunken_boathouse', wingId: 'sub_canal_wing',
+    ox: 16.40, oy: -2.15, roomW: 16.0, roomD: 5.4, roomH: 4.60, baseFloorY: -0.34,
+    openLeft: true, openRight: false, doorHalfZ: 1.48, doorTopY: 3.30,
+    spanX: [8.20, 24.60], stormScale: 1.25, aspect: 21 / 9,
+    name: 'Sunken Boathouse Grotto', surface: 'stone', inCellar: true, isCavern: true,
+    camPos: [0.0, 2.75, 12.60], lookAt: [0.0, 1.45, -0.35],
+    assets: 'sunken_boathouse',
+    dryZones: [
+      { id: 'boathouse_dock', lx0: -2.05, lx1: 2.05, z0: -2.35, z1: -0.62 }
+    ],
+    fgCutouts: [
+      { assets: 'sunken_boathouse_piling', z: 0.25, uv: { u0: 0.66, u1: 0.73048, v0: 0.21778, v1: 0.53333 } }
+    ],
+    bounds: { xMin: 8.20, xMax: 24.05, zMin: -2.18, zMax: 2.05 },
+    powerLights: [
+      { pos: [-4.0, 3.35, -0.25], maxI: 2.8, dist: 15, col: 0xff9d42 },
+      { pos: [ 0.0, 3.35, -0.25], maxI: 3.0, dist: 15, col: 0xff9d42 },
+      { pos: [ 4.0, 3.35, -0.25], maxI: 2.8, dist: 15, col: 0xff9d42 }
+    ],
+    obstacles: [
+      { id: 'boathouse_piling_fg', x0: 2.75, x1: 3.72, z0: -0.18, z1: 0.68, topY: 1.55, blocksLOS: true, noClimb: true, label: 'Mooring Piling' }
+    ],
+    hideSpots: [],
+    backDoors: [
+      {
+        id: 'to_cellar_storage', lx: 3.60, z: -1.85, radius: 1.45, raftDoor: true,
+        targetRoom: 'cellar_storage', spawnLX: 4.45, spawnZ: -1.05, spawnYaw: 0.0,
+        label: 'Paddle ↑ / E · Return to Heirloom Storage Canal', spillColor: 0x5cc4b8
+      }
+    ],
+    exitHint: '← Cistern Sluice · Captain\'s Log · ↑ Heirloom Storage'
   }
 };
 
@@ -4579,6 +4676,8 @@ function build(scene) {
   var props = {};
   var gatePivot = null, leverPivot = null, breakerLedMat = null, keySpark = null, matchGlint = null;
   var winchCrankPivot = null, winchGlint = null, winchRopeLine = null;
+  var subWaterPlane = null, sluiceGateMesh = null, sluiceLedMat = null, sluiceWheelPivot = null;
+  var oarGlint = null, boathouseLogGlint = null;
   var doorPivots = [], backDoorPivots = [], safeDoorPivot = null, pendingDoorCreak = false;
   var mirrorClueMat = null, mirrorShadowMat = null, ledgerGlint = null, bellGlint = null, fuseGlint = null, vaultLedMat = null;
   var libraryClosedShell = null, libraryOpenShell = null, secretSpillLight = null;
@@ -4785,8 +4884,8 @@ function build(scene) {
         wg.add(spillLight);
         exitBeads.push({ light: spillLight, baseI: 0.95, phase: Math.random() * 6.28 });
 
-        // Hinged dark-walnut back-wall wing door leaf (non-secret doors swing open before crossfade!)
-        if (!bd.requiresSecret) {
+        // Hinged dark-walnut back-wall wing door leaf (non-secret, non-flooded-arch doors swing open before crossfade!)
+        if (!bd.requiresSecret && !bd.raftDoor) {
           var bdp = new T.Group();
           bdp.position.set(ox + bd.lx - 0.57, oy, bd.z - 0.05);
           var bLeaf = new T.Mesh(new T.BoxGeometry(1.14, 2.28, 0.06), doorWoodMat);
@@ -4814,6 +4913,13 @@ function build(scene) {
   wPlane.rotation.x = -Math.PI / 2;
   wPlane.position.set(56.5, -2.15 - 0.32, 0.0);
   svcG.add(wPlane);
+
+  // Branching 32-METER FLOODED ANNEX WATER SURFACE (sub_canal_wing: cistern_sluice <-> sunken_boathouse)
+  var subG = wingGroups.sub_canal_wing;
+  subWaterPlane = new T.Mesh(new T.PlaneGeometry(34.0, 5.2, 64, 14), wMat);
+  subWaterPlane.rotation.x = -Math.PI / 2;
+  subWaterPlane.position.set(8.2, -2.15 - 0.32, 0.0);
+  subG.add(subWaterPlane);
 
   // MUDROOM PROPS (ox = 0)
   var matchesGroup = new T.Group(); matchesGroup.position.set(-2.35, 0.48, -1.42);
@@ -4868,29 +4974,98 @@ function build(scene) {
   gatePivot.add(crossBar, padLock); svcG.add(gatePivot);
 
   // CAVERNOUS BASEMENT PROPS:
-  // 1. Steamer Trunk Raft on Basement Landing West Pier (ox = 33.80, lx = -4.25, oy = -2.15)
+  // Procedural weathered wood/leather/brass textures for Steamer Trunk, Wet Rope Winch & Oak Oar!
+  function makeSteamerTrunkTex() {
+    var c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    var g = c.getContext('2d');
+    var bg = g.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0.0, '#2d2016'); bg.addColorStop(0.55, '#221710'); bg.addColorStop(1.0, '#100c09');
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 256);
+    // Horizontal plank slats & waterlogged wood grain streaks
+    for (var y = 0; y < 256; y += 32) {
+      g.fillStyle = 'rgba(6,4,2,0.55)'; g.fillRect(0, y, 512, 3);
+      for (var i = 0; i < 18; i++) {
+        g.fillStyle = (i % 2 === 0) ? 'rgba(68,46,30,0.14)' : 'rgba(10,7,4,0.18)';
+        g.fillRect((i * 29 + y) % 512, y + 4 + (i % 20), 60 + (i % 50), 2);
+      }
+    }
+    // Scuffed dark travel-leather strap trim & brass dome rivets
+    [64, 256, 448].forEach(function (rx) {
+      g.fillStyle = '#18110c'; g.fillRect(rx - 14, 0, 28, 256);
+      g.fillStyle = '#8b6830';
+      for (var ry = 18; ry < 248; ry += 34) { g.beginPath(); g.arc(rx, ry, 3.2, 0, 6.28); g.fill(); }
+    });
+    // Wet waterline darkening near bottom edge
+    var wet = g.createLinearGradient(0, 165, 0, 256);
+    wet.addColorStop(0, 'rgba(0,0,0,0)'); wet.addColorStop(1, 'rgba(4,8,10,0.62)');
+    g.fillStyle = wet; g.fillRect(0, 165, 512, 91);
+    var tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; return tx;
+  }
+  function makeWetRopeTex() {
+    var c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    var g = c.getContext('2d');
+    g.fillStyle = '#241b11'; g.fillRect(0, 0, 256, 256);
+    for (var y = 0; y < 256; y += 12) {
+      g.fillStyle = (y % 24 === 0) ? '#3c2f1e' : '#2f2416';
+      g.fillRect(0, y, 256, 9);
+      for (var x = 0; x < 256; x += 16) {
+        g.strokeStyle = 'rgba(12,9,6,0.52)'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + 8, y + 10); g.stroke();
+      }
+    }
+    var tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; return tx;
+  }
+  // 1. Handcrafted 1.88m Victorian Steamer Trunk Raft on Basement Landing West Pier
   var blOx = ROOM_DEFS.basement_landing.ox, bOy = -2.15;
+  var trunkTex = makeSteamerTrunkTex();
+  var trunkBodyMat = new T.MeshStandardMaterial({ map: trunkTex, roughness: 0.78, metalness: 0.08 });
+  var trunkRailMat = new T.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.86, metalness: 0.05 });
+  extraDisposables.push(trunkTex, trunkBodyMat, trunkRailMat);
   var trunkGroup = new T.Group();
   trunkGroup.position.set(blOx - 4.25, bOy, 0.25);
-  var trunkWood = new T.MeshStandardMaterial({ color: 0x1e140e, roughness: 0.80 });
-  var tBody = new T.Mesh(new T.BoxGeometry(1.60, 0.40, 0.90), trunkWood); tBody.position.y = 0.20; tBody.castShadow = true; tBody.receiveShadow = true;
-  var tLid = new T.Mesh(new T.BoxGeometry(1.56, 0.10, 0.86), trunkWood); tLid.position.y = 0.44; tLid.castShadow = true;
+  var tBody = new T.Mesh(new T.BoxGeometry(1.88, 0.42, 0.96), trunkBodyMat);
+  tBody.position.y = 0.21; tBody.castShadow = true; tBody.receiveShadow = true;
+  var tLid = new T.Mesh(new T.BoxGeometry(1.84, 0.12, 0.92), trunkBodyMat);
+  tLid.position.y = 0.48; tLid.castShadow = true; tLid.receiveShadow = true;
+  // Arched oak lid ribs & brass bands
   trunkGroup.add(tBody, tLid);
-  [-0.54, 0.0, 0.54].forEach(function (bx) {
-    var band = new T.Mesh(new T.BoxGeometry(0.055, 0.50, 0.92), brassMat); band.position.set(bx, 0.25, 0); trunkGroup.add(band);
+  [-0.64, 0.0, 0.64].forEach(function (bx) {
+    var band = new T.Mesh(new T.BoxGeometry(0.06, 0.54, 0.99), brassMat);
+    band.position.set(bx, 0.27, 0); band.castShadow = true; trunkGroup.add(band);
+    var rib = new T.Mesh(new T.BoxGeometry(0.055, 0.04, 0.96), trunkRailMat);
+    rib.position.set(bx, 0.555, 0); trunkGroup.add(rib);
+  });
+  // 8 hammered-brass corner L-brackets
+  [-0.93, 0.93].forEach(function (cx) {
+    [-0.47, 0.47].forEach(function (cz) {
+      [0.05, 0.48].forEach(function (cy) {
+        var br = new T.Mesh(new T.BoxGeometry(0.09, 0.09, 0.09), brassMat);
+        br.position.set(cx, cy, cz); trunkGroup.add(br);
+      });
+    });
+  });
+  // Front iron lock hasp & side leather carry handles
+  var hasp = new T.Mesh(new T.BoxGeometry(0.11, 0.14, 0.04), ironMat);
+  hasp.position.set(0, 0.38, 0.495); trunkGroup.add(hasp);
+  [-0.96, 0.96].forEach(function (hx) {
+    var hnd = new T.Mesh(new T.TorusGeometry(0.09, 0.018, 6, 12, Math.PI), leatherMat);
+    hnd.rotation.y = Math.PI / 2; hnd.rotation.z = Math.PI; hnd.position.set(hx, 0.28, 0);
+    trunkGroup.add(hnd);
   });
   svcG.add(trunkGroup); props.trunk = trunkGroup;
 
-  // 1b. Cast-Iron Hand-Crank Mooring Winch on West Cistern Pier NE corner (zero-softlock trunk retrieval!)
+  // 1b. Cast-Iron Hand-Crank Mooring Winch (dark wet coiled hemp rope, zero blown-out glare!)
   var winchX = blOx - 3.72, winchZ = -1.05;
   var winchGroup = new T.Group();
   winchGroup.position.set(winchX, bOy, winchZ);
-  var hempMat = new T.MeshStandardMaterial({ color: 0x6e5a3e, roughness: 0.92, metalness: 0.04 });
-  var gripWoodMat = new T.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.85, metalness: 0.05 });
-  extraDisposables.push(hempMat, gripWoodMat);
-  var wBase = new T.Mesh(new T.CylinderGeometry(0.18, 0.22, 0.42, 12), ironMat);
+  var ropeTex = makeWetRopeTex();
+  var hempMat = new T.MeshStandardMaterial({ map: ropeTex, color: 0x6e5940, roughness: 0.94, metalness: 0.02 });
+  var gripWoodMat = new T.MeshStandardMaterial({ color: 0x26180f, roughness: 0.88, metalness: 0.04 });
+  var darkIronMat = new T.MeshStandardMaterial({ color: 0x131719, metalness: 0.72, roughness: 0.56 });
+  extraDisposables.push(ropeTex, hempMat, gripWoodMat, darkIronMat);
+  var wBase = new T.Mesh(new T.CylinderGeometry(0.18, 0.22, 0.42, 12), darkIronMat);
   wBase.position.y = 0.21; wBase.castShadow = true; wBase.receiveShadow = true;
-  var wDrum = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.26, 12), hempMat);
+  var wDrum = new T.Mesh(new T.CylinderGeometry(0.115, 0.115, 0.26, 14), hempMat);
   wDrum.rotation.x = Math.PI / 2; wDrum.position.y = 0.56; wDrum.castShadow = true;
   var wGear = new T.Mesh(new T.CylinderGeometry(0.145, 0.145, 0.035, 10), brassMat);
   wGear.rotation.z = Math.PI / 2; wGear.position.set(0.14, 0.56, 0);
@@ -4910,12 +5085,73 @@ function build(scene) {
   // Dynamic taut 3D hemp rope line connecting winch drum to steamer trunk while reeling
   var ropeGeo = new T.BufferGeometry();
   ropeGeo.setAttribute('position', new T.BufferAttribute(new Float32Array([winchX, bOy + 0.56, winchZ, blOx - 3.32, bOy, 0.25]), 3));
-  var ropeMat = new T.LineBasicMaterial({ color: 0x9b8259, transparent: true, opacity: 0.92 });
+  var ropeMat = new T.LineBasicMaterial({ color: 0x7a6548, transparent: true, opacity: 0.90 });
   extraDisposables.push(ropeMat);
   winchRopeLine = new T.Line(ropeGeo, ropeMat);
   winchRopeLine.visible = false;
   winchRopeLine.frustumCulled = false;
   svcG.add(winchRopeLine); props.winchRope = winchRopeLine;
+
+  // 1c. Loose Weathered Broken Oak Boat Oar leaning against West Cistern Pier brick corner (Crossing Puzzle!)
+  var oarMat = new T.MeshStandardMaterial({ color: 0x3b2819, roughness: 0.86, metalness: 0.05 });
+  extraDisposables.push(oarMat);
+  var oarProp = new T.Group();
+  oarProp.position.set(blOx - 7.05, bOy, -1.68);
+  oarProp.rotation.set(0.20, 0.35, -0.26);
+  var oShaft = new T.Mesh(new T.CylinderGeometry(0.022, 0.026, 1.38, 10), oarMat);
+  oShaft.position.y = 0.69; oShaft.castShadow = true;
+  var oBlade = new T.Mesh(new T.BoxGeometry(0.16, 0.44, 0.024), oarMat);
+  oBlade.position.y = 1.48; oBlade.castShadow = true;
+  var oBand = new T.Mesh(new T.BoxGeometry(0.17, 0.045, 0.032), darkIronMat);
+  oBand.position.y = 1.30;
+  oarGlint = new T.Mesh(new T.SphereGeometry(0.030, 8, 8), glintMat);
+  oarGlint.position.set(0.0, 1.15, 0.06);
+  oarProp.add(oShaft, oBlade, oBand, oarGlint);
+  svcG.add(oarProp); props.oar = oarProp;
+
+  // 1d. Mid-Canal Rusted Iron Sluice Portcullis at wx = 58.40 (wine_cellar <-> cellar_storage)
+  sluiceGateMesh = new T.Group();
+  sluiceGateMesh.position.set(58.40, bOy - 0.42, 0.0);
+  for (var sgi = 0; sgi < 7; sgi++) {
+    var sBar = new T.Mesh(new T.CylinderGeometry(0.032, 0.032, 3.05, 8), darkIronMat);
+    sBar.position.set(0, 1.52, -1.26 + sgi * 0.42); sBar.castShadow = true; sluiceGateMesh.add(sBar);
+  }
+  [0.55, 1.45, 2.35].forEach(function (sy) {
+    var sRail = new T.Mesh(new T.BoxGeometry(0.08, 0.08, 2.76), darkIronMat);
+    sRail.position.set(0, sy, 0); sluiceGateMesh.add(sRail);
+  });
+  sluiceLedMat = new T.MeshBasicMaterial({ color: 0xff5a36 });
+  var sLed = new T.Mesh(new T.SphereGeometry(0.06, 10, 10), sluiceLedMat);
+  sLed.position.set(-0.08, 2.75, 0.0);
+  sluiceGateMesh.add(sLed);
+  svcG.add(sluiceGateMesh);
+
+  // 1e. Brass & Iron Sluice Counterweight Chain Wheel on cistern_sluice catwalk (Room #18)
+  sluiceWheelPivot = new T.Group();
+  sluiceWheelPivot.position.set(0.15, bOy + 1.18, -1.94);
+  var swRim = new T.Mesh(new T.TorusGeometry(0.32, 0.032, 10, 24), brassMat);
+  sluiceWheelPivot.add(swRim);
+  for (var swi = 0; swi < 4; swi++) {
+    var spoke = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.62, 8), darkIronMat);
+    spoke.rotation.z = swi * (Math.PI / 4);
+    sluiceWheelPivot.add(spoke);
+  }
+  var swHub = new T.Mesh(new T.CylinderGeometry(0.065, 0.065, 0.12, 12), brassMat);
+  swHub.rotation.x = Math.PI / 2;
+  sluiceWheelPivot.add(swHub);
+  subG.add(sluiceWheelPivot);
+
+  // 1f. Captain's 1900 Storm Logbook on sunken_boathouse timber dock (Room #19)
+  var sbOx = ROOM_DEFS.sunken_boathouse.ox;
+  var logBook = new T.Group();
+  logBook.position.set(sbOx + 0.45, bOy + 0.86, -1.65);
+  var lbCover = new T.Mesh(new T.BoxGeometry(0.28, 0.045, 0.20), leatherMat);
+  var lbPages = new T.Mesh(new T.BoxGeometry(0.25, 0.038, 0.18), ceramicMat);
+  lbPages.position.y = 0.015;
+  boathouseLogGlint = new T.Mesh(new T.SphereGeometry(0.026, 8, 8), glintMat);
+  boathouseLogGlint.position.y = 0.10;
+  logBook.add(lbCover, lbPages, boathouseLogGlint);
+  subG.add(logBook); props.boathouseLog = logBook;
 
   // 2. Heavy Ceramic Master Fuse sitting on Central Storage Island Workbench (cellar_storage ox = 66.60, lx = 0.20, z = -1.85)
   var stOx = ROOM_DEFS.cellar_storage.ox;
@@ -5202,6 +5438,8 @@ function build(scene) {
   }
   var pushWoodMat = new T.MeshStandardMaterial({ map: makeWoodCrateTex('#3d2a1c', '#20150d'), roughness: 0.84 });
   var pushDarkWoodMat = new T.MeshStandardMaterial({ map: makeWoodCrateTex('#2c1e15', '#140d08'), roughness: 0.88 });
+  var agedBarrelMat = new T.MeshStandardMaterial({ map: makeWoodCrateTex('#2c1d13', '#160d07'), roughness: 0.86, metalness: 0.04 });
+  extraDisposables.push(agedBarrelMat);
   var pushSteelMat = new T.MeshStandardMaterial({ map: makeSteelCartTex(), metalness: 0.58, roughness: 0.54 });
   var dustDragMat = new T.MeshBasicMaterial({ color: 0x9aa4a0, transparent: true, opacity: 0.22, depthWrite: false });
 
@@ -5221,7 +5459,7 @@ function build(scene) {
   var pIronMat = new T.MeshStandardMaterial({ color: 0x181c1e, metalness: 0.76, roughness: 0.48 });
   var pChromeMat = new T.MeshStandardMaterial({ color: 0x8e999e, metalness: 0.88, roughness: 0.28 });
   var pBurlapMat = new T.MeshStandardMaterial({ color: 0x3b2f21, roughness: 0.96 });
-  var pWaxMat = new T.MeshStandardMaterial({ color: 0x8b1c1c, roughness: 0.42 });
+  var pWaxMat = new T.MeshStandardMaterial({ color: 0x5a1414, roughness: 0.55 });
   var pContactMat = new T.MeshBasicMaterial({ color: 0x020406, transparent: true, opacity: 0.44, depthWrite: false });
   var pCardStackMat = new T.MeshStandardMaterial({ color: 0xd9c794, roughness: 0.78 });
 
@@ -5242,9 +5480,9 @@ function build(scene) {
     g.add(shad);
 
     if (sp.id === 'sherry_cask') {
-      // Real coopered round upright 1898 oak sherry barrel with 4 iron hoops & crimson wax seal!
-      addPart(g, new T.CylinderGeometry(0.32, 0.34, 0.84, 20), pushWoodMat, 0, 0.46, 0);
-      addPart(g, new T.CylinderGeometry(0.37, 0.37, 0.34, 20), pushWoodMat, 0, 0.46, 0);
+      // Real coopered round upright 1898 aged oak sherry barrel with dark staves, 4 iron hoops & muted wax seal!
+      addPart(g, new T.CylinderGeometry(0.32, 0.34, 0.84, 20), agedBarrelMat, 0, 0.46, 0);
+      addPart(g, new T.CylinderGeometry(0.37, 0.37, 0.34, 20), agedBarrelMat, 0, 0.46, 0);
       [0.14, 0.34, 0.58, 0.78].forEach(function (hy) {
         var hr = (hy > 0.25 && hy < 0.70) ? 0.378 : 0.338;
         addPart(g, new T.TorusGeometry(hr, 0.016, 8, 24), pIronMat, 0, hy, 0, Math.PI / 2);
@@ -5457,8 +5695,9 @@ function build(scene) {
     { id: 'bulb_kitchen', wing: svcG, x: ROOM_DEFS.kitchen.ox + 2.55, y: 0.90, z: -1.32 },
     { id: 'bulb_wine',    wing: svcG, x: ROOM_DEFS.wine_cellar.ox + 1.15, y: bOy + 0.08, z: -1.35 },
     { id: 'bulb_storage', wing: svcG, x: ROOM_DEFS.cellar_storage.ox - 1.35, y: bOy + 0.08, z: -1.35 },
-    { id: 'bulb_dining',  wing: rearG, x: ROOM_DEFS.dining.ox - 3.65, y: 0.92, z: -1.78 },
-    { id: 'bulb_library', wing: frontG, x: ROOM_DEFS.library.ox - 4.10, y: 0.88, z: -1.65 }
+    { id: 'bulb_dining',    wing: rearG,  x: ROOM_DEFS.dining.ox - 3.65, y: 0.92, z: -1.78 },
+    { id: 'bulb_library',   wing: frontG, x: ROOM_DEFS.library.ox + 0.92, y: 0.79, z: -0.18 },
+    { id: 'bulb_boathouse', wing: subG,   x: ROOM_DEFS.sunken_boathouse.ox - 1.15, y: bOy + 0.08, z: -1.35 }
   ];
   props.bulbPacks = {};
   bulbSpots.forEach(function (bs) {
@@ -5486,6 +5725,10 @@ function build(scene) {
     if (!WING_DEFS[wid]) return;
     activeWingId = wid;
     Object.keys(wingGroups).forEach(function (k) { wingGroups[k].visible = (k === wid); });
+    if (props.trunk) {
+      var targetTrunkParent = (wid === 'sub_canal_wing') ? wingGroups.sub_canal_wing : svcG;
+      if (props.trunk.parent !== targetTrunkParent) targetTrunkParent.add(props.trunk);
+    }
   }
   function getWingDef(wid) { return WING_DEFS[wid || activeWingId]; }
   function getRoomDef(rid) { return ROOM_DEFS[rid]; }
@@ -5520,8 +5763,8 @@ function build(scene) {
     return null;
   }
 
-  function findNearbyDryDock(wx, wz) {
-    var wdef = WING_DEFS.service_wing;
+  function findNearbyDryDock(wx, wz, wid) {
+    var wdef = WING_DEFS[wid || activeWingId] || WING_DEFS.service_wing;
     for (var i = 0; i < wdef.rooms.length; i++) {
       var rd = ROOM_DEFS[wdef.rooms[i]];
       if (!rd.isCavern) continue;
@@ -5623,22 +5866,28 @@ function build(scene) {
     return { x: x, z: z };
   }
 
-  // Resolve 2D Steamer Trunk raft steering continuously across the entire 64m flooded underground canal!
-  function resolveRaftPos(prevX, prevZ, nextX, nextZ) {
-    // Canal water spans from basement_landing West Pier edge (30.85) all the way to power_vault East Pier edge (81.15)!
-    var x = Math.max(30.90, Math.min(81.10, nextX));
-    var z = Math.max(-1.85, Math.min(1.65, nextZ));
+  // Resolve 2D Steamer Trunk raft steering across service_wing (64m) & sub_canal_wing (32m) flooded canals!
+  function resolveRaftPos(prevX, prevZ, nextX, nextZ, wid, stateObj) {
+    var useWing = wid || activeWingId;
+    var isSub = (useWing === 'sub_canal_wing');
+    var x = isSub ? Math.max(-7.10, Math.min(23.40, nextX)) : Math.max(30.90, Math.min(81.10, nextX));
+    var z = Math.max(-1.90, Math.min(1.65, nextZ));
 
-    // Keep raft cleanly inside the 3.0m-wide flooded canal archways between chambers (wx = 42.0, 58.4, 74.8)
-    [42.00, 58.40, 74.80].forEach(function (awx) {
+    if (!isSub && !(stateObj && stateObj.sluiceGateOpen)) {
+      // Mid-canal rusted Iron Sluice Portcullis blocks east travel at wx = 58.40 until wheel is turned in cistern_sluice!
+      if (prevX < 58.40 && x > 57.50) x = 57.50;
+    }
+
+    var arches = isSub ? [8.20] : [42.00, 58.40, 74.80];
+    arches.forEach(function (awx) {
       if (Math.abs(x - awx) < 0.95 && Math.abs(z) > 1.15) {
         if (Math.abs(prevX - awx) >= 0.90) x = prevX < awx ? (awx - 0.95) : (awx + 0.95);
         else z = Math.max(-1.15, Math.min(1.15, z));
       }
     });
 
-    // Collide smoothly against dry islands, back ledges, and foreground pillars/casks/crates!
-    ['basement_landing', 'wine_cellar', 'cellar_storage', 'power_vault'].forEach(function (cid) {
+    var rList = isSub ? ['cistern_sluice', 'sunken_boathouse'] : ['basement_landing', 'wine_cellar', 'cellar_storage', 'power_vault'];
+    rList.forEach(function (cid) {
       var rd = ROOM_DEFS[cid];
       (rd.worldDryZones || []).forEach(function (dz) {
         var r = pushOutOfBox(x, z, 0.72, dz);
@@ -5795,12 +6044,28 @@ function build(scene) {
       }
     });
 
-    // Tower #4 Flood Drain: smoothly lower water mesh by -0.45m across all 4 basement chambers!
+    // Tower #4 Flood Drain: smoothly lower water mesh by -0.45m across ALL 6 flooded basement chambers (96m)!
     var targetWaterY = state.cellarDrained ? (-2.15 - 0.78) : (-2.15 - 0.32);
     wPlane.position.y += (targetWaterY - wPlane.position.y) * Math.min(1, dt * 1.4);
-    ['basement_landing', 'wine_cellar', 'cellar_storage', 'power_vault'].forEach(function (cid) {
+    if (subWaterPlane) subWaterPlane.position.y = wPlane.position.y;
+    ['basement_landing', 'wine_cellar', 'cellar_storage', 'power_vault', 'cistern_sluice', 'sunken_boathouse'].forEach(function (cid) {
       drainTargets[cid] = { active: !!state.cellarDrained };
     });
+
+    // Mid-canal Iron Sluice Portcullis rises smoothly when wheel cranked in cistern_sluice!
+    if (sluiceGateMesh) {
+      var targetSluiceY = state.sluiceGateOpen ? (bOy + 2.25) : (bOy - 0.42);
+      sluiceGateMesh.position.y += (targetSluiceY - sluiceGateMesh.position.y) * Math.min(1, dt * 2.2);
+    }
+    if (sluiceLedMat) sluiceLedMat.color.setHex(state.sluiceGateOpen ? 0x4eff8c : 0xff5a36);
+    if (sluiceWheelPivot && state.sluiceGateOpen) {
+      sluiceWheelPivot.rotation.z += Math.sin(elapsed * 0.6) * 0.004;
+    }
+    if (oarGlint && props.oar) oarGlint.scale.setScalar(0.85 + 0.32 * Math.sin(elapsed * 4.6));
+    if (boathouseLogGlint && props.boathouseLog) {
+      boathouseLogGlint.visible = !state.readBoathouseLog;
+      if (boathouseLogGlint.visible) boathouseLogGlint.scale.setScalar(0.85 + 0.32 * Math.sin(elapsed * 4.4));
+    }
 
     // Animated Blast Door (slides upward into concrete ceiling when all 5 Tape Towers unlocked!)
     if (blastDoorMesh) {
@@ -6301,7 +6566,10 @@ function startPrototype(opts) {
     perchId: null,
     hiddenLabel: '',
     gateOpen: false,
-    trunkState: 'pier', // 'pier' | 'falling' | 'water'
+    hasOar: false,
+    sluiceGateOpen: false,
+    readBoathouseLog: false,
+    trunkState: 'pier', // 'pier' | 'falling' | 'water' | 'reeling'
     trunkX: blOx - 4.25,
     trunkY: bOy,
     trunkZ: 0.25,
@@ -6461,6 +6729,28 @@ function startPrototype(opts) {
   var dx = -4.15, dy = 0.0, dz = -0.20, dyaw = 1.45;
   var walkClickTarget = null;
   var stepTimer = 0, paddleRippleTimer = 0, winchSfxTimer = 0, winchRippleTimer = 0;
+  var oarWarnCd = 0, sluiceWarnCd = 0, heroPaddleProp = null;
+
+  function ensureHeroPaddleProp() {
+    if (heroPaddleProp) return heroPaddleProp;
+    var pg = new T.Group();
+    pg.name = 'hero-oak-oar';
+    var oMat = new T.MeshStandardMaterial({ color: 0x3f2a1a, roughness: 0.84, metalness: 0.05 });
+    var bMat = new T.MeshStandardMaterial({ color: 0x1a1e20, roughness: 0.55, metalness: 0.72 });
+    var shaft = new T.Mesh(new T.CylinderGeometry(0.020, 0.024, 1.48, 10), oMat);
+    shaft.position.y = -0.34; shaft.castShadow = true;
+    var blade = new T.Mesh(new T.BoxGeometry(0.14, 0.42, 0.022), oMat);
+    blade.position.y = -1.04; blade.castShadow = true;
+    var band = new T.Mesh(new T.BoxGeometry(0.15, 0.04, 0.028), bMat);
+    band.position.y = -0.86;
+    pg.add(shaft, blade, band);
+    pg.position.set(0.18, 0.74, 0.34);
+    pg.rotation.set(0.95, 0.0, -0.22);
+    pg.visible = false;
+    hero.group.add(pg);
+    heroPaddleProp = pg;
+    return pg;
+  }
 
   var turnHoldTimer = 0, turnOnlyActive = false;
   var heroIdleTimer = 0, dogSniffTarget = null, dogSniffSfxCd = 0;
@@ -6623,11 +6913,12 @@ function startPrototype(opts) {
     }
   ];
   var BULB_LOCS = [
-    { id: 'bulb_kitchen', roomId: 'kitchen',        lx:  2.55, z: -1.32, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a box of spare magnesium flash bulbs on the kitchen counter!' },
-    { id: 'bulb_wine',    roomId: 'wine_cellar',    lx:  1.15, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd paws at a dry tin of spare flash bulbs on the wine cellar island!' },
-    { id: 'bulb_storage', roomId: 'cellar_storage', lx: -1.35, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd noses a pack of spare flash bulbs tucked beside the storage crates!' },
-    { id: 'bulb_dining',  roomId: 'dining',         lx: -3.65, z: -1.78, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a carton of spare magnesium flash bulbs on the dining sideboard!' },
-    { id: 'bulb_library', roomId: 'library',        lx: -4.10, z: -1.65, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd paws toward a box of spare flash bulbs on the west library shelf!' }
+    { id: 'bulb_kitchen',   roomId: 'kitchen',          lx:  2.55, z: -1.32, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a box of spare magnesium flash bulbs on the kitchen counter!' },
+    { id: 'bulb_wine',      roomId: 'wine_cellar',      lx:  1.15, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd paws at a dry tin of spare flash bulbs on the wine cellar island!' },
+    { id: 'bulb_storage',   roomId: 'cellar_storage',   lx: -1.35, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd noses a pack of spare flash bulbs tucked beside the storage crates!' },
+    { id: 'bulb_dining',    roomId: 'dining',           lx: -3.65, z: -1.78, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a carton of spare magnesium flash bulbs on the dining sideboard!' },
+    { id: 'bulb_library',   roomId: 'library',          lx:  0.92, z: -0.18, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd paws toward a box of spare flash bulbs on the library reading desk!' },
+    { id: 'bulb_boathouse', roomId: 'sunken_boathouse', lx: -1.15, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd noses a dry tin of spare flash bulbs beside the smuggler dock crate!' }
   ];
 
   function say(text, secs) {
@@ -6883,6 +7174,11 @@ function startPrototype(opts) {
   function transitionToWingRoom(rid, localX, sz, syaw, customMsg, doorInfo) {
     if (fadeState || !stage.rooms[rid]) return;
     walkClickTarget = null;
+    if (doorInfo && doorInfo.raftDoor) {
+      if (audio) audio.playFootstep('water', false);
+      fadeState = { phase: 'out', t: 0, dur: 0.22, targetRoom: rid, spawnLX: localX, spawnZ: sz, spawnYaw: syaw, msg: customMsg || '', keepRaft: true };
+      return;
+    }
     if (doorInfo && !doorInfo.requiresSecret) {
       hyaw = Math.PI;
       stage.openBackDoor(state.roomId, doorInfo.lx);
@@ -7139,6 +7435,7 @@ function startPrototype(opts) {
     if (stage.props.camera) stage.props.camera.visible = !state.hasCamera;
     if (stage.props.key) stage.props.key.visible = !state.hasKey;
     if (stage.props.fuse) stage.props.fuse.visible = !state.hasFuse;
+    if (stage.props.oar) stage.props.oar.visible = !state.hasOar;
     if (stage.props.bulbPacks) {
       Object.keys(stage.props.bulbPacks).forEach(function (bid) {
         stage.props.bulbPacks[bid].visible = !state.bulbsCollected[bid];
@@ -7177,6 +7474,7 @@ function startPrototype(opts) {
     if (state.hasCamera)  list.push({ id: 'camera',  name: 'Camera (' + (state.devInfFlash ? '∞' : state.flashBulbs) + ')' });
     if (state.hasMatches) list.push({ id: 'matches', name: 'Matches' });
     if (state.hasKey && !state.gateOpen) list.push({ id: 'key', name: 'Cellar Key' });
+    if (state.hasOar) list.push({ id: 'oar', name: 'Oak Oar' });
     if (state.hasFuse && !state.gridOnline) list.push({ id: 'fuse', name: '100A Fuse' });
     if (state.crankPinFound && !state.subPanelUnlocked) list.push({ id: 'crank_pin', name: 'Crank Pin' });
     if (state.hasBallast && !state.ballastPlaced) list.push({ id: 'ballast', name: 'Iron Ballast' });
@@ -7474,6 +7772,9 @@ function startPrototype(opts) {
         crouching: state.crouching,
         perchId: state.perchId,
         gateOpen: state.gateOpen,
+        hasOar: state.hasOar,
+        sluiceGateOpen: state.sluiceGateOpen,
+        readBoathouseLog: state.readBoathouseLog,
         trunkState: state.trunkState,
         trunkX: state.trunkX, trunkY: state.trunkY, trunkZ: state.trunkZ,
         onRaft: state.onRaft,
@@ -7560,6 +7861,9 @@ function startPrototype(opts) {
     state.crouching = !!sv.crouching;
     state.perchId = sv.perchId || null;
     state.gateOpen = !!sv.gateOpen;
+    state.hasOar = !!sv.hasOar;
+    state.sluiceGateOpen = !!sv.sluiceGateOpen;
+    state.readBoathouseLog = !!sv.readBoathouseLog;
     state.trunkState = (sv.trunkState === 'reeling') ? 'water' : (sv.trunkState || 'pier');
     state.trunkX = typeof sv.trunkX === 'number' ? sv.trunkX : (blOx - 4.25);
     state.trunkY = typeof sv.trunkY === 'number' ? sv.trunkY : bOy;
@@ -7823,8 +8127,13 @@ function startPrototype(opts) {
       if (!state.hasKey) return { id: 'key', wx: ox - 2.65, z: -1.10, hint: 'Your shepherd sniffs intently beneath the cast-iron stove—a brass cellar key glints on the hook!' };
       if (!state.gateOpen) return { id: 'gate', wx: ox + 4.75, z: 0.0, hint: 'Your shepherd noses the padlocked iron cellar gate on the east wall.' };
     } else if (rid === 'basement_landing') {
+      if (!state.hasOar) return { id: 'oar', wx: ox - 7.05, z: -1.40, hint: 'Your shepherd sniffs behind the brick corner by the cellar stairs — a loose oak boat oar leans against the damp wall!' };
       if (state.trunkState === 'pier') return { id: 'trunk', wx: ox - 4.25, z: 0.25, hint: 'Your shepherd scratches at the brass-bound steamer trunk beside the flooded canal.' };
       if (!state.cellarDrained && state.trunkState === 'water' && state.trunkX > blOx - 1.80) return { id: 'winch', wx: ox - 3.72, z: -0.75, hint: 'Your shepherd paws at the cast-iron Mooring Winch on the pier edge — crank it (E) to haul the steamer trunk back across the water!' };
+    } else if (rid === 'cistern_sluice') {
+      if (!state.sluiceGateOpen) return { id: 'sluice_wheel', wx: ox + 0.15, z: -1.40, hint: 'Your shepherd barks up at the brass Sluice Wheel on the dry catwalk — turning it raises the main canal portcullis!' };
+    } else if (rid === 'sunken_boathouse') {
+      if (!state.readBoathouseLog) return { id: 'boathouse_log', wx: ox + 0.45, z: -1.35, hint: 'Your shepherd paws toward the weathered Captain\'s Storm Logbook on the timber smuggler dock!' };
     } else if (rid === 'cellar_storage') {
       if (!state.hasFuse) return { id: 'fuse', wx: ox + 0.20, z: -1.35, hint: 'Your shepherd sniffs at the heavy ceramic Master Fuse resting on the storage island workbench!' };
     } else if (rid === 'power_vault') {
@@ -7873,14 +8182,22 @@ function startPrototype(opts) {
     var rd = stage.getRoomAtX(state.wingId, hx);
     var rid = rd.id, lx = hx - rd.ox, ly = hy - rd.oy;
 
-    // Raft docking onto ANY dry stone pier or island across the 64-meter flooded basement!
+    // Raft docking onto ANY dry stone pier/island OR paddling through flooded back-archways!
     if (state.onRaft && rd.isCavern) {
-      var dock = stage.findNearbyDryDock(state.trunkX, state.trunkZ);
+      var rbds = rd.backDoors || [];
+      for (var rbi = 0; rbi < rbds.length; rbi++) {
+        var rbd = rbds[rbi];
+        if (rbd.raftDoor && Math.hypot((state.trunkX - rd.ox) - rbd.lx, state.trunkZ - rbd.z) < (rbd.radius + 0.45)) {
+          return { id: 'back_door', door: rbd, label: rbd.label };
+        }
+      }
+      var dock = stage.findNearbyDryDock(state.trunkX, state.trunkZ, state.wingId);
       if (dock) {
         var zNames = {
           west_pier: 'West Cistern Pier', back_ledge: 'Cistern Sump Ledge',
           wine_island: 'Wine Cellar Island', storage_island: 'Heirloom Storage Island',
-          east_vault_pier: 'Boiler & Safe Vault Pier'
+          east_vault_pier: 'Boiler & Safe Vault Pier',
+          sluice_catwalk: 'Sluice Catwalk Pier', boathouse_dock: 'Smuggler Timber Dock'
         };
         return { id: 'disembark_dock', dock: dock, label: 'E · Step onto ' + (zNames[dock.zone.id] || 'Dry Stone Pier') };
       }
@@ -7923,6 +8240,9 @@ function startPrototype(opts) {
         return state.hasKey ? { id: 'gate', label: 'E · Unlock Cellar Stair Gate' } : { id: 'gate_locked', label: 'Locked · Move Pantry Crate by stove for Cellar Key' };
       }
     } else if (rid === 'basement_landing') {
+      if (!state.hasOar && Math.hypot(lx - (-7.05), hz - (-1.68)) < 1.55) {
+        return { id: 'take_oar', label: 'E · Take Weathered Oak Boat Oar' };
+      }
       if (state.trunkState === 'pier' && Math.hypot(hx - state.trunkX, hz - state.trunkZ) < 1.65) {
         return { id: 'push_trunk', label: 'E · Push Steamer Trunk into Flooded Canal' };
       }
@@ -7933,6 +8253,14 @@ function startPrototype(opts) {
       }
       if (state.trunkState === 'reeling' && Math.hypot(lx - (-3.72), hz - (-1.05)) < 2.60) {
         return { id: 'winch_busy', label: 'Reeling Steamer Trunk back across the canal... Watch for spirits!' };
+      }
+    } else if (rid === 'cistern_sluice') {
+      if (Math.hypot(lx - 0.15, hz - (-1.75)) < 1.65) {
+        return { id: 'sluice_wheel', label: state.sluiceGateOpen ? 'E · Inspect Open Brass Sluice Wheel' : 'E · Turn Brass Sluice Wheel (Raise Canal Gate!)' };
+      }
+    } else if (rid === 'sunken_boathouse') {
+      if (Math.hypot(lx - 0.45, hz - (-1.55)) < 1.65) {
+        return { id: 'boathouse_log', label: 'E · Read Captain\'s 1900 Storm Logbook' };
       }
     } else if (rid === 'wine_cellar') {
       if (Math.hypot(lx, hz - (-1.55)) < 1.65) return { id: 'wine_casks', label: 'E · Inspect 1898 Sherry Cask Plaque' };
@@ -8232,6 +8560,34 @@ function startPrototype(opts) {
       state.gateOpen = true; playHeroAction('open_door', 0.85); if (audio) audio.playDoorCreak();
       say('The rusty padlock gives way! Walk straight right down the Victorian cellar stairs into the 64-meter flooded cavern.', 6.2);
       if (state.started && !opts.autoStart) saveGame(true);
+    } else if (act.id === 'take_oar') {
+      state.hasOar = true;
+      if (stage.props.oar) stage.props.oar.visible = false;
+      hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
+      addJournalNote('oak_oar', 'Found weathered Oak Boat Oar on West Cistern Pier — now you can row the steamer trunk raft!');
+      say('Collected Weathered Oak Boat Oar! Shove the steamer trunk off the pier (E), climb aboard, and paddle east across the flooded caverns.', 6.8);
+      if (state.started && !opts.autoStart) saveGame(true);
+      refreshToolUI(); return;
+    } else if (act.id === 'sluice_wheel') {
+      if (!state.sluiceGateOpen) {
+        state.sluiceGateOpen = true;
+        playHeroAction('pull_lever', 1.05);
+        if (audio) audio.playSecretDoor();
+        shakeAmt = Math.max(shakeAmt, 0.24);
+        addJournalNote('sluice_open', 'Cranked Brass Sluice Wheel — raised the rusted Iron Sluice Portcullis between Wine Cellar & Heirloom Storage!');
+        say('Iron chains shriek across the ceiling — the main canal Sluice Portcullis grinds open! Paddle east past the Wine Cellar or continue to the Sunken Boathouse.', 7.2);
+        if (state.started && !opts.autoStart) saveGame(true);
+      } else {
+        say('The heavy sluice chains are locked open — the main basement canal is clear east to Heirloom Storage & Power Vault.', 5.4);
+      }
+      refreshToolUI(); return;
+    } else if (act.id === 'boathouse_log') {
+      state.readBoathouseLog = true;
+      if (audio) audio.playBell();
+      addJournalNote('boathouse_log', 'Captain\'s 1900 Storm Log: "Hurricane surge broke the cistern seawall at 4:20. Locked the estate deed & spare punch card inside Safe 4-2-0."');
+      say('Captain\'s Log (Sept 8, 1900): "Seawall breached at 4:20. Sealed the deed & Archive Card inside Power Vault Safe 4-2-0 — pray the sump holds."', 7.8);
+      if (state.started && !opts.autoStart) saveGame(true);
+      refreshToolUI(); return;
     } else if (act.id === 'push_trunk') {
       hyaw = Math.PI * 0.5;
       playHeroAction('push_shove', 0.98);
@@ -8250,8 +8606,10 @@ function startPrototype(opts) {
       say('The mooring winch is hauling the steamer trunk back — stay alert for patrolling spirits!', 3.6);
     } else if (act.id === 'board_raft') {
       state.onRaft = true; state.crouching = false;
-      hx = state.trunkX - 0.14; hz = state.trunkZ; hvx = 0; hvz = 0;
-      say('Aboard the raft! Paddle continuously east (WASD) through the Wine Cellar & Heirloom Storage all the way to the Boiler & Power Vault!', 6.8);
+      hx = state.trunkX - 0.34; hz = state.trunkZ; hvx = 0; hvz = 0;
+      say(state.hasOar
+        ? 'Aboard the raft with your oak oar! Paddle east (WASD) — explore dark north archways (W) to reach the Sluice Room & Sunken Boathouse!'
+        : 'Aboard the steamer trunk — wait, you need a paddle! Step back onto West Pier (E) and search the dark corner by the stairs for a loose oak oar.', 7.0);
     } else if (act.id === 'disembark_dock') {
       state.onRaft = false;
       hx = act.dock.landX; hy = bOy; hz = act.dock.landZ; hvx = 0; hvz = 0;
@@ -8278,7 +8636,7 @@ function startPrototype(opts) {
       } else if (!stage.isPlatePressed('plate_vault')) {
         if (audio) audio.playTone('gate');
         say('The safe wheel is deadlocked by a floor pedal! Slide the Steel Parts Dolly onto the Safe Pedal Plate (or command Dog V).', 6.5);
-      } else if (state.mirrorSolved || state.readLedger || state.cardsDecoded.card_04 || state.clockChecked) {
+      } else if (state.mirrorSolved || state.readLedger || state.cardsDecoded.card_04 || state.clockChecked || state.readBoathouseLog) {
         state.safeOpen = true; state.health = 100; state.dogBarksLeft = 3; state.dogTiredTimer = 0;
         hero.playOnce('use_tool'); if (audio) audio.playBell();
         addJournalNote('safe_open', 'Opened 4-2-0 Steel Safe Room! Punch Card #05 unlocked inside.');
@@ -8534,6 +8892,18 @@ function startPrototype(opts) {
         if ($fade) $fade.style.opacity = frac.toFixed(3);
         if (frac >= 1) {
           enterRoomImmediate(fadeState.targetRoom, fadeState.spawnLX, fadeState.spawnZ, fadeState.spawnYaw);
+          if (fadeState.keepRaft) {
+            var kRd = stage.rooms[fadeState.targetRoom];
+            state.onRaft = true;
+            state.trunkState = 'water';
+            state.trunkX = kRd.ox + fadeState.spawnLX;
+            state.trunkZ = fadeState.spawnZ;
+            state.trunkVX = 0; state.trunkVZ = 0;
+            hx = state.trunkX - 0.34; hz = state.trunkZ; hy = bOy;
+            dx = state.trunkX + 0.56; dz = state.trunkZ + 0.04; dy = hy + 0.03;
+            stage.props.trunk.position.set(state.trunkX, bOy - 0.44, state.trunkZ);
+            snapCameraToWing();
+          }
           if (fadeState.restoreHealth) { state.health = 100.0; state.stamina = 100.0; state.exhausted = false; }
           if (fadeState.msg) say(fadeState.msg, 5.5);
           updateMetersUI();
@@ -8593,9 +8963,9 @@ function startPrototype(opts) {
       var f = Math.min(1, jumpArc.t / jumpArc.dur);
       var k = jumpArc.kind || 'mantle_up';
       if (k === 'mantle_up') {
-        // Staged hands-first mantle (ZERO upward floating overshoot above y1!)
-        var hFrac = f < 0.28 ? (f / 0.28) * 0.12 : (f < 0.72 ? (0.12 + ((f - 0.28) / 0.44) * 0.88) : 1.0);
-        var yFrac = f < 0.28 ? 0.0 : (f < 0.68 ? ((f - 0.28) / 0.40) : 1.0);
+        // Staged front-edge palm-plant -> knee-drive mantle (ZERO floating overshoot, feet/hands stay anchored!)
+        var hFrac = f < 0.34 ? (f / 0.34) * 0.15 : (0.15 + Math.min(1, (f - 0.34) / 0.46) * 0.85);
+        var yFrac = f < 0.30 ? 0.0 : (f < 0.78 ? ((f - 0.30) / 0.48) : 1.0);
         yFrac = yFrac * yFrac * (3 - 2 * yFrac);
         hx = jumpArc.x0 + (jumpArc.x1 - jumpArc.x0) * hFrac;
         hz = jumpArc.z0 + (jumpArc.z1 - jumpArc.z0) * hFrac;
@@ -8662,34 +9032,62 @@ function startPrototype(opts) {
         hx = gpLock.wx + sideSign * (gpLock.w * 0.5 + 0.36);
         hy = stage.getFloorY(hx, state.wingId, hz);
         hvx = 0; hvz = 0;
-        if (!sliding) heroMode = 'push_idle';
-        else heroMode = ((gpLock.wx - hx) * inX > 0) ? 'push_walk' : 'pull_walk';
+        if (!sliding) heroMode = gpLock.h < 0.68 ? 'push_low_idle' : 'push_idle';
+        else heroMode = ((gpLock.wx - hx) * inX > 0) ? (gpLock.h < 0.68 ? 'push_low_walk' : 'push_walk') : 'pull_walk';
         heroIdleTimer = 0;
       }
     } else if (state.onRaft && rd.isCavern) {
-      // 2D Continuous Raft Paddling across ALL 64 meters of flooded basement caverns!
+      // 2D Continuous Raft Paddling across 96m flooded underground loop (requires Oak Oar!)
+      if (oarWarnCd > 0) oarWarnCd = Math.max(0, oarWarnCd - dt);
+      if (sluiceWarnCd > 0) sluiceWarnCd = Math.max(0, sluiceWarnCd - dt);
+      var pInX = state.hasOar ? inX : 0;
+      var pInZ = state.hasOar ? inZ : 0;
+      if (!state.hasOar && Math.hypot(inX, inZ) > 0.15 && oarWarnCd <= 0) {
+        oarWarnCd = 4.2;
+        say('The cellar current pushes back — you can\'t paddle bare-handed! Step back onto West Pier (E) for a loose oak oar.', 5.6);
+      }
       var raftAccel = 4.2;
-      var rInZ = inZ;
-      // Gentle magnetic canal-archway funneling when paddling Left/Right into flooded stone arches (42.0, 58.4, 74.8)!
-      [42.00, 58.40, 74.80].forEach(function (awx) {
-        if (Math.abs(state.trunkX - awx) < 2.2 && (awx - state.trunkX) * inX > 0.05 && Math.abs(state.trunkZ) > 0.65) {
+      var rInZ = pInZ;
+      var archesNow = (state.wingId === 'sub_canal_wing') ? [8.20] : [42.00, 58.40, 74.80];
+      archesNow.forEach(function (awx) {
+        if (Math.abs(state.trunkX - awx) < 2.2 && (awx - state.trunkX) * pInX > 0.05 && Math.abs(state.trunkZ) > 0.65) {
           rInZ += Math.max(-0.85, Math.min(0.85, -state.trunkZ * 0.9));
         }
       });
-      state.trunkVX += (inX * 2.55 - state.trunkVX) * Math.min(1, dt * raftAccel);
+      state.trunkVX += (pInX * 2.55 - state.trunkVX) * Math.min(1, dt * raftAccel);
       state.trunkVZ += (rInZ * 1.65 - state.trunkVZ) * Math.min(1, dt * raftAccel);
-      var rPos = stage.resolveRaftPos(state.trunkX, state.trunkZ, state.trunkX + state.trunkVX * dt, state.trunkZ + state.trunkVZ * dt);
+      var rPos = stage.resolveRaftPos(state.trunkX, state.trunkZ, state.trunkX + state.trunkVX * dt, state.trunkZ + state.trunkVZ * dt, state.wingId, state);
+      if (state.hasOar && state.wingId === 'service_wing' && !state.sluiceGateOpen && state.trunkX >= 57.35 && inX > 0.15 && sluiceWarnCd <= 0) {
+        sluiceWarnCd = 4.5;
+        say('The rusted Iron Sluice Gate blocks the east canal! Paddle north (W) into the dark flooded archway in the Wine Cellar to find the Sluice Wheel.', 6.8);
+      }
       state.trunkX = rPos.x; state.trunkZ = rPos.z;
 
       var bob = Math.sin(elapsed * 2.2) * 0.02 + Math.cos(elapsed * 3.7) * 0.01;
       stage.props.trunk.position.set(state.trunkX, bOy - 0.44 + bob, state.trunkZ);
       stage.props.trunk.rotation.set(state.trunkVZ * 0.025, 0, -state.trunkVX * 0.032);
 
-      hx = state.trunkX - 0.14; hy = bOy - 0.44 + bob + 0.44; hz = state.trunkZ;
+      hx = state.trunkX - 0.34; hy = bOy - 0.44 + bob + 0.44; hz = state.trunkZ;
       var rSpd = Math.hypot(state.trunkVX, state.trunkVZ);
       if (rSpd > 0.18) hyaw = lerpAngle(hyaw, Math.atan2(state.trunkVX, state.trunkVZ), Math.min(1, dt * 7.5));
-      heroMode = rSpd > 0.24 ? 'raft_paddle' : 'raft_sit';
+      heroMode = (state.hasOar && rSpd > 0.24) ? 'raft_paddle' : 'raft_sit';
       heroNoiseRadius = rSpd > 0.30 ? 3.2 : 0.0;
+
+      // Auto-trigger flooded back-archway transitions (raftDoor: true) when paddling UP (W/Up)
+      if (state.started && !fadeState && exitGraceTimer <= 0 && state.hasOar && rawInZ < -0.55) {
+        var rArchList = rd.backDoors || [];
+        for (var rai = 0; rai < rArchList.length; rai++) {
+          var rad = rArchList[rai];
+          if (rad.raftDoor && Math.hypot((state.trunkX - rd.ox) - rad.lx, state.trunkZ - rad.z) < rad.radius) {
+            backDoorPushTimer += dt;
+            if (backDoorPushTimer > 0.16) {
+              backDoorPushTimer = 0;
+              transitionToWingRoom(rad.targetRoom, rad.spawnLX, rad.spawnZ, rad.spawnYaw, '', rad);
+              break;
+            }
+          }
+        }
+      }
 
       if (rSpd > 0.30) {
         paddleRippleTimer -= dt;
@@ -8699,9 +9097,9 @@ function startPrototype(opts) {
           if (audio) audio.playFootstep('water', false);
         }
       }
-      dx += (state.trunkX + 0.45 - dx) * Math.min(1, dt * 8.0);
+      dx += (state.trunkX + 0.56 - dx) * Math.min(1, dt * 8.0);
       dy += (hy + 0.03 - dy) * Math.min(1, dt * 8.0);
-      dz += (state.trunkZ + 0.05 - dz) * Math.min(1, dt * 8.0);
+      dz += (state.trunkZ + 0.04 - dz) * Math.min(1, dt * 8.0);
       dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 6.0));
       dogMode = 'raft_ride';
     } else {
@@ -8903,6 +9301,20 @@ function startPrototype(opts) {
     hero.group.rotation.y = hyaw;
     heroLastMode = heroMode;
     hero.update(dt, heroMode);
+    var oarObj = ensureHeroPaddleProp();
+    if (oarObj) {
+      oarObj.visible = !!(state.onRaft && state.hasOar);
+      if (oarObj.visible) {
+        if (heroMode === 'raft_paddle') {
+          var rowPh = elapsed * 5.2;
+          oarObj.position.set(0.22, 0.70 + Math.sin(rowPh) * 0.07, 0.36 + Math.cos(rowPh) * 0.14);
+          oarObj.rotation.set(-0.52 + Math.cos(rowPh) * 0.42, 0.0, -0.22 + Math.sin(rowPh) * 0.10);
+        } else {
+          oarObj.position.set(0.14, 0.62, 0.36);
+          oarObj.rotation.set(-0.28, 0.15, -0.95);
+        }
+      }
+    }
 
     if (state.barkTimer > 0) state.barkTimer = Math.max(0, state.barkTimer - dt);
     if (state.barkCooldown > 0) {
@@ -9734,6 +10146,7 @@ function startPrototype(opts) {
       state.dumbwaiterCargo = 'ballast'; state.hasBallast = false; state.ballastPlaced = false; state.ballastPlateId = '';
       state.punchCards = {}; state.cardsDecoded = {}; state.towersDecoded = {};
       state.cellarDrained = false; state.blastDoorOpen = false; state.endingShown = ''; state.journalNotes = [];
+      state.hasOar = false; state.sluiceGateOpen = false; state.readBoathouseLog = false;
       state.trunkState = 'pier'; state.trunkX = blOx - 4.25; state.trunkY = bOy; state.trunkZ = 0.25; state.onRaft = false;
       stage.pushables.forEach(function (p) { stage.movePushable(p.id, p.initWX); });
       closeCrtModal(); closeJournalModal(); if ($endingModal) $endingModal.hidden = true;
@@ -9751,6 +10164,11 @@ function startPrototype(opts) {
       doInteract();
       enterRoomImmediate('kitchen', 4.10, 0.0, 1.57); doInteract();
       log.kitchenKeyGate = !!(state.hasKey && state.gateOpen);
+
+      // 2b. Collect Broken Oak Oar & open Mid-Canal Sluice Wheel in cistern_sluice
+      enterRoomImmediate('basement_landing', -7.05, -1.55, 3.14); doInteract();
+      enterRoomImmediate('cistern_sluice', 0.15, -1.65, 3.14); doInteract();
+      log.oarAndSluice = !!(state.hasOar && state.sluiceGateOpen);
 
       // 3. Wine Cellar sherry cask -> Card #04
       enterRoomImmediate('wine_cellar', -1.15, -1.30, 3.14);
@@ -10016,7 +10434,7 @@ function startPrototype(opts) {
       };
     },
     heroClips: function () {
-      var names = ['push_idle', 'push_walk', 'pull_walk', 'push_shove', 'ladder_climb', 'open_door', 'pull_lever', 'kneel_place', 'climb_up', 'climb_down', 'stairs_up', 'stairs_down'];
+      var names = ['push_idle', 'push_walk', 'push_low_idle', 'push_low_walk', 'pull_walk', 'push_shove', 'ladder_climb', 'open_door', 'pull_lever', 'kneel_place', 'climb_up', 'climb_down', 'stairs_up', 'stairs_down', 'raft_paddle'];
       var out = {};
       names.forEach(function (n) { out[n] = hero.hasClip(n); });
       return out;
@@ -10036,6 +10454,12 @@ function startPrototype(opts) {
       for (var i = 0; i < 10; i++) { stepFrame(0.05); if (heroLastMode === 'push_walk') pushSawWalk = true; }
       keys.right = false; state.grabbedPushableId = null; syncHeroTwoHanded(false);
       var benchMoved = (bb.wx > bb.initWX + 0.15);
+      var sawLowPush = false;
+      enterRoomImmediate('mudroom', -1.85, 0.95, 1.57);
+      state.grabbedPushableId = 'boot_bench_push'; syncHeroTwoHanded(true); keys.right = true;
+      for (var lp = 0; lp < 6; lp++) { stepFrame(0.05); if (heroLastMode === 'push_low_walk') sawLowPush = true; }
+      keys.right = false; state.grabbedPushableId = null; syncHeroTwoHanded(false);
+      pushSawWalk = pushSawWalk || sawLowPush;
 
       // 2. Non-floating mantle_up onto kitchen island (check peak hy <= topY + 0.02!)
       enterRoomImmediate('kitchen', -0.45, 0.95, 3.14);
@@ -10090,6 +10514,98 @@ function startPrototype(opts) {
         safeDoorOpened: safeDoorOpened
       };
     },
+    simV14OarSluiceAndSubCanal: function () {
+      state.started = true; state.cellarDrained = false; state.gateOpen = true;
+      state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
+      state.hasOar = false; state.sluiceGateOpen = false; state.readBoathouseLog = false;
+      state.trunkState = 'water'; state.trunkX = blOx - 2.60; state.trunkY = bOy - 0.36; state.trunkZ = 0.25;
+      enterRoomImmediate('basement_landing', -4.25, 0.25, 1.57);
+      state.onRaft = true;
+      // 1. Bare-handed raft paddling blocked!
+      var startX = state.trunkX;
+      keys.right = true; for (var b = 0; b < 14; b++) stepFrame(0.05); keys.right = false;
+      var bareBlocked = Math.abs(state.trunkX - startX) < 0.05;
+      // 2. Dog clue points to Oak Oar
+      var clue = findRoomClue('basement_landing');
+      var dogFindsOar = !!(clue && clue.id === 'oar');
+      // 3. Collect Oak Oar & verify 3D oar visible in hand on raft
+      enterRoomImmediate('basement_landing', -7.05, -1.55, 3.14); doInteract();
+      var gotOar = !!state.hasOar;
+      state.onRaft = true; state.trunkX = 56.8; state.trunkZ = 0.25;
+      stepFrame(0.05);
+      var oarVisibleOnRaft = !!(heroPaddleProp && heroPaddleProp.visible);
+      // 4. Closed Iron Sluice Portcullis blocks wx = 58.40!
+      keys.right = true; for (var s = 0; s < 24; s++) stepFrame(0.05); keys.right = false;
+      var sluiceBlocked = state.trunkX <= 57.55;
+      // 5. Paddle north into cistern_sluice -> crank Brass Sluice Wheel
+      enterRoomImmediate('cistern_sluice', 0.15, -1.65, 3.14); doInteract();
+      var sluiceOpened = !!state.sluiceGateOpen;
+      // 6. Dock in sunken_boathouse -> read Captain's Log
+      enterRoomImmediate('sunken_boathouse', 0.45, -1.55, 3.14); doInteract();
+      var logRead = !!state.readBoathouseLog;
+      // 7. Return to service_wing -> verify open sluice lets raft pass past 58.40!
+      enterRoomImmediate('wine_cellar', 6.4, 0.25, 1.57);
+      state.onRaft = true; state.trunkX = 56.6; state.trunkZ = 0.0;
+      keys.right = true; for (var p = 0; p < 30; p++) stepFrame(0.05); keys.right = false;
+      var passedOpenSluice = state.trunkX > 59.0;
+      state.onRaft = false;
+      return {
+        bareBlocked: bareBlocked, dogFindsOar: dogFindsOar, gotOar: gotOar,
+        oarVisibleOnRaft: oarVisibleOnRaft, sluiceBlocked: sluiceBlocked,
+        sluiceOpened: sluiceOpened, logRead: logRead, passedOpenSluice: passedOpenSluice,
+        endTrunkX: +state.trunkX.toFixed(2)
+      };
+    },
+    poseV14Audit: function (mode) {
+      keys.left = keys.right = keys.up = keys.down = keys.run = false;
+      closeCrtModal(); closeJournalModal(); if ($endingModal) $endingModal.hidden = true;
+      state.started = true; state.sayTimer = 0; if ($say) $say.style.opacity = '0';
+      state.grabbedPushableId = null; jumpArc = null; state.perchId = null; state.onRaft = false;
+      hero.cancelOnce();
+      syncHeroTwoHanded(false); heroRateCur = 1.0; hero.setRate(1.0);
+      if (mode === 'mantle_fixed') {
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('kitchen', -0.45, 0.95, 3.14);
+        tryClimbOrDrop();
+        for (var m = 0; m < 13; m++) stepFrame(0.05);
+      } else if (mode === 'low_bench_push') {
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('mudroom', -1.85, 0.95, 1.57);
+        var bb = stage.getPushableById('boot_bench_push');
+        stage.movePushable('boot_bench_push', bb.initWX);
+        state.grabbedPushableId = 'boot_bench_push'; syncHeroTwoHanded(true);
+        keys.right = true; for (var b = 0; b < 14; b++) stepFrame(0.05); keys.right = false;
+      } else if (mode === 'oar_raft') {
+        state.hasOar = true; state.sluiceGateOpen = false; state.cellarDrained = false;
+        state.trunkState = 'water'; state.trunkX = blOx + 0.6; state.trunkZ = 0.25;
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('basement_landing', 0.25, 0.25, 1.57);
+        state.onRaft = true; keys.right = true;
+        for (var r = 0; r < 14; r++) stepFrame(0.05);
+        keys.right = false;
+      } else if (mode === 'cistern_sluice') {
+        state.hasOar = true; state.sluiceGateOpen = false; state.cellarDrained = false;
+        routeWingPower('sub_canal_wing', true);
+        state.trunkState = 'water'; state.trunkX = -4.25; state.trunkZ = 0.35;
+        enterRoomImmediate('cistern_sluice', 0.15, -1.55, 3.14);
+        for (var c = 0; c < 6; c++) stepFrame(0.05);
+      } else if (mode === 'sunken_boathouse') {
+        state.hasOar = true; state.sluiceGateOpen = true; state.cellarDrained = false;
+        routeWingPower('sub_canal_wing', true);
+        state.trunkState = 'water'; state.trunkX = stage.rooms.sunken_boathouse.ox - 3.6; state.trunkZ = 0.45;
+        enterRoomImmediate('sunken_boathouse', 0.15, -1.45, 0.25);
+        for (var sb = 0; sb < 6; sb++) stepFrame(0.05);
+      } else if (mode === 'ladder_fixed') {
+        routeWingPower('front_wing', true);
+        enterRoomImmediate('library', 2.30, -1.05, 3.14);
+        stage.movePushable('library_ladder', stage.rooms.library.ox + 2.30);
+        tryClimbOrDrop();
+        for (var l = 0; l < 14; l++) stepFrame(0.05);
+      }
+      if (stage.props.oar) stage.props.oar.visible = !state.hasOar;
+      refreshToolUI();
+      return { mode: mode, room: state.roomId, heroMode: heroLastMode, oarVis: !!(heroPaddleProp && heroPaddleProp.visible) };
+    },
     simBasementDeathAndWinchRetrieve: function () {
       // 1. Place Hero aboard raft in Power Vault across the 64m flooded basement with cellar undrained
       state.started = true;
@@ -10113,7 +10629,7 @@ function startPrototype(opts) {
       var cannotBoardFar = !(farPrompt && farPrompt.id === 'board_raft');
 
       // 3. Move Hero to Cast-Iron Mooring Winch on West Cistern Pier & trigger E crank
-      hx = blOx - 3.85; hz = -0.85; hy = bOy;
+      hx = blOx - 3.85; hz = -0.85; hy = bOy; state.hasOar = true;
       var winchPrompt = computeInteractable();
       var winchPromptOk = !!(winchPrompt && winchPrompt.id === 'winch_trunk');
       currentInteract = winchPrompt;
@@ -10287,6 +10803,7 @@ function startPrototype(opts) {
       if ($endingModal) $endingModal.hidden = true;
       state.started = true; state.sayTimer = 0; if ($say) $say.style.opacity = '0';
       state.grabbedPushableId = null; jumpArc = null; state.perchId = null; state.onRaft = false;
+      hero.cancelOnce();
       syncHeroTwoHanded(false); heroRateCur = 1.0; hero.setRate(1.0);
       heroOneShotTimer = 0; pendingTrunkShoveTimer = 0; state.barkCooldown = 0; state.dogTiredTimer = 0; state.dogBarksLeft = 3;
       if (startCard) startCard.hidden = true;
@@ -10307,7 +10824,7 @@ function startPrototype(opts) {
         dx = hx - 0.70; dz = 1.05; dy = 0; state.dogFollow = true; dogForceSniffTimer = 0;
       } else if (fnName === 'trunk_raft') {
         state.hasMatches = true; state.hasLantern = true; state.lightOn = true;
-        state.gateOpen = true; state.cellarDrained = false;
+        state.gateOpen = true; state.cellarDrained = false; state.hasOar = true; state.sluiceGateOpen = false;
         state.trunkState = 'pier'; state.trunkX = blOx - 4.25; state.trunkY = bOy; state.trunkZ = 0.25;
         routeWingPower('service_wing', true);
         enterRoomImmediate('basement_landing', -4.95, 0.25, 1.57);
@@ -10347,6 +10864,7 @@ function startPrototype(opts) {
         enterRoomImmediate('computer_bunker', -5.95, -1.45, 3.14);
         dx = -5.05; dz = -0.55; dy = 0; state.dogFollow = true;
       }
+      if (stage.props.oar) stage.props.oar.visible = !state.hasOar;
       refreshToolUI();
       for (var k = 0; k < 4; k++) stepFrame(0.03);
       if (composer) composer.render();
