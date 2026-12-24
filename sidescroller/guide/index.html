@@ -383,11 +383,11 @@
 <body>
 <div class="wrap">
   <header class="hero">
-    <p class="kicker">Stillwater House &middot; 2.5D Dollhouse V14 &middot; Official Playtester Brief</p>
+    <p class="kicker">Stillwater House &middot; 2.5D Dollhouse V15 &middot; Official Playtester Brief</p>
     <h1>Playtester's Guide &amp; Map</h1>
     <p class="hero-lead">
       You and your German Shepherd got trapped inside the abandoned <strong>1891 Stillwater House</strong> during a hurricane at <strong>4:20 AM</strong>.
-      Explore all <strong>19 connected rooms</strong>, route power one wing at a time, navigate the <strong>96-meter flooded underground canal &amp; annex loop</strong>, outsmart patrolling ghosts, decode <strong>5 IBM mainframe tape towers</strong>, find the abandoned <strong>Ferrari SF90</strong>, and test all <strong>3 endings</strong>!
+      Explore all <strong>19 connected rooms</strong>, recover the <strong>Prior Explorer&rsquo;s weathered Sketch Map (<code>M</code>)</strong>, build an improvised raft from <strong>Salvaged Cedar Planks &amp; an Oak Boat Oar</strong>, navigate the <strong>96-meter flooded underground canal</strong>, decode <strong>5 IBM mainframe tape towers</strong>, find the abandoned <strong>Ferrari SF90</strong>, and test all <strong>3 endings</strong>!
     </p>
     <div class="cta-row">
       <a class="btn-play" href="../" target="_blank" rel="noopener">Play Stillwater House &rarr;</a>
@@ -476,8 +476,10 @@
           <tr><td><kbd>F</kbd></td><td>Fire Magnesium Flash Camera</td><td><strong>Dissolves ghosts for ~15 seconds!</strong> Starts with 3 bulbs (find +2 spare packs around the house).</td></tr>
           <tr><td><kbd>B</kbd></td><td>Dog Bark</td><td>Scares ghosts back briefly — max <strong>3 barks</strong>, then your dog gets tired &amp; spooked for 18 seconds.</td></tr>
           <tr><td><kbd>V</kbd></td><td>Dog <strong>Sit / Guard / Hold Plates</strong></td><td>A sitting dog holds down <strong>brass floor pressure plates</strong> AND auto-barks at ghosts within 5 meters!</td></tr>
-          <tr><td><kbd>G</kbd></td><td>Dog <strong>Sniff Ground</strong></td><td>Stuck in a room? Press <kbd>G</kbd> (or stand still ~6s) and he'll sniff toward the nearest clue!</td></tr>
-          <tr><td><kbd>J</kbd></td><td>Open <strong>Case Journal</strong></td><td>Logs every code, tower lead, and puzzle clue automatically — zero guesswork!</td></tr>
+          <tr><td><kbd>G</kbd></td><td>Dog <strong>Sniff Ground</strong></td><td>Stuck in a room (or on the raft!)? Press <kbd>G</kbd> (or stand still ~5s) and he&rsquo;ll sniff &amp; bark toward the next clue!</td></tr>
+          <tr><td><kbd>J</kbd></td><td>Open <strong>Case Journal</strong></td><td>Pauses ghosts while you read! Logs every code, tower lead, and puzzle clue automatically.</td></tr>
+          <tr><td><kbd>M</kbd></td><td><strong>Explorer&rsquo;s Sketch Map</strong></td><td>Find the dropped leather bag in <strong>Storm Courtyard</strong> to unlock a weathered hand-drawn map that auto-fills as you explore!</td></tr>
+          <tr><td><kbd>N</kbd></td><td>Audio Mute</td><td>Toggle music, storm rain, ghost moans &amp; SFX on or off.</td></tr>
           <tr><td><kbd>F5</kbd> / <kbd>F9</kbd></td><td>Quick-Save / Quick-Load</td><td>Hit <kbd>F5</kbd> often while testing so you never lose your spot.</td></tr>
         </tbody>
       </table>
@@ -485,7 +487,7 @@
 
     <details class="cheat">
       <summary>Emergency Tester Cheats (Tap to Reveal — Only If You Get Stuck!)</summary>
-      <p>Press <kbd>Shift</kbd> + <kbd>D</kbd> in the game to reveal two hidden dev buttons in the top toolbar: <strong>Power (<kbd>P</kbd>)</strong> lights up all wings at once, and <strong>&infin; Bulbs (<kbd>I</kbd>)</strong> gives unlimited camera flashes. Play normally first so you can tell Dad how fair the spooky tension feels!</p>
+      <p>Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>`</kbd> (or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd>) in the game to reveal two hidden dev buttons in the top toolbar: <strong>Power (<kbd>P</kbd>)</strong> lights up all wings at once, and <strong>&infin; Bulbs (<kbd>I</kbd>)</strong> gives unlimited camera flashes. Play normally first so you can tell Dad how fair the spooky tension feels!</p>
     </details>
 
     <figure class="shot">
@@ -605,25 +607,42 @@
         <img src="images/44_v11_kitchen_pushable_key.jpg" alt="Kitchen crate pushed aside to uncover Cellar Key" loading="lazy">
         <figcaption><span>Sliding the pantry crate uncovers the brass Cellar Key (and can also barricade the Ghost Cook!).</span><span>Kitchen &middot; Act 1</span></figcaption>
       </figure>
+      <figure class="shot">
+        <img src="images/75_v15_courtyard_bag.jpg" alt="Dropped leather explorer bag with rolled sketch map in Storm Courtyard" loading="lazy">
+        <figcaption><span>Storm Courtyard — search the dropped leather shoulder bag to unlock the hand-drawn Sketch Map (M) &amp; ghost survival note!</span><span>Storm Courtyard &middot; Sketch Map</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="images/76_v15_explorer_map.jpg" alt="Weathered hand-drawn Stillwater House Explorer Field Sketch modal" loading="lazy">
+        <figcaption><span>Press M anytime to check your weathered Field Sketch — auto-reveals rooms, flood state, gates, paw-print clues, and live Hero/Shepherd markers.</span><span>Explorer&rsquo;s Field Sketch (M)</span></figcaption>
+      </figure>
     </div>
 
     <div class="act">
-      <p class="act-tag">Act 2 &middot; Cellar Stairs &rarr; 96m Flooded Basement &amp; Sub-Canal Annex</p>
-      <h3>Find the Oak Oar, Raise the Sluice Gate &amp; Restore Power</h3>
+      <p class="act-tag">Act 2 &middot; Gather Oar &amp; Planks &rarr; 96m Flooded Basement &amp; Sub-Canal Annex</p>
+      <h3>Build the Improvised Raft, Raise the Sluice Gate &amp; Restore Power</h3>
       <ol>
+        <li><strong>Before launching into the cellar, grab BOTH raft pieces:</strong>
+          <ul>
+            <li><strong>Weathered Oak Boat Oar</strong> &mdash; walk west through <strong>Storm Courtyard</strong> into the <strong>Carriage House</strong> (<kbd>E</kbd> beside the collapsed 1890s carriage).</li>
+            <li><strong>Salvaged Cedar Planks &amp; Rope</strong> &mdash; go up through Mudroom&rsquo;s back door to <strong>Rear Hall &rarr; Storm Solarium</strong> (<kbd>E</kbd> near the east garden doors).</li>
+          </ul>
+        </li>
         <li>Walk down the <strong>Victorian Cellar Stairs</strong> onto the <strong>Flooded Cistern Landing</strong>.</li>
-        <li><strong>First, find the Broken Oak Boat Oar!</strong> Check the far-left edge of the West Cistern Pier (<kbd>E</kbd>) — you can't row the raft bare-handed! <em>(Tip: press <kbd>G</kbd> and your shepherd will sniff right toward it!)</em></li>
-        <li>Stand left of the brass-cornered <strong>Steamer Trunk</strong> and press <kbd>E</kbd> to heave it into the floodwater! Press <kbd>E</kbd> to hop aboard and row east (<kbd>D</kbd>) across the canal.</li>
+        <li>Approach the brass-cornered <strong>Steamer Trunk</strong> and press <kbd>E</kbd> to <strong>lash the Salvaged Cedar Planks onto it</strong> as outrigger pontoon skids, then press <kbd>E</kbd> again to heave it into the floodwater! Hop aboard (<kbd>E</kbd>) and row east (<kbd>D</kbd>) with your <strong>Oak Boat Oar</strong>.</li>
         <li><strong>Wine Cellar Island:</strong> Dock (<kbd>E</kbd>), slide the <strong>1898 Sherry Cask</strong> (<kbd>E</kbd> + <kbd>A</kbd>/<kbd>D</kbd>), and grab <span class="pill">Card #04</span> (plus the +2 flash bulbs tin!).</li>
         <li><strong>Blocked by the Iron Sluice Portcullis?</strong> Row back onto the water in the Wine Cellar and push <kbd>W</kbd> / <kbd>&uarr;</kbd> into the left <strong>flooded stone archway</strong> to enter <strong>#18 Tidal Cistern Sluice Room</strong>! Dock at the center pier and turn the <strong>Brass Sluice Wheel (<kbd>E</kbd>)</strong> to raise the main canal gate.</li>
-        <li><strong>Explore #19 Sunken Boathouse Grotto:</strong> Row east from the Sluice Room (or north from Cellar Storage!) to read the <strong>Captain's 1900 Storm Logbook</strong> (confirming the <strong>4-2-0</strong> Power Vault Safe code!) and grab another +2 spare flash bulbs pack.</li>
+        <li><strong>Explore #19 Sunken Boathouse Grotto:</strong> Row east from the Sluice Room (or north from Cellar Storage!) to read the <strong>Captain's 1900 Storm Logbook</strong> (confirming the Power Vault Safe code!) and grab another +2 spare flash bulbs pack.</li>
         <li><strong>Cellar Storage Island:</strong> Row through the raised sluice gate &amp; dock. The <strong>100A Ceramic Fuse</strong> is clamped shut — slide the <strong>Heirloom Crate</strong> onto the brass <strong>Storage Relay Plate</strong> (or command your dog to <strong>Sit <kbd>V</kbd></strong> on it!), then grab the fuse.</li>
-        <li><strong>Power Vault Pier:</strong> Row east &amp; dock. Install the fuse at the <strong>Master Breaker</strong> (<kbd>E</kbd> or <kbd>U</kbd>) to bring the generator online! <em>(You'll return to the left-wall 4-2-0 Safe in Act 5!)</em></li>
+        <li><strong>Power Vault Pier:</strong> Row east &amp; dock. Install the fuse at the <strong>Master Breaker</strong> (<kbd>E</kbd> or <kbd>U</kbd>) to bring the generator online! <em>(You'll return to the left-wall Vault Safe in Act 5!)</em></li>
       </ol>
       <p class="tip"><strong>Died across the flooded water?</strong> You respawn safely on West Cistern Pier, while your trunk stays across the canal — walk to the <strong>Cast-Iron Mooring Winch</strong> on the pier edge and press <kbd>E</kbd> to crank it back across <em>(careful: the loud iron ratchet attracts the Housekeeper ghost!)</em>.</p>
       <figure class="shot">
-        <img src="images/70_v14_oar_trunk_raft.jpg" alt="Hero rowing the brass-cornered steamer trunk raft with the 3D Oak Boat Oar" loading="lazy">
-        <figcaption><span>Find the Oak Boat Oar on West Cistern Pier before rowing the brass-cornered steamer trunk raft across the flooded canal.</span><span>Basement Landing &middot; 3D Oak Oar</span></figcaption>
+        <img src="images/77_v15_raft_skids_oar.jpg" alt="Hero rowing the rigged steamer trunk raft with cedar pontoon skids and 3D Oak Boat Oar" loading="lazy">
+        <figcaption><span>Lash the Solarium cedar planks onto the steamer trunk and row using the Carriage House Oak Boat Oar!</span><span>Basement Landing &middot; Rigged Raft</span></figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="images/78_v15_power_vault_props.jpg" alt="Power Vault riveted Stillwater Reserve Vault door and cast-iron Master Breaker cabinet" loading="lazy">
+        <figcaption><span>Upgraded riveted Stillwater Reserve Vault door &amp; full cast-iron Main Power Breaker cabinet in the Power Vault.</span><span>Power Vault &middot; V15 Props</span></figcaption>
       </figure>
       <figure class="shot">
         <img src="images/71_v14_cistern_sluice.jpg" alt="Tidal Cistern Sluice Room with brass sluice wheel and flooded archway" loading="lazy">
@@ -776,7 +795,7 @@
   </section>
 
   <footer>
-    <span>Stillwater House &middot; 2.5D Dollhouse V14</span>
+    <span>Stillwater House &middot; 2.5D Dollhouse V15</span>
     <span><a href="../" target="_blank" rel="noopener">Launch Game &rarr;</a></span>
   </footer>
 </div>
@@ -797,7 +816,7 @@
   // Copy feedback notes
   document.getElementById('copyBtn').addEventListener('click', function(){
     var txt = [
-      'STILLWATER HOUSE V14 — PLAYTESTER NOTES',
+      'STILLWATER HOUSE V15 — PLAYTESTER NOTES',
       '---------------------------------------',
       '1. Stuck / Confused: ' + (document.getElementById('f1').value || '-'),
       '2. Controls & Animations: ' + (document.getElementById('f2').value || '-'),
