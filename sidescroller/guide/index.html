@@ -383,11 +383,11 @@
 <body>
 <div class="wrap">
   <header class="hero">
-    <p class="kicker">Stillwater House &middot; 2.5D Dollhouse V15 &middot; Official Playtester Brief</p>
+    <p class="kicker">Stillwater House &middot; 2.5D Dollhouse V16 &middot; Official Playtester Brief</p>
     <h1>Playtester's Guide &amp; Map</h1>
     <p class="hero-lead">
       You and your German Shepherd got trapped inside the abandoned <strong>1891 Stillwater House</strong> during a hurricane at <strong>4:20 AM</strong>.
-      Explore all <strong>19 connected rooms</strong>, recover the <strong>Prior Explorer&rsquo;s weathered Sketch Map (<code>M</code>)</strong>, build an improvised raft from <strong>Salvaged Cedar Planks &amp; an Oak Boat Oar</strong>, navigate the <strong>96-meter flooded underground canal</strong>, decode <strong>5 IBM mainframe tape towers</strong>, find the abandoned <strong>Ferrari SF90</strong>, and test all <strong>3 endings</strong>!
+      Explore all <strong>19 connected rooms</strong> with an <strong>11.2-minute adaptive 5-track horror score</strong> (plus dynamic ghost-hunt tension &amp; new foley SFX), recover the <strong>wavy hand-inked Explorer&rsquo;s Sketch Map (<code>M</code>)</strong>, build an improvised raft from <strong>Salvaged Cedar Planks &amp; an Oak Boat Oar</strong>, navigate the <strong>96-meter flooded underground canal</strong>, decode <strong>5 IBM mainframe tape towers</strong>, find the abandoned <strong>Ferrari SF90</strong>, and earn your <strong>Finale Trophy Card</strong> across all <strong>3 endings</strong>!
     </p>
     <div class="cta-row">
       <a class="btn-play" href="../" target="_blank" rel="noopener">Play Stillwater House &rarr;</a>
@@ -478,8 +478,8 @@
           <tr><td><kbd>V</kbd></td><td>Dog <strong>Sit / Guard / Hold Plates</strong></td><td>A sitting dog holds down <strong>brass floor pressure plates</strong> AND auto-barks at ghosts within 5 meters!</td></tr>
           <tr><td><kbd>G</kbd></td><td>Dog <strong>Sniff Ground</strong></td><td>Stuck in a room (or on the raft!)? Press <kbd>G</kbd> (or stand still ~5s) and he&rsquo;ll sniff &amp; bark toward the next clue!</td></tr>
           <tr><td><kbd>J</kbd></td><td>Open <strong>Case Journal</strong></td><td>Pauses ghosts while you read! Logs every code, tower lead, and puzzle clue automatically.</td></tr>
-          <tr><td><kbd>M</kbd></td><td><strong>Explorer&rsquo;s Sketch Map</strong></td><td>Find the dropped leather bag in <strong>Storm Courtyard</strong> to unlock a weathered hand-drawn map that auto-fills as you explore!</td></tr>
-          <tr><td><kbd>N</kbd></td><td>Audio Mute</td><td>Toggle music, storm rain, ghost moans &amp; SFX on or off.</td></tr>
+          <tr><td><kbd>M</kbd></td><td><strong>Explorer&rsquo;s Sketch Map</strong></td><td>Find the dropped leather bag in <strong>Storm Courtyard</strong> to unlock a wavy hand-inked parchment map with compass rose that auto-fills as you explore!</td></tr>
+          <tr><td><kbd>N</kbd></td><td>Audio Mute</td><td>Toggle the 11.2-min adaptive 5-track horror score, ghost-hunt layer, storm rain, ghost moans &amp; foley SFX on or off.</td></tr>
           <tr><td><kbd>F5</kbd> / <kbd>F9</kbd></td><td>Quick-Save / Quick-Load</td><td>Hit <kbd>F5</kbd> often while testing so you never lose your spot.</td></tr>
         </tbody>
       </table>
@@ -612,8 +612,8 @@
         <figcaption><span>Storm Courtyard — search the dropped leather shoulder bag to unlock the hand-drawn Sketch Map (M) &amp; ghost survival note!</span><span>Storm Courtyard &middot; Sketch Map</span></figcaption>
       </figure>
       <figure class="shot">
-        <img src="images/76_v15_explorer_map.jpg" alt="Weathered hand-drawn Stillwater House Explorer Field Sketch modal" loading="lazy">
-        <figcaption><span>Press M anytime to check your weathered Field Sketch — auto-reveals rooms, flood state, gates, paw-print clues, and live Hero/Shepherd markers.</span><span>Explorer&rsquo;s Field Sketch (M)</span></figcaption>
+        <img src="images/76_v15_explorer_map.jpg" alt="Wavy hand-inked Stillwater House Explorer Field Sketch modal with compass rose" loading="lazy">
+        <figcaption><span>Press M anytime to check your V16 wavy hand-inked Field Sketch — compass rose, rain/coffee stains, crisp labels, flood state, gates, paw-print clues, and live Hero/Shepherd markers.</span><span>Explorer&rsquo;s Field Sketch (M)</span></figcaption>
       </figure>
     </div>
 
@@ -743,7 +743,11 @@
 
   <section id="endings">
     <h2>5. Test All 3 Endings!</h2>
-    <p class="intro">After you trigger an ending, click <strong>Keep Exploring</strong> to walk right back into the vault and test the others!</p>
+    <p class="intro">After you trigger an ending, review your <strong>Finale Trophy Card</strong> (Rooms Explored, Time Elapsed, Tape Towers, Punch Cards, Flash Bulbs &amp; Ghosts Repelled) — then click <strong>Keep Exploring</strong> to walk right back into the vault and test the others!</p>
+    <figure class="shot" style="margin:14px 0 18px;">
+      <img src="images/85_v16_ending_trophy.jpg" alt="Stillwater House V16 Finale Trophy Card stats modal" loading="lazy">
+      <figcaption><span>V16 Finale Trophy Card tracking your full Stillwater House run stats alongside Play Again &amp; Keep Exploring.</span><span>Room #17 &middot; Trophy Card</span></figcaption>
+    </figure>
     <div class="endings">
       <div class="end-card a">
         <div class="ek">Ending A &middot; 4:21 Dawn</div>
@@ -795,7 +799,7 @@
   </section>
 
   <footer>
-    <span>Stillwater House &middot; 2.5D Dollhouse V15</span>
+    <span>Stillwater House &middot; 2.5D Dollhouse V16</span>
     <span><a href="../" target="_blank" rel="noopener">Launch Game &rarr;</a></span>
   </footer>
 </div>
@@ -816,7 +820,7 @@
   // Copy feedback notes
   document.getElementById('copyBtn').addEventListener('click', function(){
     var txt = [
-      'STILLWATER HOUSE V15 — PLAYTESTER NOTES',
+      'STILLWATER HOUSE V16 — PLAYTESTER NOTES',
       '---------------------------------------',
       '1. Stuck / Confused: ' + (document.getElementById('f1').value || '-'),
       '2. Controls & Animations: ' + (document.getElementById('f2').value || '-'),

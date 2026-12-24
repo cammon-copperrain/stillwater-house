@@ -2617,10 +2617,16 @@ var powerLevel = 0;
 var ghostSynth = null;
 
 var TRACKS = {
-  main_dark: { url: 'assets/audio/loop_01_main_floor_dark.mp3', buf: null, src: null, gain: null, target: 0 },
-  cellar_dark: { url: 'assets/audio/loop_02_flooded_cellar.mp3', buf: null, src: null, gain: null, target: 0 },
-  powered: { url: 'assets/audio/loop_03_wing_powered.mp3', buf: null, src: null, gain: null, target: 0 }
+  manor_storm:       { url: 'assets/audio/cue_01_manor_storm.mp3',       buf: null, src: null, gain: null, target: 0 },
+  flooded_depths:    { url: 'assets/audio/cue_02_flooded_depths.mp3',    buf: null, src: null, gain: null, target: 0 },
+  occult_puzzle:     { url: 'assets/audio/cue_03_occult_puzzle.mp3',     buf: null, src: null, gain: null, target: 0 },
+  powered_sanctuary: { url: 'assets/audio/cue_04_powered_sanctuary.mp3', buf: null, src: null, gain: null, target: 0 },
+  ghost_hunt:        { url: 'assets/audio/cue_05_ghost_hunt.mp3',        buf: null, src: null, gain: null, target: 0 }
 };
+var currentZone = '';
+var pendingZone = '';
+var pendingZoneSince = 0;
+var lastZoneSwitchTime = -99;
 
 function ensureCtx() {
   if (ctx) return ctx;
@@ -2870,24 +2876,50 @@ function setMuted(m) {
 
 function isMuted() { return muted; }
 
-function updateEnvironment(heroX, inCellar, powered) {
+function updateEnvironment(heroX, inCellar, powered, zoneMood, huntIntensity) {
   if (!ctx || !unlocked) return;
   var now = ctx.currentTime;
   powerLevel = powered ? 1 : 0;
 
-  // Crossfade wing music beds
-  TRACKS.main_dark.target = powered ? 0 : (inCellar ? 0.06 : 1.0);
-  TRACKS.cellar_dark.target = powered ? 0 : (inCellar ? 1.0 : 0.05);
-  TRACKS.powered.target = powered ? 1.0 : 0.0;
+  var desired = zoneMood || (powered ? 'powered_sanctuary' : (inCellar ? 'flooded_depths' : 'manor_storm'));
+  if (!TRACKS[desired] || desired === 'ghost_hunt') desired = 'manor_storm';
 
-  Object.keys(TRACKS).forEach(function (k) {
+  // Anti-whiplash zone hysteresis: 5.0s persist + 14.0s min dwell so doorways never flip music rapidly!
+  if (!currentZone) {
+    currentZone = desired;
+    lastZoneSwitchTime = now;
+  } else if (desired !== currentZone) {
+    if (pendingZone !== desired) {
+      pendingZone = desired;
+      pendingZoneSince = now;
+    } else if ((now - pendingZoneSince) >= 5.0 && (now - lastZoneSwitchTime) >= 14.0) {
+      currentZone = desired;
+      pendingZone = '';
+      lastZoneSwitchTime = now;
+    }
+  } else {
+    pendingZone = '';
+  }
+
+  var hunt = Math.max(0, Math.min(1, huntIntensity || 0));
+  var duck = 1.0 - hunt * 0.45;
+  ['manor_storm', 'flooded_depths', 'occult_puzzle', 'powered_sanctuary'].forEach(function (k) {
     var tr = TRACKS[k];
-    if (tr.gain) tr.gain.gain.setTargetAtTime(tr.target, now, 0.9);
+    tr.target = (k === currentZone) ? duck : 0.0;
+    if (tr.gain) tr.gain.gain.setTargetAtTime(tr.target, now, 1.8);
   });
 
-  // Open lowpass warmth filter when mansion power comes back on
-  var cutoff = powered ? 4400 : (inCellar ? 1240 : 1620);
-  if (lowpass) lowpass.frequency.setTargetAtTime(cutoff, now, 0.6);
+  // Dynamic Ghost-Hunt tension bed (fast 1.2s rise, slow 5.5s decay after escaping!)
+  var huntTr = TRACKS.ghost_hunt;
+  huntTr.target = hunt * 0.92;
+  if (huntTr.gain) {
+    var huntTau = hunt > (huntTr.gain.gain.value / 0.92) ? 0.55 : 2.4;
+    huntTr.gain.gain.setTargetAtTime(huntTr.target, now, huntTau);
+  }
+
+  // Open lowpass warmth filter when mansion power comes back on or hunt spikes
+  var cutoff = powered ? 4400 : (hunt > 0.3 ? (1600 + hunt * 2200) : (inCellar ? 1240 : 1620));
+  if (lowpass) lowpass.frequency.setTargetAtTime(cutoff, now, 0.7);
 
   // Exterior storm rain louder near mudroom door, nearly silent down in stone cellar
   if (rainGain) {
@@ -3448,6 +3480,60 @@ function playHeartbeat() {
   });
 }
 
+function playPaperRustle() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  var nb = ctx.createBufferSource(); nb.buffer = makeNoiseBuffer(3.0);
+  var bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(1900, now); bp.Q.value = 1.1;
+  var g = ctx.createGain();
+  g.gain.setValueAtTime(0.001, now);
+  g.gain.linearRampToValueAtTime(0.11, now + 0.035);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+  nb.connect(bp); bp.connect(g); g.connect(masterGain);
+  nb.start(now, Math.random() * 1.4, 0.24);
+}
+
+function playRopeLash() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  [0.0, 0.18].forEach(function (off) {
+    var nb = ctx.createBufferSource(); nb.buffer = makeNoiseBuffer(3.0);
+    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(340, now + off); bp.Q.value = 2.6;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now + off);
+    g.gain.linearRampToValueAtTime(0.14, now + off + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.16);
+    nb.connect(bp); bp.connect(g); g.connect(masterGain);
+    nb.start(now + off, Math.random() * 1.2, 0.18);
+  });
+  var th = ctx.createOscillator(), tg = ctx.createGain();
+  th.type = 'triangle'; th.frequency.setValueAtTime(135, now + 0.12);
+  th.frequency.exponentialRampToValueAtTime(52, now + 0.26);
+  tg.gain.setValueAtTime(0.14, now + 0.12); tg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+  th.connect(tg); tg.connect(masterGain); th.start(now + 0.12); th.stop(now + 0.30);
+}
+
+function playSafeTumbler() {
+  if (!ctx || !unlocked || muted) return;
+  var now = ctx.currentTime;
+  [0.0, 0.16, 0.34].forEach(function (off, i) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(780 + i * 160, now + off);
+    o.frequency.exponentialRampToValueAtTime(240, now + off + 0.04);
+    g.gain.setValueAtTime(0.001, now + off);
+    g.gain.linearRampToValueAtTime(0.10, now + off + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.06);
+    o.connect(g); g.connect(masterGain); o.start(now + off); o.stop(now + off + 0.07);
+  });
+  var cl = ctx.createOscillator(), cg = ctx.createGain();
+  cl.type = 'triangle'; cl.frequency.setValueAtTime(185, now + 0.48);
+  cl.frequency.exponentialRampToValueAtTime(64, now + 0.72);
+  cg.gain.setValueAtTime(0.22, now + 0.48); cg.gain.exponentialRampToValueAtTime(0.001, now + 0.76);
+  cl.connect(cg); cg.connect(masterGain); cl.start(now + 0.48); cl.stop(now + 0.78);
+}
+
 window.StillwaterAudio = {
   unlock: unlock,
   setMuted: setMuted,
@@ -3480,6 +3566,9 @@ window.StillwaterAudio = {
   playWoodScrape: playWoodScrape,
   playWindedExhale: playWindedExhale,
   playHeartbeat: playHeartbeat,
+  playPaperRustle: playPaperRustle,
+  playRopeLash: playRopeLash,
+  playSafeTumbler: playSafeTumbler,
   playTone: playTone
 };
 })();
@@ -4991,8 +5080,12 @@ function build(scene) {
         wg.add(spillLight);
         exitBeads.push({ light: spillLight, baseI: 0.95, phase: Math.random() * 6.28 });
 
-        // Hinged dark-walnut back-wall wing door leaf (non-secret, non-flooded-arch doors swing open before crossfade!)
+        // Hinged dark-walnut back-wall wing door leaf + diegetic weathered brass floor threshold strip
         if (!bd.requiresSecret && !bd.raftDoor) {
+          var thresh = new T.Mesh(new T.BoxGeometry(1.06, 0.016, 0.16), brassMat);
+          thresh.position.set(ox + bd.lx, oy + 0.008, bd.z + 0.08);
+          thresh.receiveShadow = true;
+          wg.add(thresh);
           var bdp = new T.Group();
           bdp.position.set(ox + bd.lx - 0.57, oy, bd.z - 0.05);
           var bLeaf = new T.Mesh(new T.BoxGeometry(1.14, 2.28, 0.06), doorWoodMat);
@@ -7103,6 +7196,7 @@ function startPrototype(opts) {
     hasMap: false,
     mapOpen: false,
     visitedRooms: { mudroom: true },
+    elapsedSec: 0,
     respawnGraceTimer: 0,
     sluiceGateOpen: false,
     readBoathouseLog: false,
@@ -7566,8 +7660,27 @@ function startPrototype(opts) {
       { id: 'sunken_boathouse', x: 450, y: 332, w: 170, h: 46, lbl: 'Boathouse',     sub: '1900 Logbook', secret: true, water: true }
     ];
     var parts = ['<svg viewBox="0 0 864 396" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stillwater House hand-drawn sketch map">'];
-    parts.push('<defs><pattern id="wfWave" width="16" height="8" patternUnits="userSpaceOnUse"><path d="M0 4 Q4 0 8 4 T16 4" fill="none" stroke="#2c627a" stroke-width="1" opacity="0.48"/></pattern></defs>');
-    // Subtle hand-inked wing connectors
+    parts.push('<defs>' +
+      '<pattern id="wfWave" width="16" height="8" patternUnits="userSpaceOnUse"><path d="M0 4 Q4 0 8 4 T16 4" fill="none" stroke="#2c627a" stroke-width="1" opacity="0.52"/></pattern>' +
+      '<filter id="handInk" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.032" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>' +
+      '</defs>');
+    // Subtle aged parchment coffee/rain ring stains
+    parts.push('<circle cx="770" cy="340" r="46" fill="none" stroke="rgba(96,60,24,0.16)" stroke-width="5"/>');
+    parts.push('<circle cx="770" cy="340" r="49" fill="none" stroke="rgba(70,42,16,0.10)" stroke-width="1.5"/>');
+    parts.push('<circle cx="88" cy="360" r="24" fill="rgba(72,46,20,0.08)"/>');
+    // Hand-drawn Compass Rose (open bottom-left corner below "Flooded")
+    parts.push('<g transform="translate(66,348)" opacity="0.86">' +
+      '<g filter="url(#handInk)" stroke="#3e2815" fill="none">' +
+      '<circle cx="0" cy="0" r="22" stroke-width="1.2"/>' +
+      '<path d="M0 -28 L4 -4 L28 0 L4 4 L0 28 L-4 4 L-28 0 L-4 -4 Z" fill="rgba(62,40,21,0.16)" stroke-width="1.3"/>' +
+      '<path d="M0 -28 L0 28 M-28 0 L28 0" stroke-width="1"/>' +
+      '</g>' +
+      '<text x="0" y="-31" text-anchor="middle" font-size="9" font-family="Georgia,serif" font-weight="bold" fill="#7c2218">N</text>' +
+      '<text x="35" y="3" text-anchor="middle" font-size="7.5" font-family="Georgia,serif" fill="#3e2815">E</text>' +
+      '</g>');
+    // Subtle hand-inked wing connectors & room boxes (wavy hand-sketched filter on geometry only!)
+    var inkParts = ['<g filter="url(#handInk)">'];
+    var textParts = ['<g>'];
     var links = [
       [386, 174, 386, 146], [386, 98, 386, 72], [576, 48, 604, 48],
       [567, 222, 157, 256], [242, 281, 258, 281], [428, 281, 450, 281], [620, 281, 636, 281],
@@ -7576,12 +7689,12 @@ function startPrototype(opts) {
     links.forEach(function (lk, li) {
       var secretLk = (li === 2 && !state.secretLibraryOpen) || (li >= 7 && !vis.cistern_sluice && !vis.sunken_boathouse);
       if (secretLk) return;
-      parts.push('<line x1="' + lk[0] + '" y1="' + lk[1] + '" x2="' + lk[2] + '" y2="' + lk[3] + '" stroke="#4a331d" stroke-width="2" stroke-dasharray="4 3" opacity="0.72"/>');
+      inkParts.push('<line x1="' + lk[0] + '" y1="' + lk[1] + '" x2="' + lk[2] + '" y2="' + lk[3] + '" stroke="#4a331d" stroke-width="2" stroke-dasharray="4 3" opacity="0.72"/>');
     });
-    // Row labels in aged serif margin ink
-    parts.push('<text x="16" y="42" font-size="11" font-family="Georgia,serif" font-style="italic" fill="#4f3720">Front Wing</text>');
-    parts.push('<text x="16" y="116" font-size="11" font-family="Georgia,serif" font-style="italic" fill="#4f3720">Rear Wing</text>');
-    parts.push('<text x="16" y="280" font-size="10" font-family="Georgia,serif" font-style="italic" fill="#2c5368">' + (state.cellarDrained ? 'Drained' : 'Flooded') + '</text>');
+    // Row labels in crisp aged serif margin ink (outside handInk filter so letters never warp)
+    textParts.push('<text x="16" y="48" font-size="11" font-family="Georgia,serif" font-style="italic" fill="#4f3720">Front Wing</text>');
+    textParts.push('<text x="16" y="122" font-size="11" font-family="Georgia,serif" font-style="italic" fill="#4f3720">Rear Wing</text>');
+    textParts.push('<text x="16" y="284" font-size="10" font-family="Georgia,serif" font-style="italic" fill="#2c5368">' + (state.cellarDrained ? 'Drained' : 'Flooded') + '</text>');
 
     var visCount = 0;
     layout.forEach(function (rm) {
@@ -7594,35 +7707,36 @@ function startPrototype(opts) {
       var fill = isVis ? (isPwr ? 'rgba(244,196,94,0.44)' : 'rgba(245,233,204,0.68)') : (isPrior ? 'rgba(218,198,158,0.28)' : 'rgba(218,198,158,0.12)');
       var stroke = isVis ? '#2b1b0f' : '#6d5438';
       var dash = isVis ? '' : ' stroke-dasharray="5 3"';
-      parts.push('<rect x="' + rm.x + '" y="' + rm.y + '" width="' + rm.w + '" height="' + rm.h + '" rx="3" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (isVis ? 2.1 : 1.2) + '"' + dash + '/>');
+      inkParts.push('<rect x="' + rm.x + '" y="' + rm.y + '" width="' + rm.w + '" height="' + rm.h + '" rx="3" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (isVis ? 2.1 : 1.2) + '"' + dash + '/>');
+      if (isVis) inkParts.push('<rect x="' + (rm.x + 2) + '" y="' + (rm.y + 2) + '" width="' + (rm.w - 4) + '" height="' + (rm.h - 4) + '" rx="2" fill="none" stroke="rgba(43,27,15,0.28)" stroke-width="0.9"/>');
       if (rm.water && !state.cellarDrained && (isVis || isPrior)) {
-        parts.push('<rect x="' + rm.x + '" y="' + (rm.y + rm.h - 14) + '" width="' + rm.w + '" height="14" fill="url(#wfWave)"/>');
+        inkParts.push('<rect x="' + rm.x + '" y="' + (rm.y + rm.h - 14) + '" width="' + rm.w + '" height="14" fill="url(#wfWave)"/>');
       }
       if (isVis || isPrior) {
-        parts.push('<text x="' + (rm.x + rm.w / 2) + '" y="' + (rm.y + 18) + '" text-anchor="middle" font-size="11.5" font-weight="' + (isVis ? 'bold' : 'normal') + '" font-family="Georgia,serif" fill="' + (isVis ? '#24160b' : '#5e462d') + '">' + rm.lbl + '</text>');
-        parts.push('<text x="' + (rm.x + rm.w / 2) + '" y="' + (rm.y + 31) + '" text-anchor="middle" font-size="9" font-family="monospace" fill="' + (isVis ? '#583f26' : '#7b6346') + '">' + rm.sub + '</text>');
+        textParts.push('<text x="' + (rm.x + rm.w / 2) + '" y="' + (rm.y + 18) + '" text-anchor="middle" font-size="11.5" font-weight="' + (isVis ? 'bold' : 'normal') + '" font-family="Georgia,serif" fill="' + (isVis ? '#24160b' : '#5e462d') + '">' + rm.lbl + '</text>');
+        textParts.push('<text x="' + (rm.x + rm.w / 2) + '" y="' + (rm.y + 31) + '" text-anchor="middle" font-size="9" font-family="monospace" fill="' + (isVis ? '#583f26' : '#7b6346') + '">' + rm.sub + '</text>');
         if (isVis) {
           var clue = findRoomClue(rm.id, true);
-          if (clue) parts.push('<text x="' + (rm.x + rm.w - 13) + '" y="' + (rm.y + 14) + '" text-anchor="middle" font-size="11" fill="#8b5c1c">&#128062;</text>');
+          if (clue) textParts.push('<text x="' + (rm.x + rm.w - 13) + '" y="' + (rm.y + 14) + '" text-anchor="middle" font-size="11" fill="#8b5c1c">&#128062;</text>');
         }
       } else {
-        parts.push('<text x="' + (rm.x + rm.w / 2) + '" y="' + (rm.y + 29) + '" text-anchor="middle" font-size="16" font-family="Georgia,serif" fill="#7a6244">?</text>');
+        textParts.push('<text x="' + (rm.x + rm.w / 2) + '" y="' + (rm.y + 29) + '" text-anchor="middle" font-size="16" font-family="Georgia,serif" fill="#7a6244">?</text>');
       }
     });
 
     // Gate lock markers (Kitchen Cellar Gate, Sluice Portcullis, Blast Door)
-    parts.push('<circle cx="507" cy="198" r="5" fill="' + (state.gateOpen ? '#3f8a4b' : '#9c2419') + '"/>');
-    parts.push('<circle cx="439" cy="281" r="6" fill="' + (state.sluiceGateOpen ? '#3f8a4b' : '#9c2419') + '"/>');
-    if (vis.computer_bunker) parts.push('<circle cx="729" cy="48" r="5" fill="' + (state.blastDoorOpen ? '#3f8a4b' : '#9c2419') + '"/>');
+    inkParts.push('<circle cx="507" cy="198" r="5" fill="' + (state.gateOpen ? '#3f8a4b' : '#9c2419') + '"/>');
+    inkParts.push('<circle cx="439" cy="281" r="6" fill="' + (state.sluiceGateOpen ? '#3f8a4b' : '#9c2419') + '"/>');
+    if (vis.computer_bunker) inkParts.push('<circle cx="729" cy="48" r="5" fill="' + (state.blastDoorOpen ? '#3f8a4b' : '#9c2419') + '"/>');
 
-    // Live Hero & German Shepherd markers
+    // Live Hero & German Shepherd markers (crisp above text/ink)
     var heroNode = layout.find(function (r) { return r.id === state.roomId; });
     if (heroNode && stage.rooms[state.roomId]) {
       var hr = stage.rooms[state.roomId];
       var frac = Math.max(0.12, Math.min(0.88, (hx - (hr.spanX ? hr.spanX[0] : (hr.ox - 6))) / Math.max(1, (hr.spanX ? (hr.spanX[1] - hr.spanX[0]) : 12))));
       var px = heroNode.x + frac * heroNode.w;
       var py = heroNode.y + heroNode.h - 5;
-      parts.push('<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="6" fill="#a82418" stroke="#f5ead2" stroke-width="1.6"/>');
+      textParts.push('<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="6" fill="#a82418" stroke="#f5ead2" stroke-width="1.6"/>');
     }
     var dogRd = stage.getRoomAtX(state.wingId, dx);
     var dogNode = dogRd ? layout.find(function (r) { return r.id === dogRd.id; }) : null;
@@ -7630,8 +7744,12 @@ function startPrototype(opts) {
       var dfrac = Math.max(0.12, Math.min(0.88, (dx - (dogRd.spanX ? dogRd.spanX[0] : (dogRd.ox - 6))) / Math.max(1, (dogRd.spanX ? (dogRd.spanX[1] - dogRd.spanX[0]) : 12))));
       var dpx = dogNode.x + dfrac * dogNode.w + 9;
       var dpy = dogNode.y + dogNode.h - 5;
-      parts.push('<rect x="' + (dpx - 4).toFixed(1) + '" y="' + (dpy - 4).toFixed(1) + '" width="8" height="8" transform="rotate(45 ' + dpx.toFixed(1) + ' ' + dpy.toFixed(1) + ')" fill="' + (state.dogFollow ? '#3e2b16' : '#3f8a4b') + '" stroke="#f5ead2" stroke-width="1.2"/>');
+      textParts.push('<rect x="' + (dpx - 4).toFixed(1) + '" y="' + (dpy - 4).toFixed(1) + '" width="8" height="8" transform="rotate(45 ' + dpx.toFixed(1) + ' ' + dpy.toFixed(1) + ')" fill="' + (state.dogFollow ? '#3e2b16' : '#3f8a4b') + '" stroke="#f5ead2" stroke-width="1.2"/>');
     }
+    inkParts.push('</g>');
+    textParts.push('</g>');
+    parts.push(inkParts.join(''));
+    parts.push(textParts.join(''));
     parts.push('</svg>');
     $mapSvgWrap.innerHTML = parts.join('');
     if ($mapStatus) {
@@ -7648,6 +7766,7 @@ function startPrototype(opts) {
     if (state.crtOpen) closeCrtModal();
     if (state.journalOpen) closeJournalModal();
     state.mapOpen = true;
+    if (audio && audio.playPaperRustle) audio.playPaperRustle();
     keys.left = keys.right = keys.up = keys.down = keys.run = false;
     if ($btnMap) $btnMap.setAttribute('aria-pressed', 'true');
     renderHouseMap();
@@ -7655,6 +7774,7 @@ function startPrototype(opts) {
   }
 
   function closeMapModal() {
+    if (state.mapOpen && audio && audio.playPaperRustle) audio.playPaperRustle();
     state.mapOpen = false;
     if ($btnMap) $btnMap.setAttribute('aria-pressed', 'false');
     if ($mapModal) $mapModal.hidden = true;
@@ -7762,13 +7882,17 @@ function startPrototype(opts) {
       if ($endBody) $endBody.textContent = 'You spin the 4-2-0 Vault Wheel, claim the 1900 Stillwater Bearer Bonds & Estate Deed, and dog the blast door shut behind you. The mainframe keeps humming softly underground — rich, alive, and haunted by the choice to leave the staff trapped inside.';
     }
     if ($endStats) {
+      var visN = Object.keys(state.visitedRooms || { mudroom: true }).filter(function (k) { return !!state.visitedRooms[k]; }).length;
+      var totalS = Math.max(1, Math.floor(state.elapsedSec || 0));
+      var mm = Math.floor(totalS / 60), ss = totalS % 60;
+      var timeStr = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
       $endStats.innerHTML =
+        '<div>Rooms Explored: <b>' + visN + '/19</b></div>' +
+        '<div>Time Elapsed: <b>' + timeStr + '</b></div>' +
         '<div>Tape Towers Decoded: <b>' + towersN + '/5</b></div>' +
         '<div>Punch Cards Found: <b>' + cardsN + '/6</b></div>' +
         '<div>Flash Bulbs Fired: <b>' + state.stats.bulbsUsed + '</b></div>' +
-        '<div>Dog Guard Barks: <b>' + state.stats.guardBarks + '</b></div>' +
-        '<div>Ghost Barricades Hit: <b>' + state.stats.barricadesHit + '</b></div>' +
-        '<div>Cellar Flood Drained: <b>' + (state.cellarDrained ? 'YES (-0.45m)' : 'NO') + '</b></div>';
+        '<div>Ghosts Repelled: <b>' + (state.stats.guardBarks + state.stats.barricadesHit) + '</b></div>';
     }
     $endingModal.hidden = false;
   }
@@ -8512,6 +8636,7 @@ function startPrototype(opts) {
         raftRigged: state.raftRigged,
         hasMap: state.hasMap,
         visitedRooms: state.visitedRooms,
+        elapsedSec: Math.floor(state.elapsedSec || 0),
         sluiceGateOpen: state.sluiceGateOpen,
         readBoathouseLog: state.readBoathouseLog,
         trunkState: state.trunkState,
@@ -8605,6 +8730,7 @@ function startPrototype(opts) {
     state.raftRigged = !!sv.raftRigged;
     state.hasMap = !!sv.hasMap;
     state.visitedRooms = sv.visitedRooms ? Object.assign({ mudroom: true }, sv.visitedRooms) : { mudroom: true };
+    state.elapsedSec = typeof sv.elapsedSec === 'number' ? sv.elapsedSec : 0;
     state.sluiceGateOpen = !!sv.sluiceGateOpen;
     state.readBoathouseLog = !!sv.readBoathouseLog;
     state.trunkState = (sv.trunkState === 'reeling') ? 'water' : (sv.trunkState || 'pier');
@@ -9391,7 +9517,7 @@ function startPrototype(opts) {
     } else if (act.id === 'take_explorer_bag') {
       state.hasMap = true;
       if (stage.props.explorerBag) stage.props.explorerBag.visible = false;
-      playHeroAction('kneel_place', 0.90); if (audio) audio.playTone('pickup');
+      playHeroAction('kneel_place', 0.90); if (audio && audio.playPaperRustle) audio.playPaperRustle();
       addJournalNote('explorer_note', 'Prior Explorer\'s Note (Storm Courtyard): "Ghosts hunt by SOUND & LANTERN LIGHT. Cut lamp (L), crouch (C), use Flash (F) & dog bark (B). Couldn\'t pass the flooded basement without planks & an oar."');
       say('Found a weathered hand-drawn Sketch Map (press M anytime!) + hurried notes on surviving the ghosts!', 6.8);
       if (state.started && !opts.autoStart) saveGame(true);
@@ -9415,7 +9541,7 @@ function startPrototype(opts) {
       state.raftRigged = true;
       if (stage.props.trunkSkids) stage.props.trunkSkids.visible = true;
       playHeroAction('kneel_place', 0.95);
-      if (audio) audio.playWoodScrape();
+      if (audio && audio.playRopeLash) audio.playRopeLash();
       addJournalNote('raft_rigged', 'Lashed salvaged cedar planks to the steamer trunk! Now push it into the canal (E) and row with the Oak Oar.');
       say('Lashed the cedar planks & rope tight as outrigger skids! Press E to heave the improvised raft into the flooded canal.', 6.6);
       if (state.started && !opts.autoStart) saveGame(true);
@@ -9498,7 +9624,7 @@ function startPrototype(opts) {
         say('The safe wheel is deadlocked by a floor pedal! Slide the Steel Parts Dolly onto the Safe Pedal Plate (or command Dog V).', 6.5);
       } else if (state.mirrorSolved || state.readLedger || state.cardsDecoded.card_04 || state.clockChecked || state.readBoathouseLog) {
         state.safeOpen = true; state.health = 100; state.dogBarksLeft = 3; state.dogTiredTimer = 0;
-        hero.playOnce('use_tool'); if (audio) audio.playBell();
+        hero.playOnce('use_tool'); if (audio && audio.playSafeTumbler) audio.playSafeTumbler();
         addJournalNote('safe_open', 'Opened 4-2-0 Steel Safe Room! Punch Card #05 unlocked inside.');
         say('Click—clunk! Dialing 4-2-0 swings open the Steel Safe Room! Warmth returns — and IBM Punch Card #05 gleams inside!', 7.5);
         if (state.started && !opts.autoStart) saveGame(true);
@@ -9791,6 +9917,7 @@ function startPrototype(opts) {
     }
 
     var uiPaused = !!(state.journalOpen || state.crtOpen || state.mapOpen || ($endingModal && !$endingModal.hidden));
+    if (state.started && !uiPaused) state.elapsedSec = (state.elapsedSec || 0) + dt;
     if (state.respawnGraceTimer > 0 && !uiPaused) state.respawnGraceTimer = Math.max(0, state.respawnGraceTimer - dt);
     if (scrapeSfxCd > 0) scrapeSfxCd = Math.max(0, scrapeSfxCd - dt);
     if (heartbeatCd > 0 && !uiPaused) heartbeatCd = Math.max(0, heartbeatCd - dt);
@@ -10704,7 +10831,14 @@ function startPrototype(opts) {
       if (audio) audio.playThunder(!rd.isOutdoor && state.roomId !== 'mudroom' && state.roomId !== 'solarium');
     });
     if (stage.consumeDoorCreak && stage.consumeDoorCreak() && audio) audio.playDoorCreak();
-    if (audio) audio.updateEnvironment((rd.isOutdoor || state.roomId === 'mudroom' || state.roomId === 'solarium') ? 1.0 : 25.0, rd.inCellar, isWingPowered(state.wingId));
+    if (audio) {
+      var wPow = isWingPowered(state.wingId);
+      var zoneMood = wPow ? 'powered_sanctuary'
+        : (rd.isCavern ? 'flooded_depths'
+        : ((rd.id === 'gallery' || rd.id === 'foyer' || rd.id === 'library' || rd.id === 'computer_bunker' || rd.id === 'finale_vault') ? 'occult_puzzle' : 'manor_storm'));
+      var huntInt = uiPaused ? 0 : (anyDraining ? 1.0 : (anyHunting ? 0.85 : Math.max(0, (nearestDanger - 0.52) * 1.5)));
+      audio.updateEnvironment((rd.isOutdoor || state.roomId === 'mudroom' || state.roomId === 'solarium') ? 1.0 : 25.0, rd.inCellar, wPow, zoneMood, huntInt);
+    }
 
     currentInteract = state.started ? computeInteractable() : null;
     if ($prompt) {
@@ -11516,6 +11650,51 @@ function startPrototype(opts) {
         modalPausedHp: modalPausedHp,
         roomsWithDogClue: clueCount
       };
+    },
+    poseV16Audit: function (mode) {
+      keys.left = keys.right = keys.up = keys.down = keys.run = false;
+      state.endingShown = ''; if ($endingModal) $endingModal.hidden = true;
+      closeCrtModal(); closeJournalModal(); closeMapModal();
+      state.started = true; state.sayTimer = 0; if ($say) $say.style.opacity = '0';
+      state.grabbedPushableId = null; jumpArc = null; state.perchId = null; state.onRaft = false;
+      hero.cancelOnce();
+      syncHeroTwoHanded(false); heroRateCur = 1.0; hero.setRate(1.0);
+      if (mode === 'carriage_oar_tack') {
+        state.hasOar = false; state.punchCards.card_06 = false;
+        syncWorldPropsFromState();
+        routeWingPower('service_wing', true);
+        enterRoomImmediate('carriage_house', 1.85, -0.85, 1.57);
+      } else if (mode === 'solarium_planks_pin') {
+        state.hasPlanks = false; state.crankPinFound = false;
+        syncWorldPropsFromState();
+        routeWingPower('rear_wing', true);
+        enterRoomImmediate('solarium', 3.05, -0.35, 1.57);
+      } else if (mode === 'rear_hall_panel_trolley') {
+        state.subPanelUnlocked = false; state.crankPinFound = true;
+        routeWingPower('rear_wing', true);
+        enterRoomImmediate('rear_hall', 2.85, -0.45, 3.14);
+      } else if (mode === 'library_bust_ladder') {
+        state.libraryBustTurned = false; state.secretLibraryOpen = false; state.punchCards.card_02 = false;
+        syncWorldPropsFromState();
+        routeWingPower('front_wing', true);
+        enterRoomImmediate('library', 1.45, -0.65, 3.14);
+      } else if (mode === 'wavy_sketch_map') {
+        state.hasMap = true; state.elapsedSec = 428;
+        ['mudroom', 'courtyard', 'carriage_house', 'kitchen', 'cellar_stairs', 'basement_landing', 'wine_cellar', 'rear_hall', 'solarium'].forEach(markRoomVisited);
+        enterRoomImmediate('courtyard', -1.25, -0.35, 1.57);
+        openMapModal();
+      } else if (mode === 'ending_trophy') {
+        state.elapsedSec = 1142;
+        state.stats = { bulbsUsed: 4, guardBarks: 7, barricadesHit: 3 };
+        state.punchCards = { card_01: true, card_02: true, card_03: true, card_04: true, card_05: true, card_06: true };
+        state.towersDecoded = { card_01: true, card_02: true, card_03: true, card_04: true, card_05: true };
+        ['mudroom','courtyard','carriage_house','kitchen','cellar_stairs','basement_landing','wine_cellar','cellar_storage','power_vault','cistern_sluice','sunken_boathouse','rear_hall','dining','solarium','foyer','gallery','library','computer_bunker','finale_vault'].forEach(markRoomVisited);
+        enterRoomImmediate('finale_vault', 0.55, -0.45, 1.57);
+        showEnding('purge');
+      }
+      for (var sf = 0; sf < 5; sf++) stepFrame(0.03);
+      refreshToolUI();
+      return { mode: mode, room: state.roomId, mapOpen: !!state.mapOpen, endVis: !($endingModal && $endingModal.hidden) };
     },
     poseV15Audit: function (mode) {
       keys.left = keys.right = keys.up = keys.down = keys.run = false;
