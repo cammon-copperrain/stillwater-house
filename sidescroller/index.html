@@ -130,6 +130,15 @@ body.touch-active #bottomHud{bottom:calc(174px + env(safe-area-inset-bottom,0px)
 #resumeBtn:disabled{opacity:.48;cursor:wait}
 #clearSaveBtn{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--dim);background:transparent;border:1px solid var(--line);padding:8px 12px;cursor:pointer}
 #clearSaveBtn:hover{color:var(--paper);border-color:rgba(220,229,223,.45)}
+#watchIntroBtn{font-family:var(--mono);font-size:11px;letter-spacing:.06em;color:var(--amber);background:rgba(255,155,66,.08);border:1px solid rgba(255,155,66,.45);padding:9px 14px;cursor:pointer}
+#watchIntroBtn:hover{background:rgba(255,155,66,.18);border-color:var(--amber)}
+#introOverlay{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center;opacity:1;transition:opacity .65s ease}
+#introOverlay.fading{opacity:0;pointer-events:none}
+#introVideo{width:100%;height:100%;object-fit:contain;background:#000}
+#introHud{position:fixed;left:max(18px,env(safe-area-inset-left,0px));right:max(18px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:center;pointer-events:none;z-index:61}
+#introTag{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:rgba(240,216,168,.68);background:rgba(0,0,0,.45);padding:6px 10px;border:1px solid rgba(240,216,168,.2)}
+#btnSkipIntro{pointer-events:auto;font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--paper);background:rgba(8,12,14,.72);border:1px solid rgba(220,229,223,.38);padding:8px 16px;cursor:pointer}
+#btnSkipIntro:hover{color:var(--amber);border-color:var(--amber);background:rgba(8,12,14,.92)}
 .card{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at center,rgba(6,12,15,.68),rgba(2,5,7,.92));padding:18px;overflow:auto}
 .card>div{width:min(560px,100%);border:1px solid var(--line);background:rgba(5,10,12,.92);padding:28px 26px;box-shadow:0 24px 60px rgba(0,0,0,.75)}
 h1{font-family:var(--display);font-weight:800;font-size:clamp(38px,8vw,58px);line-height:.92;margin:0 0 6px;text-transform:uppercase;letter-spacing:.02em}
@@ -176,6 +185,7 @@ dt{color:var(--paper)} dd{margin:0}
     <button id="tInfFlash" class="devBtn" type="button" hidden aria-pressed="false" title="Developer hotkey (I): Unlimited camera flash bulbs">∞ Bulbs (I)</button>
     <button id="tSave" type="button" title="Save checkpoint (F5)">Save (F5)</button>
     <button id="tLoad" type="button" hidden title="Load saved checkpoint (F9)">Load (F9)</button>
+    <button id="tIntro" type="button" title="Replay 60s Intro Film">▶ Intro</button>
   </div>
   <div id="healthWrap" hidden>
     <div class="meterRow"><span class="meterLabel" id="healthLabel">Warmth</span><div class="meterBar"><div id="healthFill"></div></div></div>
@@ -305,10 +315,19 @@ dt{color:var(--paper)} dd{margin:0}
   <div class="startActions">
     <button id="resumeBtn" type="button" hidden disabled>Resume Saved Game</button>
     <button id="go" type="button" disabled>Loading 3D cast...</button>
+    <button id="watchIntroBtn" type="button" title="Watch the 60s cinematic intro film">▶ Watch Intro</button>
     <button id="clearSaveBtn" type="button" hidden>Clear Save</button>
   </div>
   <div id="loadstatus">Preparing models...</div>
 </div></div>
+
+<div id="introOverlay" hidden>
+  <video id="introVideo" playsinline preload="metadata" src="assets/video/stillwater_intro.mp4"></video>
+  <div id="introHud">
+    <span id="introTag">Stillwater House &middot; Intro Film</span>
+    <button id="btnSkipIntro" type="button">Skip Intro (Space / Esc)</button>
+  </div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
@@ -7169,6 +7188,7 @@ function startPrototype(opts) {
 
   var state = {
     started: false,
+    introPlaying: false,
     wingId: 'service_wing',
     roomId: 'mudroom',
     health: 100.0,
@@ -8103,6 +8123,10 @@ function startPrototype(opts) {
     if (isTouch && e.isTrusted) { document.body.classList.remove('touch-active'); var tp = document.getElementById('touchPad'); if (tp) tp.hidden = true; }
     var c = e.code;
     // Safe Developer Cheat Toggle checked BEFORE movement keys (Ctrl+Shift+` or Ctrl+Shift+D)
+    if (state.introPlaying) {
+      if (c === 'Space' || c === 'Escape' || c === 'Enter') { e.preventDefault(); finishIntroCutscene(); }
+      return;
+    }
     if ((c === 'Backquote' || c === 'KeyD') && e.ctrlKey && e.shiftKey) {
       e.preventDefault();
       state.devMode = !state.devMode;
@@ -8118,6 +8142,7 @@ function startPrototype(opts) {
     else if (c === 'KeyC' || c === 'ControlLeft' || c === 'ControlRight') { if (state.started && !state.mapOpen && !state.journalOpen) toggleCrouch(); }
     else if (c === 'KeyE') { if (state.started && !fadeState && !state.journalOpen && !state.mapOpen) doInteract(); }
     else if (c === 'Space') {
+      if (state.introPlaying) { e.preventDefault(); finishIntroCutscene(); return; }
       if (state.started && !fadeState && !state.journalOpen && !state.mapOpen) { e.preventDefault(); if (!tryClimbOrDrop()) doInteract(); }
     }
     else if (c === 'KeyL') { if (state.started && !state.crtOpen && !state.journalOpen && !state.mapOpen) toggleLight(); }
@@ -8129,6 +8154,7 @@ function startPrototype(opts) {
     else if (c === 'KeyQ') { if (state.started && !state.crtOpen && !state.journalOpen && !state.mapOpen) cycleInventory(1); }
     else if (c === 'KeyU') { if (state.started && !fadeState && !state.crtOpen && !state.journalOpen && !state.mapOpen) useEquippedItem(); }
     else if (c === 'Escape') {
+      if (state.introPlaying) { e.preventDefault(); finishIntroCutscene(); return; }
       if (state.crtOpen) closeCrtModal();
       else if (state.mapOpen) closeMapModal();
       else if (state.journalOpen) closeJournalModal();
@@ -9803,19 +9829,76 @@ function startPrototype(opts) {
   }
 
   var startCard = document.getElementById('startcard'), toolsEl = document.getElementById('tools'), goBtn = document.getElementById('go');
-  if (goBtn) {
-    goBtn.addEventListener('click', function () {
-      unlockAudio(); state.started = true;
-      if (startCard) startCard.hidden = true;
-      if (toolsEl) toolsEl.hidden = false;
-      if ($healthWrap) $healthWrap.hidden = false;
+  var $introOverlay = document.getElementById('introOverlay'), $introVideo = document.getElementById('introVideo'), $btnSkipIntro = document.getElementById('btnSkipIntro');
+  var $watchIntroBtn = document.getElementById('watchIntroBtn'), $btnIntro = document.getElementById('tIntro');
+  var introDoneCb = null, introClosing = false, introPrevMuted = false;
+
+  function finishIntroCutscene() {
+    if (!state.introPlaying || introClosing) return;
+    introClosing = true;
+    try { if ($introVideo) $introVideo.pause(); } catch (e) {}
+    if (audio && state.started) audio.setMuted(introPrevMuted);
+    if ($introOverlay) $introOverlay.classList.add('fading');
+    var cb = introDoneCb; introDoneCb = null;
+    setTimeout(function () {
+      if ($introOverlay) { $introOverlay.hidden = true; $introOverlay.classList.remove('fading'); }
+      state.introPlaying = false;
+      introClosing = false;
+      if (cb) cb();
+    }, 620);
+  }
+
+  function playIntroCutscene(onDone) {
+    if (!$introOverlay || !$introVideo || /skipintro=1/i.test(location.search)) {
+      if (onDone) onDone();
+      return;
+    }
+    if (startCard) startCard.hidden = true;
+    introClosing = false;
+    introDoneCb = onDone || null;
+    state.introPlaying = true;
+    keys.left = keys.right = keys.up = keys.down = keys.run = false;
+    introPrevMuted = audio ? audio.isMuted() : false;
+    if (audio && !introPrevMuted && state.started) audio.setMuted(true);
+    $introOverlay.classList.remove('fading');
+    $introOverlay.hidden = false;
+    try { $introVideo.currentTime = 0; } catch (e) {}
+    var p;
+    try { p = $introVideo.play(); } catch (e) { p = null; }
+    if (p && typeof p.catch === 'function') {
+      p.catch(function () {
+        // Fallback cleanly if browser blocks autoplay
+        finishIntroCutscene();
+      });
+    }
+  }
+
+  function enterLiveGame() {
+    unlockAudio(); state.started = true;
+    if (startCard) startCard.hidden = true;
+    if (toolsEl) toolsEl.hidden = false;
+    if ($healthWrap) $healthWrap.hidden = false;
     if ($gridStatus) $gridStatus.hidden = false;
     updateGridStatusUI();
-      if (isTouch) { var tc = document.getElementById('touchPad'); if (tc) tc.hidden = false; }
-      updateRoomHeader('mudroom');
-      addJournalNote('intro', 'Sheltered from the storm inside Stillwater House (4:20 AM). Gather matches, lantern & camera — press J anytime to review clues.');
-      say('Explore all 17 rooms — press J anytime for your Case Journal. Remember: lantern light reveals clues but won\'t scare ghosts (use C, B, or F).', 7.8);
-      refreshToolUI();
+    if (isTouch) { var tc = document.getElementById('touchPad'); if (tc) tc.hidden = false; }
+    updateRoomHeader('mudroom');
+    addJournalNote('intro', 'Sheltered from the storm inside Stillwater House (4:20 AM). Gather matches, lantern & camera — press J anytime to review clues.');
+    say('Explore all 19 rooms — press J anytime for your Case Journal or M once you find the map. Lantern light reveals clues but won\'t scare ghosts (use C, B, or F).', 8.0);
+    refreshToolUI();
+  }
+
+  if ($introVideo) $introVideo.addEventListener('ended', finishIntroCutscene);
+  if ($btnSkipIntro) $btnSkipIntro.addEventListener('click', finishIntroCutscene);
+  if ($watchIntroBtn) $watchIntroBtn.addEventListener('click', function () {
+    playIntroCutscene(function () { if (!state.started && startCard) startCard.hidden = false; });
+  });
+  if ($btnIntro) $btnIntro.addEventListener('click', function () {
+    playIntroCutscene(function () { refreshToolUI(); });
+  });
+  if (goBtn) {
+    goBtn.addEventListener('click', function () {
+      if (opts && opts.autoStart) { enterLiveGame(); return; }
+      playIntroCutscene(enterLiveGame);
     });
   }
   if ($btnLight) $btnLight.addEventListener('click', function () { unlockAudio(); toggleLight(); });
@@ -9916,7 +9999,7 @@ function startPrototype(opts) {
       if (state.started && !opts.autoStart) saveGame(true);
     }
 
-    var uiPaused = !!(state.journalOpen || state.crtOpen || state.mapOpen || ($endingModal && !$endingModal.hidden));
+    var uiPaused = !!(state.introPlaying || state.journalOpen || state.crtOpen || state.mapOpen || ($endingModal && !$endingModal.hidden));
     if (state.started && !uiPaused) state.elapsedSec = (state.elapsedSec || 0) + dt;
     if (state.respawnGraceTimer > 0 && !uiPaused) state.respawnGraceTimer = Math.max(0, state.respawnGraceTimer - dt);
     if (scrapeSfxCd > 0) scrapeSfxCd = Math.max(0, scrapeSfxCd - dt);
