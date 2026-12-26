@@ -4288,7 +4288,7 @@ var ROOM_DEFS = {
     ],
     backDoors: [
       {
-        id: 'to_rear_hall', lx: 1.75, z: -1.68, radius: 0.95,
+        id: 'to_rear_hall', lx: 1.75, z: -1.68, radius: 0.95, isOpenArch: true,
         targetRoom: 'rear_hall', spawnLX: -4.55, spawnZ: -1.35, spawnYaw: 0.0,
         label: 'Walk ↑ / E · Enter The Rear Hall', spillColor: 0x9ec0dc
       }
@@ -4408,9 +4408,10 @@ var ROOM_DEFS = {
     ],
     backDoors: [
       {
-        id: 'to_cistern_sluice', lx: -4.25, z: -1.85, radius: 1.45, raftDoor: true,
+        id: 'to_cistern_sluice', lx: -5.35, z: -1.85, radius: 1.45, raftDoor: true,
+        archTitle: 'SLUICE CANAL ↑',
         targetRoom: 'cistern_sluice', spawnLX: -4.25, spawnZ: -1.05, spawnYaw: 0.0,
-        label: 'Paddle ↑ / E · Enter Tidal Cistern Sluice Room', spillColor: 0x5ea2c8
+        label: 'E · Paddle into Tidal Cistern Sluice Room', spillColor: 0x5ea2c8
       }
     ],
     exitHint: '← Cistern Landing · ↑ Sluice Room · Sherry Cask Island · Storage →'
@@ -4447,8 +4448,9 @@ var ROOM_DEFS = {
     backDoors: [
       {
         id: 'to_sunken_boathouse', lx: 4.45, z: -1.85, radius: 1.45, raftDoor: true,
+        archTitle: 'BOATHOUSE GROTTO ↑',
         targetRoom: 'sunken_boathouse', spawnLX: 3.60, spawnZ: -1.05, spawnYaw: 0.0,
-        label: 'Paddle ↑ / E · Enter Sunken Boathouse Grotto', spillColor: 0x4ec4b2
+        label: 'E · Paddle into Sunken Boathouse Grotto', spillColor: 0x4ec4b2
       }
     ],
     exitHint: '← Wine Cellar · Fuse Island · ↑ Boathouse · Boiler & Safe Vault →'
@@ -4536,12 +4538,12 @@ var ROOM_DEFS = {
     ],
     backDoors: [
       {
-        id: 'to_mudroom', lx: -4.55, z: -1.85, radius: 0.95,
+        id: 'to_mudroom', lx: -4.55, z: -1.85, radius: 0.95, isOpenArch: true,
         targetRoom: 'mudroom', spawnLX: 1.75, spawnZ: -1.15, spawnYaw: 0.0,
         label: 'Walk ↑ / E · Return to The Mudroom', spillColor: 0x9ec0dc
       },
       {
-        id: 'to_foyer', lx: 0.0, z: -1.85, radius: 1.18,
+        id: 'to_foyer', lx: 0.0, z: -1.85, radius: 1.18, isOpenArch: true,
         targetRoom: 'foyer', spawnLX: 0.0, spawnZ: -1.55, spawnYaw: 0.0,
         label: 'Walk ↑ / E · Enter The Grand Foyer', spillColor: 0x96bede
       }
@@ -4641,7 +4643,7 @@ var ROOM_DEFS = {
     ],
     backDoors: [
       {
-        id: 'to_rear_hall', lx: 0.0, z: -2.05, radius: 1.18,
+        id: 'to_rear_hall', lx: 0.0, z: -2.05, radius: 1.18, isOpenArch: true,
         targetRoom: 'rear_hall', spawnLX: 0.0, spawnZ: -1.35, spawnYaw: 0.0,
         label: 'Walk ↑ / E · Return to The Rear Hall', spillColor: 0x90b8da
       }
@@ -4776,8 +4778,9 @@ var ROOM_DEFS = {
     backDoors: [
       {
         id: 'to_wine_cellar', lx: -4.25, z: -1.85, radius: 1.45, raftDoor: true,
-        targetRoom: 'wine_cellar', spawnLX: -4.25, spawnZ: -1.05, spawnYaw: 0.0,
-        label: 'Paddle ↑ / E · Return to Wine Cellar Canal', spillColor: 0x6ea8cc
+        archTitle: 'MAIN CANAL ↑',
+        targetRoom: 'wine_cellar', spawnLX: -5.35, spawnZ: -1.05, spawnYaw: 0.0,
+        label: 'E · Paddle Back to Wine Cellar Canal', spillColor: 0x6ea8cc
       }
     ],
     exitHint: '↑ Wine Cellar · Brass Sluice Wheel · Sunken Boathouse →'
@@ -4810,8 +4813,9 @@ var ROOM_DEFS = {
     backDoors: [
       {
         id: 'to_cellar_storage', lx: 3.60, z: -1.85, radius: 1.45, raftDoor: true,
+        archTitle: 'STORAGE CANAL ↑',
         targetRoom: 'cellar_storage', spawnLX: 4.45, spawnZ: -1.05, spawnYaw: 0.0,
-        label: 'Paddle ↑ / E · Return to Heirloom Storage Canal', spillColor: 0x5cc4b8
+        label: 'E · Paddle Back to Heirloom Storage Canal', spillColor: 0x5cc4b8
       }
     ],
     exitHint: '← Cistern Sluice · Captain\'s Log · ↑ Heirloom Storage'
@@ -4888,7 +4892,7 @@ function build(scene) {
   var glintMat = new T.MeshBasicMaterial({ color: 0xffcb74, transparent: true, opacity: 0.92 });
   var cutWallMat = new T.MeshBasicMaterial({ color: 0x030507 });
 
-  var props = {};
+  var props = { raftArches: [] };
   var gatePivot = null, leverPivot = null, breakerLedMat = null, keySpark = null, matchGlint = null;
   var winchCrankPivot = null, winchGlint = null, winchRopeLine = null;
   var subWaterPlane = null, sluiceGateMesh = null, sluiceLedMat = null, sluiceWheelPivot = null;
@@ -4955,7 +4959,7 @@ function build(scene) {
     var doorTex = makeVictorianDoorTex();
     extraDisposables.push(doorTex);
     var doorWoodMat = new T.MeshStandardMaterial({ map: doorTex, color: 0xb8a290, roughness: 0.82, metalness: 0.08 });
-    var doorTrimMat = new T.MeshStandardMaterial({ color: 0x130c08, roughness: 0.88 });
+    var doorTrimMat = new T.MeshStandardMaterial({ color: 0x0b0705, roughness: 0.94, metalness: 0.04 });
     extraDisposables.push(doorWoodMat, doorTrimMat);
 
     (wdef.dividers || []).forEach(function (dv) {
@@ -4965,25 +4969,34 @@ function build(scene) {
       wg.add(dSpill);
       exitBeads.push({ light: dSpill, baseI: dSpill.intensity, phase: Math.random() * 6.28 });
 
-      // Hinged 4-panel Victorian door on interior/storm cutaway doorways (leave canal arches, barn archway, iron gate & blast door alone!)
-      if (!dv.isCanal && !dv.gated && !dv.blastGated && Math.abs(dv.wx - (-21.60)) > 0.25) {
-        var dw = dv.doorHalfZ * 1.82;
-        var dh = Math.min(2.46, dv.doorH - 0.08);
+      // Slim 3D dark-walnut doorway casing + proportioned hinged 4-panel Victorian door (skip painted mudroom storm door & barn/canal/gate/blast openings!)
+      if (!dv.isCanal && !dv.gated && !dv.blastGated && Math.abs(dv.wx - (-21.60)) > 0.25 && Math.abs(dv.wx - (-5.20)) > 0.25) {
+        var dw = 0.96;
+        var dh = Math.min(2.26, dv.doorH - 0.14);
+        var caseG = new T.Group();
+        caseG.position.set(dv.wx, dv.floorY, 0);
+        var jambGeo = new T.BoxGeometry(0.44, dh + 0.08, 0.09);
+        var jambRear = new T.Mesh(jambGeo, doorTrimMat); jambRear.position.set(0, (dh + 0.08) * 0.5, -0.50);
+        var jambFront = new T.Mesh(jambGeo, doorTrimMat); jambFront.position.set(0, (dh + 0.08) * 0.5, 0.50);
+        var lintel = new T.Mesh(new T.BoxGeometry(0.46, 0.10, 1.10), doorTrimMat); lintel.position.set(0, dh + 0.04, 0);
+        caseG.add(jambRear, jambFront, lintel);
+        wg.add(caseG);
+
         var dp = new T.Group();
-        dp.position.set(dv.wx, dv.floorY, -dv.doorHalfZ + 0.06);
-        var leaf = new T.Mesh(new T.BoxGeometry(0.065, dh, dw), doorWoodMat);
+        dp.position.set(dv.wx, dv.floorY, -0.48);
+        var leaf = new T.Mesh(new T.BoxGeometry(0.06, dh, dw), doorWoodMat);
         leaf.position.set(0, dh * 0.5, dw * 0.5);
         leaf.castShadow = true; leaf.receiveShadow = true;
         dp.add(leaf);
-        // Brass lever/knob on both faces
-        [-0.065, 0.065].forEach(function (kx) {
-          var knob = new T.Mesh(new T.SphereGeometry(0.036, 10, 10), brassMat);
-          knob.position.set(kx, 1.02, dw - 0.14);
+        // Brass knob on both faces
+        [-0.06, 0.06].forEach(function (kx) {
+          var knob = new T.Mesh(new T.SphereGeometry(0.032, 10, 10), brassMat);
+          knob.position.set(kx, 0.98, dw - 0.12);
           dp.add(knob);
         });
-        dp.rotation.y = 0.26;
+        dp.rotation.y = 0.16;
         wg.add(dp);
-        doorPivots.push({ wingId: wid, wx: dv.wx, floorY: dv.floorY, pivot: dp, curYaw: 0.26, isOpen: false });
+        doorPivots.push({ wingId: wid, wx: dv.wx, floorY: dv.floorY, pivot: dp, curYaw: 0.16, isOpen: false });
       }
     });
 
@@ -5094,28 +5107,117 @@ function build(scene) {
       });
 
       (def.backDoors || []).forEach(function (bd) {
+        var wallZ = -def.roomD * 0.5;
+        if (bd.raftDoor) {
+          // Dedicated 3D Vaulted Stone Flooded Canal Tunnel Archway (sRGB wet brick masonry so it blends cleanly into the room!)
+          var ag = new T.Group();
+          ag.position.set(ox + bd.lx, oy - 0.34, wallZ + 0.14);
+          var stoneTexCv = document.createElement('canvas'); stoneTexCv.width = 256; stoneTexCv.height = 256;
+          var stCtx = stoneTexCv.getContext('2d');
+          stCtx.fillStyle = '#181c1a'; stCtx.fillRect(0, 0, 256, 256);
+          for (var sr = 0; sr < 8; sr++) {
+            var yOff = sr * 32, xShift = (sr % 2) * 32;
+            for (var sc = -1; sc < 5; sc++) {
+              var shade = 28 + ((sr * 13 + sc * 7) & 15);
+              stCtx.fillStyle = 'rgb(' + shade + ',' + (shade + 3) + ',' + (shade + 1) + ')';
+              stCtx.fillRect(sc * 64 + xShift + 2, yOff + 2, 60, 28);
+            }
+          }
+          // Subtle mossy dampness & grime streaks near bottom
+          var mossGrad = stCtx.createLinearGradient(0, 140, 0, 256);
+          mossGrad.addColorStop(0, 'rgba(18,32,20,0)'); mossGrad.addColorStop(1, 'rgba(18,32,20,0.58)');
+          stCtx.fillStyle = mossGrad; stCtx.fillRect(0, 140, 256, 116);
+          var stoneTex = new T.CanvasTexture(stoneTexCv);
+          stoneTex.encoding = T.sRGBEncoding; stoneTex.wrapS = stoneTex.wrapT = T.RepeatWrapping;
+          stoneTex.repeat.set(1, 2);
+
+          var tunnelMat = new T.MeshBasicMaterial({ color: 0x010305 });
+          var stoneMat = new T.MeshStandardMaterial({ map: stoneTex, color: 0xffffff, roughness: 0.94, metalness: 0.04 });
+          var mossMat = new T.MeshStandardMaterial({ color: new T.Color(0x1f2e22).convertSRGBToLinear(), roughness: 0.95, metalness: 0.02 });
+          var pilingMat = new T.MeshStandardMaterial({ color: new T.Color(0x281b12).convertSRGBToLinear(), roughness: 0.93, metalness: 0.02 });
+          var mistMat = new T.MeshBasicMaterial({ color: bd.spillColor || 0x5ea2c8, transparent: true, opacity: 0.24, depthWrite: false, blending: T.AdditiveBlending });
+          var cageGlassMat = new T.MeshBasicMaterial({ color: 0xffb34e });
+          extraDisposables.push(stoneTex, tunnelMat, stoneMat, mossMat, pilingMat, mistMat, cageGlassMat);
+
+          // Pitch-black recessed canal tunnel mouth + moody glowing cyan-teal water mist strip
+          var mouth = new T.Mesh(new T.PlaneGeometry(2.05, 2.55), tunnelMat);
+          mouth.position.set(0, 1.25, -0.02);
+          var waterMist = new T.Mesh(new T.PlaneGeometry(1.96, 0.36), mistMat);
+          waterMist.position.set(0, 0.20, 0.06);
+          ag.add(mouth, waterMist);
+
+          // Wet dark stone left & right piers
+          [-1.08, 1.08].forEach(function (px) {
+            var pier = new T.Mesh(new T.BoxGeometry(0.36, 2.65, 0.42), stoneMat);
+            pier.position.set(px, 1.32, 0.12); pier.castShadow = true; pier.receiveShadow = true;
+            var cap = new T.Mesh(new T.BoxGeometry(0.42, 0.18, 0.48), mossMat);
+            cap.position.set(px, 2.28, 0.14);
+            ag.add(pier, cap);
+          });
+
+          // Overhead semi-circular stone arch ring + keystone block
+          var archRing = new T.Mesh(new T.TorusGeometry(1.08, 0.20, 10, 22, Math.PI), stoneMat);
+          archRing.position.set(0, 2.26, 0.14); archRing.castShadow = true;
+          var keyStone = new T.Mesh(new T.BoxGeometry(0.34, 0.42, 0.48), mossMat);
+          keyStone.position.set(0, 3.30, 0.16);
+          ag.add(archRing, keyStone);
+
+          // Moody warm caged marine bulkhead lantern on the right stone pier
+          var brk = new T.Mesh(new T.BoxGeometry(0.14, 0.10, 0.20), ironMat); brk.position.set(1.08, 1.88, 0.36);
+          var lCage = new T.Mesh(new T.CylinderGeometry(0.085, 0.085, 0.20, 10), ironMat); lCage.position.set(1.08, 1.76, 0.42);
+          var lBulb = new T.Mesh(new T.SphereGeometry(0.052, 10, 10), cageGlassMat); lBulb.position.set(1.08, 1.76, 0.42);
+          var pierLight = new T.PointLight(0xff9b38, 0.78, 3.8, 1.75); pierLight.position.set(1.08, 1.76, 0.62);
+          var canalGlow = new T.PointLight(bd.spillColor || 0x5ea2c8, 0.62, 4.2, 1.70); canalGlow.position.set(0, 0.48, 0.68);
+          ag.add(brk, lCage, lBulb, pierLight, canalGlow);
+          exitBeads.push({ light: pierLight, baseI: 0.78, phase: Math.random() * 6.28 });
+          exitBeads.push({ light: canalGlow, baseI: 0.62, phase: Math.random() * 6.28 });
+
+          // Weathered dark-enamel metal canal plaque above keystone
+          var pCv = document.createElement('canvas'); pCv.width = 320; pCv.height = 64;
+          var pCtx = pCv.getContext('2d');
+          pCtx.fillStyle = '#111819'; pCtx.fillRect(0, 0, 320, 64);
+          pCtx.strokeStyle = '#62705e'; pCtx.lineWidth = 4; pCtx.strokeRect(4, 4, 312, 56);
+          pCtx.fillStyle = '#b9cbb5'; pCtx.textAlign = 'center'; pCtx.font = 'bold 24px monospace';
+          pCtx.fillText(bd.archTitle || 'CANAL ↑', 160, 41);
+          var pTex = new T.CanvasTexture(pCv); pTex.encoding = T.sRGBEncoding;
+          var pMat = new T.MeshBasicMaterial({ map: pTex });
+          extraDisposables.push(pTex, pMat);
+          var plaque = new T.Mesh(new T.BoxGeometry(1.38, 0.28, 0.05), pMat);
+          plaque.position.set(0, 3.74, 0.22);
+          ag.add(plaque);
+
+          // Twin dark weathered timber mooring bumper pilings framing the mouth of the tunnel
+          var ropeBandMat = new T.MeshStandardMaterial({ color: new T.Color(0x523f21).convertSRGBToLinear(), roughness: 0.90, metalness: 0.08 });
+          extraDisposables.push(ropeBandMat);
+          [-1.30, 1.30].forEach(function (mx) {
+            var post = new T.Mesh(new T.CylinderGeometry(0.11, 0.13, 1.55, 10), pilingMat);
+            post.position.set(mx, 0.62, 0.56); post.castShadow = true;
+            var rope = new T.Mesh(new T.TorusGeometry(0.125, 0.022, 6, 12), ropeBandMat);
+            rope.rotation.x = Math.PI / 2; rope.position.set(mx, 1.05, 0.56);
+            ag.add(post, rope);
+          });
+
+          wg.add(ag);
+          props.raftArches.push({ roomId: rid, id: bd.id, lx: bd.lx });
+          return;
+        }
+
+        // Standard back-wall doorway spill & flush floor threshold strip aligned to the real painted wall!
         var spillLight = new T.PointLight(bd.spillColor || 0x8bb4d6, 0.95, 4.4, 1.65);
-        spillLight.position.set(ox + bd.lx, oy + 1.25, bd.z + 0.35);
+        spillLight.position.set(ox + bd.lx, oy + 1.25, wallZ + 0.45);
         wg.add(spillLight);
         exitBeads.push({ light: spillLight, baseI: 0.95, phase: Math.random() * 6.28 });
 
-        // Hinged dark-walnut back-wall wing door leaf + diegetic weathered brass floor threshold strip
-        if (!bd.requiresSecret && !bd.raftDoor) {
-          var thresh = new T.Mesh(new T.BoxGeometry(1.06, 0.016, 0.16), brassMat);
-          thresh.position.set(ox + bd.lx, oy + 0.008, bd.z + 0.08);
+        if (!bd.requiresSecret) {
+          var isBunkerExit = (rid === 'computer_bunker' && bd.id === 'to_library');
+          var threshMat = isBunkerExit
+            ? new T.MeshStandardMaterial({ color: 0x26322c, metalness: 0.68, roughness: 0.45, emissive: 0x16422c, emissiveIntensity: 0.35 })
+            : brassMat;
+          if (isBunkerExit) extraDisposables.push(threshMat);
+          var thresh = new T.Mesh(new T.BoxGeometry(isBunkerExit ? 1.28 : 1.06, 0.016, 0.16), threshMat);
+          thresh.position.set(ox + bd.lx, oy + 0.008, wallZ + (isBunkerExit ? 0.12 : 0.16));
           thresh.receiveShadow = true;
           wg.add(thresh);
-          var bdp = new T.Group();
-          bdp.position.set(ox + bd.lx - 0.57, oy, bd.z - 0.05);
-          var bLeaf = new T.Mesh(new T.BoxGeometry(1.14, 2.28, 0.06), doorWoodMat);
-          bLeaf.position.set(0.57, 1.14, 0);
-          bLeaf.castShadow = true; bLeaf.receiveShadow = true;
-          var bKnob = new T.Mesh(new T.SphereGeometry(0.036, 10, 10), brassMat);
-          bKnob.position.set(0.98, 1.00, 0.06);
-          bdp.add(bLeaf, bKnob);
-          bdp.rotation.y = -0.58;
-          wg.add(bdp);
-          backDoorPivots.push({ roomId: rid, wingId: wid, lx: bd.lx, pivot: bdp, curYaw: -0.58, openTimer: 0 });
         }
       });
     });
@@ -7390,27 +7492,45 @@ function startPrototype(opts) {
     if (heroPaddleProp) return heroPaddleProp;
     var pg = new T.Group();
     pg.name = 'hero-oak-oar';
-    var oMat = new T.MeshStandardMaterial({ color: 0x3f2a1a, roughness: 0.84, metalness: 0.05 });
-    var bMat = new T.MeshStandardMaterial({ color: 0x1a1e20, roughness: 0.55, metalness: 0.72 });
-    var shaft = new T.Mesh(new T.CylinderGeometry(0.020, 0.024, 1.48, 10), oMat);
+    var oMat = new T.MeshStandardMaterial({ color: 0x513622, roughness: 0.80, metalness: 0.05 });
+    var bMat = new T.MeshStandardMaterial({ color: 0x1e2224, roughness: 0.52, metalness: 0.72 });
+    // Aligned cleanly along -Y from top grip (+0.30) through lower grip (-0.18) to blade (-1.18)
+    var shaft = new T.Mesh(new T.CylinderGeometry(0.019, 0.023, 1.38, 10), oMat);
     shaft.position.y = -0.34; shaft.castShadow = true;
-    var blade = new T.Mesh(new T.BoxGeometry(0.14, 0.42, 0.022), oMat);
-    blade.position.y = -1.04; blade.castShadow = true;
-    var band = new T.Mesh(new T.BoxGeometry(0.15, 0.04, 0.028), bMat);
-    band.position.y = -0.86;
-    pg.add(shaft, blade, band);
-    pg.position.set(0.18, 0.74, 0.34);
-    pg.rotation.set(0.95, 0.0, -0.22);
+    var gripTop = new T.Mesh(new T.CylinderGeometry(0.024, 0.024, 0.14, 10), bMat);
+    gripTop.position.y = 0.28;
+    var blade = new T.Mesh(new T.BoxGeometry(0.145, 0.44, 0.022), oMat);
+    blade.position.y = -1.16; blade.castShadow = true;
+    var band = new T.Mesh(new T.BoxGeometry(0.155, 0.04, 0.028), bMat);
+    band.position.y = -0.94;
+    pg.add(shaft, gripTop, blade, band);
     pg.visible = false;
     hero.group.add(pg);
     heroPaddleProp = pg;
     return pg;
   }
 
+  var heroLeftHandBone = null, heroRightHandBone = null, heroHandsSearched = false;
+  var _oarPL = new T.Vector3(), _oarPR = new T.Vector3(), _oarDir = new T.Vector3(), _oarNegY = new T.Vector3(0, -1, 0);
+  function ensureHeroHandBones() {
+    if (heroHandsSearched && heroLeftHandBone && heroRightHandBone) return true;
+    if (!hero.ready()) return false;
+    heroLeftHandBone = null; heroRightHandBone = null;
+    hero.group.traverse(function (o) {
+      if (!o.isBone && !o.name) return;
+      if (o.name === 'Socket_LeftHand') heroLeftHandBone = o;
+      else if (o.name === 'LeftHand' && !heroLeftHandBone) heroLeftHandBone = o;
+      if (o.name === 'Socket_RightHand') heroRightHandBone = o;
+      else if (o.name === 'RightHand' && !heroRightHandBone) heroRightHandBone = o;
+    });
+    heroHandsSearched = true;
+    return !!(heroLeftHandBone && heroRightHandBone);
+  }
+
   var turnHoldTimer = 0, turnOnlyActive = false;
   var heroIdleTimer = 0, dogSniffTarget = null, dogSniffSfxCd = 0;
   var dogClueTarget = null, dogClueBarkedId = '', dogClueBarkCd = 0, dogExcitedBarkCd = 0;
-  var dogPerchId = null, dogJumpArc = null, dogSniffPauseTimer = 0, dogForceSniffTimer = 0, dogLastMode = 'idle';
+  var dogPerchId = null, dogJumpArc = null, dogSniffPauseTimer = 0, dogForceSniffTimer = 0, dogLastMode = 'idle', dogRateCur = 1.0;
   var heroTwoHanded = false, heroOneShotTimer = 0, pendingTrunkShoveTimer = 0, heroLastMode = 'idle', heroRateCur = 1.0;
 
   function playHeroAction(clip, dur) {
@@ -8018,7 +8138,7 @@ function startPrototype(opts) {
       fadeState = { phase: 'out', t: 0, dur: 0.22, targetRoom: rid, spawnLX: localX, spawnZ: sz, spawnYaw: syaw, msg: customMsg || '', keepRaft: false };
       return;
     }
-    if (doorInfo && !doorInfo.requiresSecret) {
+    if (doorInfo && !doorInfo.requiresSecret && !doorInfo.isOpenArch) {
       hyaw = Math.PI;
       stage.openBackDoor(state.roomId, doorInfo.lx);
       playHeroAction('open_door', 0.85);
@@ -9071,7 +9191,7 @@ function startPrototype(opts) {
           ? { id: 'card_04', wx: ox - 1.15, z: -0.80, hint: 'IBM Punch Card #04 lies on the brick island where the sherry barrel sat!' }
           : { id: 'sherry_cask', wx: ox - 1.15, z: -0.55, hint: 'Your shepherd scratches at the 1898 Sherry Cask — slide it sideways (E + A/D)!' };
       }
-      if (!state.sluiceGateOpen) return { id: 'sluice_arch', wx: ox - 4.25, z: -1.15, hint: 'The Iron Sluice blocks the east canal — row north (W) through the flooded stone archway into the Sluice Room!' };
+      if (!state.sluiceGateOpen) return { id: 'sluice_arch', wx: ox - 5.35, z: -1.15, hint: 'The Iron Sluice blocks the east canal — row to the glowing stone SLUICE CANAL archway left of the wine racks and press E!' };
     } else if (rid === 'cistern_sluice') {
       if (!state.sluiceGateOpen) return { id: 'sluice_wheel', wx: ox + 0.15, z: -1.25, hint: 'Your shepherd barks up at the brass Sluice Wheel on the dry catwalk — turning it raises the main canal portcullis!' };
       if (!state.readBoathouseLog && !forMap) return { id: 'east_grotto', wx: ox + 5.2, z: 0.2, hint: 'Row east into the Sunken Boathouse Grotto to check the Captain\'s dock!' };
@@ -9685,6 +9805,7 @@ function startPrototype(opts) {
         : 'Aboard the steamer trunk — wait, you need a paddle! Step back onto West Pier (E) and find the Oak Oar in the Carriage House.', 6.6);
     } else if (act.id === 'disembark_dock') {
       state.onRaft = false;
+      syncHeroTwoHanded(false);
       hx = act.dock.landX; hy = bOy; hz = act.dock.landZ; hvx = 0; hvz = 0;
       var dLand = stage.resolveWalkPos(state.wingId, hx, hz, hx - 0.52, hz, { gateOpen: state.gateOpen, perchId: null, onRaft: false }, 0.24);
       dx = dLand.x; dy = bOy; dz = dLand.z;
@@ -10221,7 +10342,7 @@ function startPrototype(opts) {
       var rPos = stage.resolveRaftPos(state.trunkX, state.trunkZ, state.trunkX + state.trunkVX * dt, state.trunkZ + state.trunkVZ * dt, state.wingId, state);
       if (state.hasOar && state.wingId === 'service_wing' && !state.sluiceGateOpen && state.trunkX >= 57.35 && inX > 0.15 && sluiceWarnCd <= 0) {
         sluiceWarnCd = 4.5;
-        say('The rusted Iron Sluice Gate blocks the east canal! Paddle north (W) into the dark flooded archway in the Wine Cellar to find the Sluice Wheel.', 6.8);
+        say('The rusted Iron Sluice Gate blocks the east canal! Paddle left in the Wine Cellar to the glowing stone SLUICE CANAL archway and press E.', 6.8);
       }
       state.trunkX = rPos.x; state.trunkZ = rPos.z;
 
@@ -10234,22 +10355,9 @@ function startPrototype(opts) {
       if (rSpd > 0.18) hyaw = lerpAngle(hyaw, Math.atan2(state.trunkVX, state.trunkVZ), Math.min(1, dt * 7.5));
       heroMode = (state.hasOar && rSpd > 0.24) ? 'raft_paddle' : 'raft_sit';
       heroNoiseRadius = rSpd > 0.30 ? 3.2 : 0.0;
-
-      // Auto-trigger flooded back-archway transitions (raftDoor: true) when paddling UP (W/Up)
-      if (state.started && !fadeState && exitGraceTimer <= 0 && state.hasOar && rawInZ < -0.55) {
-        var rArchList = rd.backDoors || [];
-        for (var rai = 0; rai < rArchList.length; rai++) {
-          var rad = rArchList[rai];
-          if (rad.raftDoor && Math.hypot((state.trunkX - rd.ox) - rad.lx, state.trunkZ - rad.z) < rad.radius) {
-            backDoorPushTimer += dt;
-            if (backDoorPushTimer > 0.16) {
-              backDoorPushTimer = 0;
-              transitionToWingRoom(rad.targetRoom, rad.spawnLX, rad.spawnZ, rad.spawnYaw, '', rad);
-              break;
-            }
-          }
-        }
-      }
+      if (Math.abs(heroRateCur - 1.0) > 0.02) { heroRateCur = 1.0; hero.setRate(1.0); }
+      // Stow handheld lantern while rowing so it never clips through his rowing fist (lanternBounce still glows warmly!)
+      if (state.hasOar) syncHeroTwoHanded(true);
 
       if (rSpd > 0.30) {
         paddleRippleTimer -= dt;
@@ -10263,11 +10371,12 @@ function startPrototype(opts) {
       dy += (hy + 0.03 - dy) * Math.min(1, dt * 8.0);
       dz += (state.trunkZ + 0.04 - dz) * Math.min(1, dt * 8.0);
     } else {
-      // Hero 7-Second Sprint Stamina System
+      if (heroTwoHanded && heroOneShotTimer <= 0 && !state.grabbedPushableId && !jumpArc) syncHeroTwoHanded(false);
+      // Hero 7-Second Sprint Stamina System (stride-matched speeds for zero foot sliding!)
       var wantsRun = keys.run && !state.crouching && !state.exhausted && (Math.hypot(inX, inZ) > 0.1);
       isSprinting = wantsRun;
       var chillSlow = state.drainActive ? 0.78 : 1.0;
-      var maxSpeed = (state.crouching ? 1.05 : (isSprinting ? 3.20 : 1.80)) * chillSlow;
+      var maxSpeed = (state.crouching ? 0.96 : (isSprinting ? 3.05 : 1.55)) * chillSlow;
       var accel = (inX !== 0 || inZ !== 0) ? 11.0 : 14.0;
 
       // AUTOMATIC LEFT/RIGHT DOORWAY MAGNETIC FUNNELING (Hero never snags on side wall edges!)
@@ -10311,22 +10420,34 @@ function startPrototype(opts) {
       var heroSlope = stage.getFloorY(hx + 0.15, state.wingId, hz) - stage.getFloorY(hx - 0.15, state.wingId, hz);
       var onStairSlope = !pbObj && Math.abs(heroSlope) > 0.03;
       if (spd > 0.14) {
+        var wantHeroRate = 1.0;
+        var halfStepBase = 0.50;
         if (onStairSlope) {
           heroMode = (hvx * heroSlope) > 0 ? 'stairs_up' : 'stairs_down';
-          var stRate = Math.max(0.75, Math.min(1.45, spd / 0.92));
-          if (Math.abs(heroRateCur - stRate) > 0.04) { heroRateCur = stRate; hero.setRate(stRate); }
+          wantHeroRate = Math.max(0.75, Math.min(1.45, spd / 0.92));
+          halfStepBase = 0.48;
           // Subtle tread-by-tread stair pulse so feet step onto risers rather than gliding flat
-          hy += Math.abs(Math.sin(elapsed * 6.5 * stRate)) * 0.018;
+          hy += Math.abs(Math.sin(elapsed * 6.5 * wantHeroRate)) * 0.018;
+        } else if (state.crouching) {
+          heroMode = 'sneak';
+          wantHeroRate = Math.max(0.55, Math.min(1.45, spd / 0.78));
+          halfStepBase = 0.60;
+        } else if (isSprinting && spd > 2.05) {
+          heroMode = 'run';
+          wantHeroRate = Math.max(0.85, Math.min(1.55, spd / 2.25));
+          halfStepBase = 0.333;
         } else {
-          if (Math.abs(heroRateCur - 1.0) > 0.02) { heroRateCur = 1.0; hero.setRate(1.0); }
-          if (state.crouching) heroMode = 'sneak';
-          else heroMode = (isSprinting && spd > 2.20) ? 'run' : 'walk';
+          heroMode = 'walk';
+          wantHeroRate = Math.max(0.55, Math.min(1.55, spd / 1.16));
+          halfStepBase = 0.50;
         }
+        heroRateCur += (wantHeroRate - heroRateCur) * Math.min(1, dt * 14.0);
+        hero.setRate(heroRateCur);
 
         heroNoiseRadius = state.crouching ? 0.0 : (isSprinting ? 6.6 : 2.8);
-        stepTimer -= dt * (isSprinting ? 1.55 : (state.crouching ? 0.72 : (onStairSlope ? 1.28 : 1.0)));
+        stepTimer -= dt;
         if (stepTimer <= 0) {
-          stepTimer = onStairSlope ? 0.34 : 0.44;
+          stepTimer = halfStepBase / Math.max(0.55, heroRateCur);
           if (!state.crouching && audio) audio.playFootstep(pbObj ? 'wood' : rd.surface, isSprinting);
         }
         heroIdleTimer = 0; dogClueTarget = null; dogSniffTarget = null;
@@ -10466,13 +10587,21 @@ function startPrototype(opts) {
     if (oarObj) {
       oarObj.visible = !!(state.onRaft && state.hasOar);
       if (oarObj.visible) {
-        if (heroMode === 'raft_paddle') {
-          var rowPh = elapsed * 5.2;
-          oarObj.position.set(0.22, 0.70 + Math.sin(rowPh) * 0.07, 0.36 + Math.cos(rowPh) * 0.14);
-          oarObj.rotation.set(-0.52 + Math.cos(rowPh) * 0.42, 0.0, -0.22 + Math.sin(rowPh) * 0.10);
+        if (ensureHeroHandBones()) {
+          hero.group.updateMatrixWorld(true);
+          heroLeftHandBone.getWorldPosition(_oarPL);
+          heroRightHandBone.getWorldPosition(_oarPR);
+          hero.group.worldToLocal(_oarPL);
+          hero.group.worldToLocal(_oarPR);
+          _oarDir.copy(_oarPR).sub(_oarPL);
+          if (_oarDir.lengthSq() > 0.0025) {
+            _oarDir.normalize();
+            oarObj.position.copy(_oarPL).addScaledVector(_oarDir, 0.45);
+            oarObj.quaternion.setFromUnitVectors(_oarNegY, _oarDir);
+          }
         } else {
-          oarObj.position.set(0.14, 0.62, 0.36);
-          oarObj.rotation.set(-0.28, 0.15, -0.95);
+          oarObj.position.set(0.18, 0.74, 0.34);
+          oarObj.rotation.set(0.95, 0.0, -0.22);
         }
       }
     }
@@ -10908,7 +11037,8 @@ function startPrototype(opts) {
             state.dogBehavior = 'follow';
             dogTargetX = hx - Math.sin(hyaw) * 1.05;
             dogTargetZ = hz - Math.cos(hyaw) * 0.72;
-            dogMaxSpd = Math.hypot(dogTargetX - dx, dogTargetZ - dz) > 2.1 ? 3.2 : 1.55;
+            var followDist = Math.hypot(dogTargetX - dx, dogTargetZ - dz);
+            dogMaxSpd = (isSprinting || followDist > 2.25) ? 3.95 : (followDist > 1.25 ? 2.65 : 1.55);
           }
 
           if (state.dogBehavior === 'sniff') {
@@ -10939,18 +11069,29 @@ function startPrototype(opts) {
             var dogSlope = stage.getFloorY(dx + 0.16, state.wingId, dz) - stage.getFloorY(dx - 0.16, state.wingId, dz);
             var dogOnStairs = Math.abs(dogSlope) > 0.025;
 
+            var wantDogRate = 1.0;
             if (dDist > 0.24) {
-              var stepD = Math.min(dDist, dogMaxSpd * dt), prevDX = dx;
+              var stepD = Math.min(dDist, dogMaxSpd * dt), prevDX = dx, prevDZ = dz;
               var dogRes = stage.resolveWalkPos(state.wingId, dx, dz, dx + (ddx / dDist) * stepD, dz + (ddz / dDist) * stepD, { gateOpen: state.gateOpen, perchId: null, onRaft: false }, 0.24);
               dx = dogRes.x; dz = dogRes.z; dy = stage.getFloorY(dx, state.wingId, dz);
+              var dogSpd = Math.hypot(dx - prevDX, dz - prevDZ) / Math.max(dt, 0.001);
               dyaw = lerpAngle(dyaw, Math.atan2(ddx, ddz), Math.min(1, dt * 9.0));
               if (dogOnStairs) {
                 // Full-IK anatomical stair climbing & rear-braced descent clips!
                 dogMode = ((dx - prevDX) * dogSlope) > 0 ? 'stairs_up' : 'stairs_down';
+                wantDogRate = Math.max(0.75, Math.min(1.40, dogSpd / 1.05));
               } else if (state.dogBehavior === 'sniff' || state.dogBehavior === 'clue') {
                 dogMode = 'sniff_walk';
+                wantDogRate = Math.max(0.65, Math.min(1.30, dogSpd / 0.85));
+              } else if (dogSpd > 2.45 || (isSprinting && dDist > 1.2)) {
+                dogMode = 'run';
+                wantDogRate = Math.max(0.85, Math.min(1.45, dogSpd / 3.45));
+              } else if (dogSpd > 1.35) {
+                dogMode = 'trot';
+                wantDogRate = Math.max(0.78, Math.min(1.35, dogSpd / 2.25));
               } else {
-                dogMode = dogMaxSpd > 2.0 ? 'trot' : 'walk';
+                dogMode = 'walk';
+                wantDogRate = Math.max(0.65, Math.min(1.35, dogSpd / 1.10));
               }
             } else {
               dy = stage.getFloorY(dx, state.wingId, dz);
@@ -10968,6 +11109,7 @@ function startPrototype(opts) {
                 dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 4.5));
               }
             }
+            if (Math.abs(dogRateCur - wantDogRate) > 0.03) { dogRateCur = wantDogRate; dog.setRate(dogRateCur); }
           }
         }
       }
@@ -11003,6 +11145,9 @@ function startPrototype(opts) {
       dog.setLookAt(raftGhostThreat && nearestGhostDist < 8.5 ? 0.28 : 0);
     }
 
+    if (dogMode === 'sit' || dogMode === 'bark' || dogMode === 'jump' || dogMode === 'jump_down' || dogMode === 'raft_ride' || dogMode === 'alert_growl' || dogMode === 'idle') {
+      if (Math.abs(dogRateCur - 1.0) > 0.02) { dogRateCur = 1.0; dog.setRate(1.0); }
+    }
     dogLastMode = dogMode;
     dog.group.position.set(dx, dy, dz);
     dog.group.rotation.set(0, dyaw, 0);
@@ -11603,6 +11748,7 @@ function startPrototype(opts) {
     triggerFlash: function () { state.flashCooldown = 0; triggerFlash(); stepFrame(0.016); },
     dogClips: function () {
       return {
+        run: dog.hasClip('run'),
         bark: dog.hasClip('bark'),
         sit: dog.hasClip('sit'),
         sniff: dog.hasClip('sniff'),
@@ -12316,6 +12462,96 @@ function startPrototype(opts) {
         raftBarkUsed: raftBarkUsed,
         raftGhostStunned: raftGhostStunned
       };
+    },
+    simV16_5PolishChecks: function () {
+      state.started = true;
+      state.cellarDrained = false;
+      state.hasOar = true; state.hasPlanks = true; state.raftRigged = true;
+      state.dogFollow = true; state.exhausted = false; state.stamina = 100;
+      keys.left = keys.right = keys.up = keys.down = keys.run = false;
+
+      // 1. Dog has rotary gallop 'run' clip & triggers 'run' keeping up with sprinting Hero!
+      var hasRunClip = dog.hasClip('run');
+      routeWingPower('rear_wing', true);
+      enterRoomImmediate('rear_hall', -3.6, 0.35, 1.57);
+      dx = hx - 2.6; dz = hz; dy = 0;
+      keys.right = true; keys.run = true;
+      var sawDogRun = false, sawRunRate = false;
+      for (var sr = 0; sr < 18; sr++) {
+        stepFrame(0.05);
+        if (dogLastMode === 'run') sawDogRun = true;
+        if (heroLastMode === 'run' && heroRateCur > 1.15) sawRunRate = true;
+      }
+      var sprintDogDist = +Math.hypot(hx - dx, hz - dz).toFixed(2);
+      keys.right = false; keys.run = false;
+
+      // 2. Hero walk sets stride-matched heroRateCur (> 1.15) and resets to 1.0 when idle!
+      enterRoomImmediate('rear_hall', -2.0, 0.35, 1.57);
+      keys.right = true;
+      for (var wk = 0; wk < 12; wk++) stepFrame(0.05);
+      var walkRateOk = (heroLastMode === 'walk' && heroRateCur > 1.15);
+      keys.right = false;
+      for (var id = 0; id < 20; id++) stepFrame(0.05);
+      var idleRateReset = (heroLastMode === 'idle' && Math.abs(heroRateCur - 1.0) < 0.05);
+
+      // 3. All 4 3D vaulted stone canal arches built + NO accidental W-key auto-teleport on raft!
+      var archCount = (stage.props.raftArches || []).length;
+      routeWingPower('service_wing', true);
+      var wcOx3 = stage.rooms.wine_cellar.ox;
+      state.trunkState = 'water'; state.trunkX = wcOx3 - 5.35; state.trunkZ = -1.65;
+      enterRoomImmediate('wine_cellar', -5.35, -1.65, 3.14);
+      state.onRaft = true; hx = state.trunkX - 0.34; hz = state.trunkZ; hy = bOy;
+      keys.up = true;
+      for (var wp = 0; wp < 10; wp++) stepFrame(0.05);
+      keys.up = false;
+      var noAutoTeleport = (state.roomId === 'wine_cellar' && state.onRaft);
+      var sluicePrompt = computeInteractable();
+      var explicitPromptOk = !!(sluicePrompt && sluicePrompt.id === 'back_door' && sluicePrompt.door && sluicePrompt.door.id === 'to_cistern_sluice');
+
+      state.onRaft = false;
+      syncHeroTwoHanded(false);
+      return {
+        hasRunClip: hasRunClip,
+        sawDogRun: sawDogRun,
+        sprintDogDist: sprintDogDist,
+        dogKeptUp: sprintDogDist < 2.2,
+        sawRunRate: sawRunRate,
+        walkRateOk: walkRateOk,
+        idleRateReset: idleRateReset,
+        archCount: archCount,
+        noAutoTeleport: noAutoTeleport,
+        explicitPromptOk: explicitPromptOk
+      };
+    },
+    poseV16_5Audit: function (mode) {
+      keys.left = keys.right = keys.up = keys.down = keys.run = false;
+      state.endingShown = ''; if ($endingModal) $endingModal.hidden = true;
+      closeCrtModal(); closeJournalModal(); closeMapModal();
+      state.started = true; state.sayTimer = 0; if ($say) $say.style.opacity = '0';
+      state.grabbedPushableId = null; jumpArc = null; state.perchId = null; state.onRaft = false;
+      hero.cancelOnce(); syncHeroTwoHanded(false); heroRateCur = 1.0; hero.setRate(1.0);
+      if (mode === 'wine_sluice_arch') {
+        state.cellarDrained = false; state.hasOar = true; state.hasPlanks = true; state.raftRigged = true; state.sluiceGateOpen = false;
+        if (stage.props.trunkSkids) stage.props.trunkSkids.visible = true;
+        routeWingPower('service_wing', true);
+        var wcOx4 = stage.rooms.wine_cellar.ox;
+        state.trunkState = 'water'; state.trunkX = wcOx4 - 4.85; state.trunkZ = -1.10;
+        enterRoomImmediate('wine_cellar', -4.85, -1.10, 3.14);
+        state.onRaft = true; hx = state.trunkX - 0.34; hz = state.trunkZ; hy = bOy;
+        dx = state.trunkX + 0.56; dz = state.trunkZ + 0.04; dy = hy + 0.03;
+        snapCameraToWing();
+        for (var i = 0; i < 6; i++) stepFrame(0.05);
+      } else if (mode === 'dog_run_sprint') {
+        state.exhausted = false; state.stamina = 100; state.dogFollow = true;
+        routeWingPower('rear_wing', true);
+        enterRoomImmediate('rear_hall', -3.4, 1.15, 1.57);
+        dx = hx - 2.6; dz = hz; dy = 0;
+        keys.right = true; keys.run = true;
+        for (var j = 0; j < 18; j++) stepFrame(0.05);
+        keys.right = false; keys.run = false;
+      }
+      refreshToolUI();
+      return { mode: mode, room: state.roomId, heroMode: heroLastMode, dogMode: dogLastMode, heroRate: +heroRateCur.toFixed(2) };
     },
     dogReady: function () { return dog.ready(); },
     ghostsReady: function () { return ghosts.every(function (g) { return g.inst.ready(); }); },
