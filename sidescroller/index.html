@@ -6318,10 +6318,12 @@ function build(scene) {
   var bulbGlassMat = new T.MeshStandardMaterial({ color: 0xe8f3fa, emissive: 0x7cb8d8, emissiveIntensity: 0.65, roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.92 });
   var bulbBoxMat = new T.MeshStandardMaterial({ map: bulbBoxTex, roughness: 0.72 });
   var bulbSpots = [
+    { id: 'bulb_carriage',  wing: svcG,   x: ROOM_DEFS.carriage_house.ox + 0.45,   y: 0.0,  z: -1.42 },
     { id: 'bulb_kitchen',   wing: svcG,   x: ROOM_DEFS.kitchen.ox + 2.55,          y: 0.90, z: -1.32 },
     { id: 'bulb_wine',      wing: svcG,   x: ROOM_DEFS.wine_cellar.ox + 1.15,      y: bOy,  z: -1.35 },
     { id: 'bulb_storage',   wing: svcG,   x: ROOM_DEFS.cellar_storage.ox - 1.35,   y: bOy,  z: -1.35 },
     { id: 'bulb_dining',    wing: rearG,  x: ROOM_DEFS.dining.ox - 3.65,           y: 0.92, z: -1.78 },
+    { id: 'bulb_solarium',  wing: rearG,  x: ROOM_DEFS.solarium.ox - 3.65,         y: 0.0,  z: -1.45 },
     { id: 'bulb_library',   wing: frontG, x: ROOM_DEFS.library.ox + 0.92,          y: 0.79, z: -0.18 },
     { id: 'bulb_boathouse', wing: subG,   x: ROOM_DEFS.sunken_boathouse.ox - 1.15, y: bOy,  z: -1.35 }
   ];
@@ -6402,11 +6404,12 @@ function build(scene) {
         var d = dzs[j];
         var cx = Math.max(d.x0, Math.min(d.x1, wx));
         var cz = Math.max(d.z0, Math.min(d.z1, wz));
-        if (Math.hypot(wx - cx, wz - cz) < 1.35) {
-          // Step cleanly onto dry stone interior!
-          var landX = Math.max(d.x0 + 0.55, Math.min(d.x1 - 0.55, cx));
-          var landZ = Math.max(d.z0 + 0.45, Math.min(d.z1 - 0.45, cz));
-          return { zone: d, room: rd, landX: landX, landZ: landZ };
+        if (Math.hypot(wx - cx, wz - cz) < 1.55) {
+          // Step cleanly onto dry stone interior, resolved away from dock edges & movable obstacles!
+          var rawX = Math.max(d.x0 + 0.55, Math.min(d.x1 - 0.55, cx));
+          var rawZ = Math.max(d.z0 + 0.42, Math.min(d.z1 - 0.42, cz));
+          var safe = resolveWalkPos(wdef.id, rawX, rawZ, rawX, rawZ, { gateOpen: true, perchId: null, onRaft: false }, 0.28);
+          return { zone: d, room: rd, landX: safe.x, landZ: safe.z };
         }
       }
     }
@@ -7202,6 +7205,7 @@ function startPrototype(opts) {
     flashBulbs: 3,
     devInfFlash: false,
     bulbsCollected: {},
+    bulbRespawnTimers: {},
     hasKey: false,
     hasFuse: false,
     safeOpen: false,
@@ -7569,12 +7573,14 @@ function startPrototype(opts) {
     }
   ];
   var BULB_LOCS = [
+    { id: 'bulb_carriage',  roomId: 'carriage_house',   lx:  0.45, z: -1.42, respawnable: true, respawnSec: 75, label: 'E · Restock Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a remote supply carton of spare magnesium flash bulbs in the Carriage House!' },
     { id: 'bulb_kitchen',   roomId: 'kitchen',          lx:  2.55, z: -1.32, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a box of spare magnesium flash bulbs on the kitchen counter!' },
     { id: 'bulb_wine',      roomId: 'wine_cellar',      lx:  1.15, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd paws at a dry tin of spare flash bulbs on the wine cellar island!' },
     { id: 'bulb_storage',   roomId: 'cellar_storage',   lx: -1.35, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd noses a pack of spare flash bulbs tucked beside the storage crates!' },
     { id: 'bulb_dining',    roomId: 'dining',           lx: -3.65, z: -1.78, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd sniffs at a carton of spare magnesium flash bulbs on the dining sideboard!' },
-    { id: 'bulb_library',   roomId: 'library',          lx:  0.92, z: -0.18, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd paws toward a box of spare flash bulbs on the library reading desk!' },
-    { id: 'bulb_boathouse', roomId: 'sunken_boathouse', lx: -1.15, z: -1.35, label: 'E · Take Spare Flash Bulbs (+2)', hint: 'Your shepherd noses a dry tin of spare flash bulbs beside the smuggler dock crate!' }
+    { id: 'bulb_solarium',  roomId: 'solarium',         lx: -3.65, z: -1.45, respawnable: true, respawnSec: 75, label: 'E · Restock Spare Flash Bulbs (+2)', hint: 'Your shepherd paws at a remote tin of spare flash bulbs tucked along the Solarium west stones!' },
+    { id: 'bulb_library',   roomId: 'library',          lx:  0.92, z: -0.18, respawnable: true, respawnSec: 75, label: 'E · Restock Spare Flash Bulbs (+2)', hint: 'Your shepherd paws toward a remote supply box of spare flash bulbs on the library reading desk!' },
+    { id: 'bulb_boathouse', roomId: 'sunken_boathouse', lx: -1.15, z: -1.35, respawnable: true, respawnSec: 75, label: 'E · Restock Spare Flash Bulbs (+2)', hint: 'Your shepherd noses a remote dry tin of spare flash bulbs beside the smuggler dock crate!' }
   ];
 
   function say(text, secs) {
@@ -8231,7 +8237,7 @@ function startPrototype(opts) {
     if (state.flashCooldown > 0) return false;
     if (!state.devInfFlash && state.flashBulbs <= 0) {
       if (audio) audio.playEmptyClick();
-      say('Click — dry shutter! Flash bulb burned out. Find spare magnesium bulb packs around the house.', 5.6);
+      say('Click — dry shutter! Flash bulb burned out. Remote supply caches in the Carriage House, Solarium, Library & Boathouse restock over time.', 6.2);
       refreshToolUI();
       return false;
     }
@@ -8650,6 +8656,7 @@ function startPrototype(opts) {
         flashBulbs: state.flashBulbs,
         devInfFlash: state.devInfFlash,
         bulbsCollected: state.bulbsCollected,
+        bulbRespawnTimers: state.bulbRespawnTimers,
         hasKey: state.hasKey,
         hasFuse: state.hasFuse,
         safeOpen: state.safeOpen,
@@ -8744,6 +8751,7 @@ function startPrototype(opts) {
     state.flashBulbs = typeof sv.flashBulbs === 'number' ? sv.flashBulbs : 3;
     state.devInfFlash = !!sv.devInfFlash;
     state.bulbsCollected = sv.bulbsCollected ? Object.assign({}, sv.bulbsCollected) : {};
+    state.bulbRespawnTimers = sv.bulbRespawnTimers ? Object.assign({}, sv.bulbRespawnTimers) : {};
     state.hasKey = !!sv.hasKey;
     state.hasFuse = !!sv.hasFuse;
     state.safeOpen = !!sv.safeOpen;
@@ -8857,11 +8865,12 @@ function startPrototype(opts) {
     if (audio) audio.playDogBark();
 
     var startled = 0, nearestG = null, bestD = 999;
+    var barkRange = state.onRaft ? 10.5 : 8.8;
     ghosts.forEach(function (g) {
       if (isWingPowered(g.wingId) || g.wingId !== state.wingId || g.dissolvedTimer > 0) return;
       var d = Math.hypot(g.x - dx, g.z - dz);
       if (d < bestD) { bestD = d; nearestG = g; }
-      if (d < 8.8) { g.barkStunTimer = 4.0; g.aiMode = 'recoil'; g.state = 'retreat'; startled++; }
+      if (d < barkRange) { g.barkStunTimer = 4.0; g.aiMode = 'recoil'; g.state = 'retreat'; startled++; }
     });
     if (nearestG) dyaw = Math.atan2(nearestG.x - dx, nearestG.z - dz);
 
@@ -9190,6 +9199,32 @@ function startPrototype(opts) {
       if (gp) return { id: 'release_push', pushId: gp.id, label: 'E · Release ' + gp.label + ' (Hold A/D to Slide)' };
     }
 
+    // Waterfront Raft Boarding Priority: when standing right at the water edge of a flooded cavern dock/ledge
+    // (NOT hijacking West Cistern Pier's Mooring Winch puzzle or uncollected pickups), prioritize boarding over back-wall lore props!
+    if (rd.isCavern && state.trunkState === 'water' && !state.onRaft && !state.cellarDrained) {
+      var wfDzs = rd.worldDryZones || [];
+      var wfDz = null;
+      for (var wfi = 0; wfi < wfDzs.length; wfi++) {
+        var wfd = wfDzs[wfi];
+        if (hx >= wfd.x0 - 0.15 && hx <= wfd.x1 + 0.15 && hz >= wfd.z0 - 0.15 && hz <= wfd.z1 + 0.15) { wfDz = wfd; break; }
+      }
+      var wfTrunkDist = Math.hypot(hx - state.trunkX, hz - state.trunkZ);
+      var isWestPier = (wfDz && wfDz.id === 'west_pier');
+      var atWaterEdge = wfDz && (
+        (wfDz.id === 'east_vault_pier' && hx <= wfDz.x0 + 0.95) ||
+        (wfDz.id === 'west_pier' && hx >= wfDz.x1 - 0.95) ||
+        (!isWestPier && wfDz.id !== 'east_vault_pier' && hz >= wfDz.z1 - 0.48)
+      );
+      if (atWaterEdge) {
+        if (!isWestPier && wfTrunkDist < 3.65) {
+          return { id: 'board_raft', pullTrunk: wfTrunkDist > 2.35, label: 'E · Board Floating Steamer Trunk' };
+        }
+        if (isWestPier && wfTrunkDist < 2.25) {
+          return { id: 'board_raft', label: 'E · Board Floating Steamer Trunk' };
+        }
+      }
+    }
+
     if (rid === 'carriage_house') {
       if (!state.hasOar && Math.hypot(lx - 2.65, hz - (-1.45)) < 1.65) return { id: 'take_oar', label: 'E · Take Weathered Oak Boat Oar' };
       if (Math.hypot(lx - (-3.85), hz - (-0.15)) < 2.65 && isPickupUncovered('card_06')) return { id: 'inspect_sf90', label: 'E · Inspect Abandoned Ferrari SF90 Stradale (Flat Tires)' };
@@ -9224,15 +9259,15 @@ function startPrototype(opts) {
         return { id: 'winch_busy', label: 'Reeling Steamer Trunk back across the canal... Watch for spirits!' };
       }
     } else if (rid === 'cistern_sluice') {
-      if (Math.hypot(lx - 0.15, hz - (-1.75)) < 1.65) {
+      if (Math.hypot(lx - 0.15, hz - (-1.75)) < 1.15) {
         return { id: 'sluice_wheel', label: state.sluiceGateOpen ? 'E · Inspect Open Brass Sluice Wheel' : 'E · Turn Brass Sluice Wheel (Raise Canal Gate!)' };
       }
     } else if (rid === 'sunken_boathouse') {
-      if (Math.hypot(lx - 0.45, hz - (-1.55)) < 1.65) {
+      if (Math.hypot(lx - 0.45, hz - (-1.55)) < 1.02) {
         return { id: 'boathouse_log', label: 'E · Read Captain\'s 1900 Storm Logbook' };
       }
     } else if (rid === 'wine_cellar') {
-      if (Math.hypot(lx, hz - (-1.55)) < 1.65) return { id: 'wine_casks', label: 'E · Inspect 1898 Sherry Cask Plaque' };
+      if (Math.hypot(lx, hz - (-1.55)) < 1.05) return { id: 'wine_casks', label: 'E · Inspect 1898 Sherry Cask Plaque' };
     } else if (rid === 'cellar_storage') {
       if (!state.hasFuse && Math.hypot(lx - 0.20, hz - (-1.55)) < 1.55) {
         return stage.isPlatePressed('plate_storage')
@@ -9360,10 +9395,22 @@ function startPrototype(opts) {
       return { id: 'grab_push', pushId: nearPush.id, label: pushLbl };
     }
 
-    // Boarding floating steamer trunk from ANY dry pier or island (below pickups so it never hijacks island items!)
+    // Boarding floating steamer trunk from ANY dry pier or island (generous reach + mooring-line pull on non-West-Pier ledges so players can NEVER get stranded on a corner!)
     if (rd.isCavern && state.trunkState === 'water' && !state.onRaft) {
-      if (Math.hypot(hx - state.trunkX, hz - state.trunkZ) < 2.15) {
-        return { id: 'board_raft', label: 'E · Board Floating Steamer Trunk' };
+      var bDzs = rd.worldDryZones || [];
+      var bDz = null;
+      for (var bzi = 0; bzi < bDzs.length; bzi++) {
+        var bzd = bDzs[bzi];
+        if (hx >= bzd.x0 - 0.15 && hx <= bzd.x1 + 0.15 && hz >= bzd.z0 - 0.15 && hz <= bzd.z1 + 0.15) { bDz = bzd; break; }
+      }
+      var bDist = Math.hypot(hx - state.trunkX, hz - state.trunkZ);
+      var onWestPier = (bDz && bDz.id === 'west_pier');
+      if (onWestPier) {
+        if (bDist < 2.25) return { id: 'board_raft', label: 'E · Board Floating Steamer Trunk' };
+      } else if (bDist < 3.55) {
+        return { id: 'board_raft', pullTrunk: bDist > 2.35, label: 'E · Board Floating Steamer Trunk' };
+      } else if (!state.cellarDrained && bDz && Math.abs(state.trunkX - rd.ox) <= 8.4 && bDist < 7.5) {
+        return { id: 'board_raft', pullTrunk: true, label: 'E · Pull Mooring Line & Board Floating Trunk' };
       }
     }
 
@@ -9521,11 +9568,13 @@ function startPrototype(opts) {
       say('1890s magnesium press flash camera (F) loaded with 3 bulbs! Find spare bulb packs scattered through the house.', 6.6);
       if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'bulb_pack') {
+      var bpDef = BULB_LOCS.find(function (b) { return b.id === act.bulbId; });
       state.bulbsCollected[act.bulbId] = true;
+      if (bpDef && bpDef.respawnable) state.bulbRespawnTimers[act.bulbId] = bpDef.respawnSec || 75;
       if (stage.props.bulbPacks && stage.props.bulbPacks[act.bulbId]) stage.props.bulbPacks[act.bulbId].visible = false;
       state.flashBulbs = Math.min(MAX_FLASH_BULBS, state.flashBulbs + 2);
       hero.playOnce('pick_up'); if (audio) audio.playTone('pickup');
-      say('Collected +2 spare magnesium flash bulbs! (' + state.flashBulbs + ' bulb' + (state.flashBulbs === 1 ? '' : 's') + ' ready).', 5.2);
+      say('Collected +2 spare magnesium flash bulbs! (' + state.flashBulbs + ' bulb' + (state.flashBulbs === 1 ? '' : 's') + ' ready)' + (bpDef && bpDef.respawnable ? ' · Remote cache restocks later while you explore other rooms.' : '.'), 5.8);
       if (state.started && !opts.autoStart) saveGame(true);
     } else if (act.id === 'key') {
       state.hasKey = true; stage.props.key.visible = false;
@@ -9617,15 +9666,28 @@ function startPrototype(opts) {
     } else if (act.id === 'winch_busy') {
       say('The mooring winch is hauling the steamer trunk back — stay alert for patrolling spirits!', 3.6);
     } else if (act.id === 'board_raft') {
+      if (act.pullTrunk) {
+        // Gently haul the moored trunk alongside the dock edge in open water before boarding so no corner/piling ever strands the player!
+        var pDz = stage.findDryZoneAt(state.wingId, hx, hz);
+        var wantTX = hx, wantTZ = pDz ? (pDz.z1 + 0.86) : (hz + 0.95);
+        if (pDz && pDz.id === 'east_vault_pier') { wantTX = pDz.x0 - 0.88; wantTZ = Math.max(-1.4, Math.min(1.4, hz)); }
+        var moored = stage.resolveRaftPos(state.trunkX, state.trunkZ, wantTX, wantTZ, state.wingId, state);
+        state.trunkX = moored.x; state.trunkZ = moored.z;
+        stage.props.trunk.position.set(state.trunkX, bOy - 0.44, state.trunkZ);
+        stage.spawnSplash(state.trunkX, bOy - 0.34, state.trunkZ, 0.72);
+        if (audio) audio.playFootstep('water', false);
+      }
       state.onRaft = true; state.crouching = false;
       hx = state.trunkX - 0.34; hz = state.trunkZ; hvx = 0; hvz = 0;
+      dx = state.trunkX + 0.56; dz = state.trunkZ + 0.04;
       say(state.hasOar
-        ? 'Aboard the raft with your oak oar! Paddle east (WASD) — explore dark north archways (W) to reach the Sluice Room & Sunken Boathouse!'
-        : 'Aboard the steamer trunk — wait, you need a paddle! Step back onto West Pier (E) and search the dark corner by the stairs for a loose oak oar.', 7.0);
+        ? 'Aboard the raft with your oak oar! Paddle east (WASD) — press B anytime for your shepherd to bark ghosts back!'
+        : 'Aboard the steamer trunk — wait, you need a paddle! Step back onto West Pier (E) and find the Oak Oar in the Carriage House.', 6.6);
     } else if (act.id === 'disembark_dock') {
       state.onRaft = false;
       hx = act.dock.landX; hy = bOy; hz = act.dock.landZ; hvx = 0; hvz = 0;
-      dx = hx - 0.55; dy = bOy; dz = hz;
+      var dLand = stage.resolveWalkPos(state.wingId, hx, hz, hx - 0.52, hz, { gateOpen: state.gateOpen, perchId: null, onRaft: false }, 0.24);
+      dx = dLand.x; dy = bOy; dz = dLand.z;
       stage.triggerRipple(state.trunkX, state.trunkZ); if (audio) audio.playFootstep('stone', true);
     } else if (act.id === 'wine_casks') {
       if (audio) audio.playTone('gate');
@@ -10000,7 +10062,23 @@ function startPrototype(opts) {
     }
 
     var uiPaused = !!(state.introPlaying || state.journalOpen || state.crtOpen || state.mapOpen || ($endingModal && !$endingModal.hidden));
-    if (state.started && !uiPaused) state.elapsedSec = (state.elapsedSec || 0) + dt;
+    if (state.started && !uiPaused) {
+      state.elapsedSec = (state.elapsedSec || 0) + dt;
+      // Remote Flash Bulb Supply Caches restock while exploring other rooms (1.6x faster when critically low <= 1 bulb!)
+      var bulbTickRate = state.flashBulbs <= 1 ? 1.6 : 1.0;
+      for (var rbi2 = 0; rbi2 < BULB_LOCS.length; rbi2++) {
+        var rbp = BULB_LOCS[rbi2];
+        if (!rbp.respawnable || !state.bulbsCollected[rbp.id]) continue;
+        if (state.roomId === rbp.roomId) continue;
+        if (typeof state.bulbRespawnTimers[rbp.id] !== 'number') state.bulbRespawnTimers[rbp.id] = rbp.respawnSec || 75;
+        state.bulbRespawnTimers[rbp.id] -= dt * bulbTickRate;
+        if (state.bulbRespawnTimers[rbp.id] <= 0) {
+          delete state.bulbRespawnTimers[rbp.id];
+          state.bulbsCollected[rbp.id] = false;
+          if (stage.props.bulbPacks && stage.props.bulbPacks[rbp.id]) stage.props.bulbPacks[rbp.id].visible = true;
+        }
+      }
+    }
     if (state.respawnGraceTimer > 0 && !uiPaused) state.respawnGraceTimer = Math.max(0, state.respawnGraceTimer - dt);
     if (scrapeSfxCd > 0) scrapeSfxCd = Math.max(0, scrapeSfxCd - dt);
     if (heartbeatCd > 0 && !uiPaused) heartbeatCd = Math.max(0, heartbeatCd - dt);
@@ -10184,8 +10262,6 @@ function startPrototype(opts) {
       dx += (state.trunkX + 0.56 - dx) * Math.min(1, dt * 8.0);
       dy += (hy + 0.03 - dy) * Math.min(1, dt * 8.0);
       dz += (state.trunkZ + 0.04 - dz) * Math.min(1, dt * 8.0);
-      dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 6.0));
-      dogMode = 'raft_ride';
     } else {
       // Hero 7-Second Sprint Stamina System
       var wantsRun = keys.run && !state.crouching && !state.exhausted && (Math.hypot(inX, inZ) > 0.1);
@@ -10902,6 +10978,29 @@ function startPrototype(opts) {
           $btnDogSniff.setAttribute('aria-pressed', sniffNow ? 'true' : 'false');
         }
       }
+    } else {
+      // Shepherd riding aboard the floating Steamer Trunk: full Bark (B) animation, ghost alert growl, & threat-facing!
+      var raftGhostThreat = nearestGhost && !isWingPowered(state.wingId) && nearestGhost.dissolvedTimer <= 0;
+      if (state.barkTimer > 0) {
+        state.dogBehavior = 'bark';
+        dogMode = 'bark';
+        if (raftGhostThreat && nearestGhostDist < 12.0) {
+          dyaw = lerpAngle(dyaw, Math.atan2(nearestGhost.x - dx, nearestGhost.z - dz), Math.min(1, dt * 12.0));
+        }
+      } else if (raftGhostThreat && nearestGhostDist < 6.5 && state.dogTiredTimer <= 0) {
+        state.dogBehavior = 'excited';
+        dogMode = 'alert_growl';
+        dyaw = lerpAngle(dyaw, Math.atan2(nearestGhost.x - dx, nearestGhost.z - dz), Math.min(1, dt * 8.0));
+        if (nearestGhostDist < 3.4 && dogExcitedBarkCd <= 0) {
+          dogExcitedBarkCd = 3.8; state.barkTimer = 0.45;
+          if (audio) audio.playSoftBark();
+        }
+      } else {
+        state.dogBehavior = 'follow';
+        dogMode = 'raft_ride';
+        dyaw = lerpAngle(dyaw, hyaw, Math.min(1, dt * 6.0));
+      }
+      dog.setLookAt(raftGhostThreat && nearestGhostDist < 8.5 ? 0.28 : 0);
     }
 
     dogLastMode = dogMode;
@@ -12146,6 +12245,77 @@ function startPrototype(opts) {
       if (composer) composer.render();
       else renderer.render(scene, camera);
       return { fnName: fnName, room: state.roomId, hx: +hx.toFixed(2), hz: +hz.toFixed(2) };
+    },
+    simV16_4PlaytestFixes: function () {
+      state.started = true;
+      state.cellarDrained = false;
+      state.hasOar = true; state.hasPlanks = true; state.raftRigged = true;
+      state.hasCamera = true; state.devInfFlash = false;
+      state.barkCooldown = 0; state.dogTiredTimer = 0; state.dogBarksLeft = 3;
+
+      // 1. Sunken Boathouse dock front edge & far-corner mooring-line boarding (NEVER hijacked by Captain's Log!)
+      routeWingPower('sub_canal_wing', true);
+      var sbOx = stage.rooms.sunken_boathouse.ox;
+      state.trunkState = 'water'; state.trunkX = sbOx + 0.25; state.trunkZ = 0.22;
+      enterRoomImmediate('sunken_boathouse', 0.45, -0.84, 0.0);
+      var frontPrompt = computeInteractable();
+      var frontBoardsNotLog = !!(frontPrompt && frontPrompt.id === 'board_raft');
+      // Also test far-left corner of boathouse dock when trunk drifted right near mooring piling!
+      state.trunkX = sbOx + 2.35; state.trunkZ = 1.05;
+      hx = sbOx - 1.75; hz = -0.86; hy = bOy;
+      var cornerPrompt = computeInteractable();
+      var cornerCanBoard = !!(cornerPrompt && cornerPrompt.id === 'board_raft');
+      currentInteract = cornerPrompt;
+      doInteract();
+      var cornerBoarded = (state.onRaft === true);
+
+      // 2. Remote Flash Bulb Respawn Caches (Carriage House & Solarium exist & respawn after cooldown!)
+      state.onRaft = false;
+      state.flashBulbs = 0; state.bulbsCollected.bulb_carriage = false; delete state.bulbRespawnTimers.bulb_carriage;
+      if (stage.props.bulbPacks.bulb_carriage) stage.props.bulbPacks.bulb_carriage.visible = true;
+      enterRoomImmediate('carriage_house', 0.45, -1.25, 3.14);
+      var bulbPrompt = computeInteractable();
+      var carriageBulbFound = !!(bulbPrompt && bulbPrompt.id === 'bulb_pack' && bulbPrompt.bulbId === 'bulb_carriage');
+      currentInteract = bulbPrompt;
+      doInteract();
+      var collectedTo2 = (state.flashBulbs === 2 && !!state.bulbsCollected.bulb_carriage && state.bulbRespawnTimers.bulb_carriage > 50);
+      // Leave room to mudroom, simulate low bulbs + cooldown elapsed -> cache respawns automatically!
+      state.flashBulbs = 1;
+      enterRoomImmediate('mudroom', 0.0, 0.2, 1.5);
+      state.bulbRespawnTimers.bulb_carriage = 0.12;
+      for (var t = 0; t < 6; t++) stepFrame(0.05);
+      var carriageBulbRespawned = (!state.bulbsCollected.bulb_carriage && !!(stage.props.bulbPacks.bulb_carriage && stage.props.bulbPacks.bulb_carriage.visible));
+
+      // 3. Dog Barking on Floating Steamer Trunk (plays 'bark' clip, decrements barks, and repels nearby cellar ghost!)
+      routeWingPower('none', true);
+      var wcOx2 = stage.rooms.wine_cellar.ox;
+      state.trunkState = 'water'; state.trunkX = wcOx2 - 0.5; state.trunkZ = 0.65;
+      enterRoomImmediate('wine_cellar', -0.84, 0.65, 1.57);
+      state.onRaft = true; hx = state.trunkX - 0.34; hz = state.trunkZ; hy = bOy;
+      dx = state.trunkX + 0.56; dz = state.trunkZ + 0.04; dy = hy + 0.03;
+      state.barkCooldown = 0; state.dogTiredTimer = 0; state.dogBarksLeft = 3;
+      var hk = ghosts.find(function (g) { return g.id === 'housekeeper'; });
+      if (hk) { hk.x = dx + 4.8; hk.z = dz; hk.dissolvedTimer = 0; hk.barkStunTimer = 0; hk.aiMode = 'chase'; }
+      triggerDogBark();
+      stepFrame(0.05);
+      stepFrame(0.05);
+      var raftBarkClip = (dogLastMode === 'bark');
+      var raftBarkUsed = (state.dogBarksLeft === 2);
+      var raftGhostStunned = !!(hk && hk.barkStunTimer > 2.5 && hk.aiMode === 'recoil');
+
+      // Clean restore
+      state.onRaft = false; state.barkTimer = 0; state.barkCooldown = 0; state.dogBarksLeft = 3;
+      return {
+        frontBoardsNotLog: frontBoardsNotLog,
+        cornerCanBoard: cornerCanBoard,
+        cornerBoarded: cornerBoarded,
+        carriageBulbFound: carriageBulbFound,
+        collectedTo2: collectedTo2,
+        carriageBulbRespawned: carriageBulbRespawned,
+        raftBarkClip: raftBarkClip,
+        raftBarkUsed: raftBarkUsed,
+        raftGhostStunned: raftGhostStunned
+      };
     },
     dogReady: function () { return dog.ready(); },
     ghostsReady: function () { return ghosts.every(function (g) { return g.inst.ready(); }); },
