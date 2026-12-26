@@ -9798,8 +9798,8 @@ function startPrototype(opts) {
         if (audio) audio.playFootstep('water', false);
       }
       state.onRaft = true; state.crouching = false;
-      hx = state.trunkX - 0.34; hz = state.trunkZ; hvx = 0; hvz = 0;
-      dx = state.trunkX + 0.56; dz = state.trunkZ + 0.04;
+      hx = state.trunkX - 0.36; hy = (bOy - 0.44) + 0.56; hz = state.trunkZ; hvx = 0; hvz = 0;
+      dx = state.trunkX + 0.48; dy = hy; dz = state.trunkZ + 0.02;
       say(state.hasOar
         ? 'Aboard the raft with your oak oar! Paddle east (WASD) — press B anytime for your shepherd to bark ghosts back!'
         : 'Aboard the steamer trunk — wait, you need a paddle! Step back onto West Pier (E) and find the Oak Oar in the Carriage House.', 6.6);
@@ -10156,8 +10156,8 @@ function startPrototype(opts) {
             state.trunkX = kRd.ox + fadeState.spawnLX;
             state.trunkZ = fadeState.spawnZ;
             state.trunkVX = 0; state.trunkVZ = 0;
-            hx = state.trunkX - 0.34; hz = state.trunkZ; hy = bOy;
-            dx = state.trunkX + 0.56; dz = state.trunkZ + 0.04; dy = hy + 0.03;
+            hx = state.trunkX - 0.36; hz = state.trunkZ; hy = (bOy - 0.44) + 0.56;
+            dx = state.trunkX + 0.48; dz = state.trunkZ + 0.02; dy = hy;
             stage.props.trunk.position.set(state.trunkX, bOy - 0.44, state.trunkZ);
             snapCameraToWing();
           }
@@ -10347,10 +10347,12 @@ function startPrototype(opts) {
       state.trunkX = rPos.x; state.trunkZ = rPos.z;
 
       var bob = Math.sin(elapsed * 2.2) * 0.02 + Math.cos(elapsed * 3.7) * 0.01;
-      stage.props.trunk.position.set(state.trunkX, bOy - 0.44 + bob, state.trunkZ);
+      var trunkDrawY = bOy - 0.44 + bob;
+      var trunkDeckY = trunkDrawY + 0.56; // exact flush top surface of trunk lid ribs (0.42 body + 0.12 lid + ribs)!
+      stage.props.trunk.position.set(state.trunkX, trunkDrawY, state.trunkZ);
       stage.props.trunk.rotation.set(state.trunkVZ * 0.025, 0, -state.trunkVX * 0.032);
 
-      hx = state.trunkX - 0.34; hy = bOy - 0.44 + bob + 0.44; hz = state.trunkZ;
+      hx = state.trunkX - 0.36; hy = trunkDeckY; hz = state.trunkZ;
       var rSpd = Math.hypot(state.trunkVX, state.trunkVZ);
       if (rSpd > 0.18) hyaw = lerpAngle(hyaw, Math.atan2(state.trunkVX, state.trunkVZ), Math.min(1, dt * 7.5));
       heroMode = (state.hasOar && rSpd > 0.24) ? 'raft_paddle' : 'raft_sit';
@@ -10367,9 +10369,9 @@ function startPrototype(opts) {
           if (audio) audio.playFootstep('water', false);
         }
       }
-      dx += (state.trunkX + 0.56 - dx) * Math.min(1, dt * 8.0);
-      dy += (hy + 0.03 - dy) * Math.min(1, dt * 8.0);
-      dz += (state.trunkZ + 0.04 - dz) * Math.min(1, dt * 8.0);
+      dx += (state.trunkX + 0.48 - dx) * Math.min(1, dt * 8.0);
+      dy += (trunkDeckY - dy) * Math.min(1, dt * 10.0);
+      dz += (state.trunkZ + 0.02 - dz) * Math.min(1, dt * 8.0);
     } else {
       if (heroTwoHanded && heroOneShotTimer <= 0 && !state.grabbedPushableId && !jumpArc) syncHeroTwoHanded(false);
       // Hero 7-Second Sprint Stamina System (stride-matched speeds for zero foot sliding!)
@@ -11232,8 +11234,8 @@ function startPrototype(opts) {
         state.trunkState = 'water'; state.onRaft = true;
         state.trunkX = rd.ox + (localX || 0); state.trunkZ = (typeof z === 'number') ? z : 0.35;
         stage.props.trunk.position.set(state.trunkX, bOy - 0.44, state.trunkZ);
-        hx = state.trunkX - 0.14; hy = bOy; hz = state.trunkZ;
-        dx = state.trunkX + 0.45; dy = bOy + 0.03; dz = state.trunkZ + 0.05;
+        hx = state.trunkX - 0.36; hy = (bOy - 0.44) + 0.56; hz = state.trunkZ;
+        dx = state.trunkX + 0.48; dy = hy; dz = state.trunkZ + 0.02;
         snapCameraToWing();
       }
       refreshToolUI(); stepFrame(0.016);
@@ -12437,8 +12439,8 @@ function startPrototype(opts) {
       var wcOx2 = stage.rooms.wine_cellar.ox;
       state.trunkState = 'water'; state.trunkX = wcOx2 - 0.5; state.trunkZ = 0.65;
       enterRoomImmediate('wine_cellar', -0.84, 0.65, 1.57);
-      state.onRaft = true; hx = state.trunkX - 0.34; hz = state.trunkZ; hy = bOy;
-      dx = state.trunkX + 0.56; dz = state.trunkZ + 0.04; dy = hy + 0.03;
+      state.onRaft = true; hx = state.trunkX - 0.36; hz = state.trunkZ; hy = (bOy - 0.44) + 0.56;
+      dx = state.trunkX + 0.48; dz = state.trunkZ + 0.02; dy = hy;
       state.barkCooldown = 0; state.dogTiredTimer = 0; state.dogBarksLeft = 3;
       var hk = ghosts.find(function (g) { return g.id === 'housekeeper'; });
       if (hk) { hk.x = dx + 4.8; hk.z = dz; hk.dissolvedTimer = 0; hk.barkStunTimer = 0; hk.aiMode = 'chase'; }
@@ -12500,7 +12502,7 @@ function startPrototype(opts) {
       var wcOx3 = stage.rooms.wine_cellar.ox;
       state.trunkState = 'water'; state.trunkX = wcOx3 - 5.35; state.trunkZ = -1.65;
       enterRoomImmediate('wine_cellar', -5.35, -1.65, 3.14);
-      state.onRaft = true; hx = state.trunkX - 0.34; hz = state.trunkZ; hy = bOy;
+      state.onRaft = true; hx = state.trunkX - 0.36; hz = state.trunkZ; hy = (bOy - 0.44) + 0.56;
       keys.up = true;
       for (var wp = 0; wp < 10; wp++) stepFrame(0.05);
       keys.up = false;
@@ -12537,8 +12539,8 @@ function startPrototype(opts) {
         var wcOx4 = stage.rooms.wine_cellar.ox;
         state.trunkState = 'water'; state.trunkX = wcOx4 - 4.85; state.trunkZ = -1.10;
         enterRoomImmediate('wine_cellar', -4.85, -1.10, 3.14);
-        state.onRaft = true; hx = state.trunkX - 0.34; hz = state.trunkZ; hy = bOy;
-        dx = state.trunkX + 0.56; dz = state.trunkZ + 0.04; dy = hy + 0.03;
+        state.onRaft = true; hx = state.trunkX - 0.36; hz = state.trunkZ; hy = (bOy - 0.44) + 0.56;
+        dx = state.trunkX + 0.48; dz = state.trunkZ + 0.02; dy = hy;
         snapCameraToWing();
         for (var i = 0; i < 6; i++) stepFrame(0.05);
       } else if (mode === 'dog_run_sprint') {
